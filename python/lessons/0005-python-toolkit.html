@@ -1,0 +1,172 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Python Toolkit</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python · Lesson 0005 · C3</div>
+<h1>Pick the container whose cheap operation is the one you need</h1>
+<p class="lede"><a href="0004-python-cost-model.html">Lesson 0004</a> priced the built-ins: list append is cheap, <code>pop(0)</code> is not, dict and set lookups are O(1) on average. The standard library ships a small set of tools built on those costs. Each one makes a single job cheap. This lesson covers eight of them, one short section each. Keep the <a href="../reference/toolkit.html">toolkit cheat sheet</a> open beside it.</p>
+<div class="box win"><strong>Your win:</strong> for common AI-backend jobs (token counts, chunk grouping, chat windows, top-k retrieval, caching embeddings, building prompts) you can name the right standard-library tool and its cost without looking it up.</div>
+
+<p class="side"><strong>Syntax note:</strong> <code>from collections import Counter</code> imports one name from a module, like <code>import { Counter } from "collections"</code> in JS. <code>for x in xs:</code> is JS's <code>for (const x of xs)</code>, and <code>for a, b in pairs:</code> unpacks each pair like <code>for (const [a, b] of pairs)</code>.</p>
+
+<h2>1 · <code>Counter</code>: counting things</h2>
+<p><code>Counter</code> is a dict subclass for counting hashable items. It maps each item to its count, so building one from <em>n</em> items is O(n). A missing key reads as <code>0</code> instead of raising <code>KeyError</code>. <code>most_common(k)</code> returns the top k, and <em>"Elements with equal counts are ordered in the order first encountered."</em> <a href="https://docs.python.org/3/library/collections.html#collections.Counter">[collections]</a> Use it for token or word frequencies when you build a vocabulary or check what is filling a prompt.</p>
+<div class="py box" data-py data-predict><textarea>from collections import Counter
+tokens = "the cat sat on the mat the end".split()
+c = Counter(tokens)
+print(c.most_common(2), c["dog"])</textarea></div>
+
+<h2>2 · <code>defaultdict</code>: grouping without the "if key not in" dance</h2>
+<p><code>defaultdict(list)</code> calls <code>list()</code> to create a value the first time you read a missing key. Each access is still an ordinary O(1) average dict operation. Use it to group RAG chunks by source document. Watch the side effect: <em>reading</em> a missing key inserts it. <a href="https://docs.python.org/3/library/collections.html#collections.defaultdict">[collections]</a></p>
+<div class="py box" data-py data-predict><textarea>from collections import defaultdict
+chunks = [("a.pdf", "intro"), ("b.pdf", "setup"), ("a.pdf", "ch1")]
+by_doc = defaultdict(list)
+for doc, text in chunks:
+    by_doc[doc].append(text)
+print(dict(by_doc), len(by_doc["c.pdf"]), len(by_doc))</textarea></div>
+<p class="side">The final <code>3</code> comes from <code>by_doc["c.pdf"]</code> creating an empty entry as a side effect. If you only want to look, use <code>by_doc.get("c.pdf", [])</code>.</p>
+
+<h2>3 · <code>deque</code>: cheap at both ends</h2>
+<p>A list is a dynamic array, so <code>pop(0)</code> and <code>insert(0, x)</code> move every element: O(n). A <code>deque</code> (double-ended queue) supports appends and pops from either side <em>"with approximately the same O(1) performance in either direction"</em>. <a href="https://docs.python.org/3/library/collections.html#collections.deque">[collections]</a> CPython builds it as a linked list of fixed-size blocks, so nothing shifts. The trade-off: indexing into the middle is O(n). <a href="https://wiki.python.org/moin/TimeComplexity">[TimeComplexity]</a> Use it as a request queue (<code>append</code> at the back, <code>popleft</code> at the front). With <code>maxlen</code>, it becomes a sliding window: once full, <em>"a corresponding number of items are discarded from the opposite end."</em></p>
+<p><strong>Fix it</strong> so the deque keeps only the last 3 chat turns and prints <code>['t3', 't4', 't5']</code>:</p>
+<div class="py box" data-py data-expect="['t3', 't4', 't5']"><textarea>from collections import deque
+window = deque()   # keep only the last 3 turns
+for turn in ["t1", "t2", "t3", "t4", "t5"]:
+    window.append(turn)
+print(list(window))</textarea></div>
+
+<h2>4 · <code>heapq</code>: top-k and priority queues</h2>
+<p>A <a href="../reference/glossary.html#heap">heap</a> is a binary tree stored in a plain list. In a min-heap, <em>"its smallest element is always the root, heap[0]"</em>, so peeking is O(1). <code>heappush</code> and <code>heappop</code> are O(log n). <a href="https://docs.python.org/3/library/heapq.html">[heapq]</a> <code>heapq</code> is a min-heap. To get a max-heap, push negated scores. (Python 3.14 added <code>heappush_max</code> and related functions, but the browser runner here uses an older Python.) For top-k retrieval, <code>heapq.nlargest(k, hits, key=…)</code> is O(n log k). The docs say these functions <em>"perform best for smaller values of n. For larger values, it is more efficient to use the sorted() function."</em></p>
+<p class="side"><strong>Syntax note:</strong> <code>lambda h: h[1]</code> is an anonymous one-expression function, the same as JS's <code>h =&gt; h[1]</code>. The body must be a single expression.</p>
+<div class="py box" data-py data-predict><textarea>import heapq
+hits = [("c1", 0.42), ("c2", 0.91), ("c3", 0.17), ("c4", 0.88)]
+top = heapq.nlargest(2, hits, key=lambda h: h[1])
+print([cid for cid, score in top])
+
+h = []
+for s in [5, 1, 4]:
+    heapq.heappush(h, -s)   # negate: min-heap acts as max-heap
+print(-heapq.heappop(h), -h[0])</textarea></div>
+<p class="side"><code>[cid for cid, score in top]</code> is a list comprehension, Python's version of <code>top.map(([cid]) =&gt; cid)</code>. P3 covers it properly.</p>
+
+<h2>5 · <code>bisect</code>: binary search on a sorted list</h2>
+<p><code>bisect_left(a, x)</code> finds where <code>x</code> would go in the sorted list <code>a</code> in O(log n). <code>insort</code> keeps the list sorted as you add to it, but the docs warn that <em>"the O(log n) search is dominated by the slow O(n) insertion step"</em>, because the list still has to shift. <a href="https://docs.python.org/3/library/bisect.html">[bisect]</a> Use it to find a threshold bucket, for example the smallest context-window tier that fits a prompt.</p>
+<div class="py box" data-py data-predict><textarea>import bisect
+tiers = [4000, 8000, 32000, 128000]   # context-window sizes, sorted
+print(bisect.bisect_left(tiers, 5000), tiers[bisect.bisect_left(tiers, 5000)])
+bisect.insort(tiers, 16000)
+print(tiers)</textarea></div>
+
+<h2>6 · <code>sorted(key=…)</code>: stable, multi-key sorting</h2>
+<p><code>sorted()</code> returns a new list. <code>list.sort()</code> sorts in place. Both run in O(n log n) and are <a href="../reference/glossary.html#stable-sort">stable</a>: <em>"when multiple records have the same key, their original order is preserved."</em> <a href="https://docs.python.org/3/howto/sorting.html">[Sorting HOWTO]</a> Python has no comparator like JS's <code>(a, b) =&gt; …</code>. You pass a <code>key</code> function instead, and to sort on several fields, the key returns a tuple. Tuples compare field by field, and you can negate a number to reverse just that field.</p>
+<p><strong>Fix it:</strong> rank by score, highest first, and break ties by id ascending, so it prints <code>[('d1', 0.9), ('d2', 0.8), ('d3', 0.8)]</code>:</p>
+<div class="py box" data-py data-expect="[('d1', 0.9), ('d2', 0.8), ('d3', 0.8)]"><textarea>hits = [("d3", 0.8), ("d1", 0.9), ("d2", 0.8)]
+print(sorted(hits, key=lambda h: h[1]))</textarea></div>
+
+<h2>7 · <code>functools.cache</code>: memoise a pure, expensive function</h2>
+<p><code>@cache</code> wraps a function in a dict that maps arguments to results. A repeat call is an O(1) average lookup instead of another API call, so it is the quickest way to stop re-embedding the same string. It has two costs, which follow from the hash-table model in <a href="0004-python-cost-model.html">0004</a>. First, every argument <em>"must be hashable"</em>, so you can't pass a list. Second, the cache <em>"never needs to evict old values"</em>, which means it grows without bound in a long-running server. <a href="https://docs.python.org/3/library/functools.html#functools.cache">[functools]</a> If inputs are unbounded (such as user text), use <code>@lru_cache(maxsize=10_000)</code>, which evicts the least recently used entry. Only cache <a href="../reference/glossary.html#memoisation">pure</a> functions: if the result depends on time or state, the cache serves stale answers.</p>
+<p class="side"><strong>Syntax note:</strong> <code>def embed(text):</code> defines a function, and the indented lines below it are its body. <code>@cache</code> on the line above is a decorator: it means <code>embed = cache(embed)</code>.</p>
+<div class="py box" data-py data-predict><textarea>from functools import cache
+calls = []
+
+@cache
+def embed(text):
+    calls.append(text)          # stands in for a slow API call
+    return [len(text), text.count("a")]
+
+embed("hello"); embed("hello"); embed("banana")
+print(len(calls), embed.cache_info().currsize)</textarea></div>
+<p class="side">The function returns a list, so every caller gets <em>the same</em> list object back. If one caller mutates it, the cache is corrupted for everyone (see <a href="0002-mutability-and-aliasing.html">0002</a>). Return a tuple instead.</p>
+
+<h2>8 · <code>''.join</code>: build strings in linear time</h2>
+<p>Strings are immutable, so <code>s += p</code> in principle builds a new string and copies everything so far, which is quadratic over a loop. The docs say this precisely: <em>"building up a sequence by repeated concatenation will have a quadratic runtime cost in the total sequence length. To get a linear runtime cost … build a list and use str.join() at the end"</em>. <a href="https://docs.python.org/3/library/stdtypes.html#common-sequence-operations">[stdtypes, note 6]</a> CPython has an in-place optimisation: when nothing else references the string, it can resize it in place. PEP 8 warns that this <em>"optimization is fragile even in CPython (it only works for some types) and isn't present at all in implementations that don't use refcounting."</em> <a href="https://peps.python.org/pep-0008/#programming-recommendations">[PEP 8]</a> One measured example: on CPython 3.14, the trick applied to a local variable but not to a module-level name. With 200,000 pieces, the module-level loop took about 20 s and <code>join</code> took about 3 ms. Run this smaller version and compare the three timings:</p>
+<div class="py box" data-py><textarea>import time
+parts = ["tok "] * 20_000
+
+def build_local(parts):
+    s = ""
+    for p in parts:
+        s += p          # s is a local variable
+    return s
+
+t = time.perf_counter(); a = build_local(parts); t_local = time.perf_counter() - t
+
+t = time.perf_counter()
+g = ""
+for p in parts:
+    g += p              # g is a module-level (global) name
+t_global = time.perf_counter() - t
+
+t = time.perf_counter(); j = "".join(parts); t_join = time.perf_counter() - t
+print(a == g == j)
+print(f"local += {t_local*1000:.1f} ms | global += {t_global*1000:.1f} ms | join {t_join*1000:.2f} ms")</textarea></div>
+<p class="side">Rule: when you assemble a prompt from many pieces, append them to a list and <code>"\n".join(pieces)</code> once at the end. It's linear on every Python, with no dependence on the optimisation. (<code>f"…"</code> is an f-string, Python's template literal.)</p>
+
+<h2>9 · Drill: which tool?</h2>
+<p>The jobs below are mixed on purpose. For each one, name the tool <em>and</em> the cost that makes it the right choice.</p>
+<div class="q" data-answer="2"><p>a. Keep only the 20 most recent chat turns in memory.</p>
+<label>heapq</label><label>Counter</label><label>deque</label><label>bisect</label>
+<div class="why"><code>deque(maxlen=20)</code> drops the oldest turn in O(1) on each append.</div></div>
+<div class="q" data-answer="0"><p>b. Return the 5 best-scoring chunks out of 100,000.</p>
+<label>heapq</label><label>deque</label><label>bisect</label><label>defaultdict</label>
+<div class="why"><code>heapq.nlargest(5, …)</code> is O(n log k) and never fully sorts the 100,000 chunks.</div></div>
+<div class="q" data-answer="3"><p>c. Find which pricing tier a token count falls into, from a sorted list of thresholds.</p>
+<label>Counter</label><label>heapq</label><label>deque</label><label>bisect</label>
+<div class="why">Binary search over a sorted list is O(log n), and the list never changes, so the O(n) insert cost never applies.</div></div>
+<div class="q" data-answer="1"><p>d. Map every retrieved chunk to a list under its source URL.</p>
+<label>Counter</label><label>defaultdict</label><label>heapq</label><label>deque</label>
+<div class="why"><code>defaultdict(list)</code> creates each group the first time a URL appears.</div></div>
+<div class="q" data-answer="1"><p>e. Avoid paying twice to embed the same FAQ question.</p>
+<label>heapq</label><label>lru_cache</label><label>bisect</label><label>deque</label>
+<div class="why">Memoisation gives an O(1) average lookup on a repeat. <code>maxsize</code> stops unbounded growth.</div></div>
+<div class="q" data-answer="0"><p>f. Process incoming generation requests first-in, first-out.</p>
+<label>deque</label><label>heapq</label><label>list</label><label>Counter</label>
+<div class="why"><code>append</code> plus <code>popleft</code> are both O(1). A list's <code>pop(0)</code> is O(n). If requests have priorities, use <code>heapq</code>.</div></div>
+
+<h2>10 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. What does <code>heapq.heappop</code> return from a non-empty heap?</p>
+<label>The most recently pushed item</label>
+<label>The largest item in it</label>
+<label>The smallest item in it</label>
+<label>The first item ever pushed</label>
+<div class="why"><code>heapq</code> is a min-heap. For max-first order, push negated keys.</div></div>
+
+<div class="q" data-answer="0"><p>2. Why is <code>bisect.insort</code> O(n) overall?</p>
+<label>Shifting elements during insertion dominates the search</label>
+<label>The binary search scans every element linearly</label>
+<label>It sorts the entire list again afterwards</label>
+<label>It copies the whole list into another</label>
+<div class="why">Finding the slot is O(log n), but inserting into a dynamic array shifts everything after it.</div></div>
+
+<div class="q" data-answer="3"><p>3. What risk does <code>@functools.cache</code> add to a long-running server?</p>
+<label>Results expire after a fixed timeout</label>
+<label>Calls become slower after many hits</label>
+<label>Arguments are silently copied each call</label>
+<label>Memory grows because nothing is evicted</label>
+<div class="why"><code>cache</code> never evicts. Use <code>lru_cache(maxsize=…)</code> when inputs are unbounded.</div></div>
+
+<div class="q" data-answer="1"><p>4. How do you sort hits by score descending, then id ascending?</p>
+<label>sort twice, both times with reverse=True</label>
+<label>key returns the tuple (-score, id)</label>
+<label>pass a two-argument comparator like JS's</label>
+<label>sort by id, then reverse it</label>
+<div class="why">Tuples compare field by field. Negating the score reverses only that field.</div></div>
+
+<div class="q" data-answer="2"><p>5. Why prefer <code>"".join(parts)</code> over <code>+=</code> in a loop?</p>
+<label>join removes duplicate whitespace between the parts</label>
+<label>+= raises an error on immutable strings</label>
+<label>join is linear without relying on optimisations</label>
+<label>+= always copies each part twice over</label>
+<div class="why">Repeated concatenation is quadratic in general. CPython sometimes avoids it, but the optimisation is fragile. <code>join</code> is guaranteed linear.</div></div>
+
+<h2>Spaced review · from 0002</h2>
+<div class="q" data-answer="1"><p>A cached function returns a list, and one caller appends to it. What happens?</p>
+<label>Only that caller's copy of the list changes</label>
+<label>Every later caller sees the appended item too</label>
+<label>Python raises an error because results are frozen</label>
+<label>The cache notices and recomputes the result again</label>
+<div class="why">The cache hands back the same object every time. Mutating it changes it for every alias, the same aliasing problem as in 0002.</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> the <a href="https://docs.python.org/3/library/collections.html"><code>collections</code> module docs</a>. Read the <code>deque</code> and <code>Counter</code> sections in full, including the recipes at the end (the <code>deque</code> moving-average and round-robin recipes map directly onto chat windows and request scheduling). Then skim the <a href="https://docs.python.org/3/library/heapq.html#theory"><code>heapq</code> "Theory" section</a> for why a list can be a tree. Keep the <a href="../reference/toolkit.html">toolkit cheat sheet</a> handy.</div>
+<p class="side">Questions, such as "how would I make <code>lru_cache</code> work with a list argument?" or "when is a heap better than <code>sorted</code> for top-k?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0004-python-cost-model.html">← 0004 Python cost model</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/toolkit.html">Toolkit sheet</a><a href="0006-core-types.html">Next: 0006 Core types →</a></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tokenization</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">Lesson 0002 · Module 1.2</div>
+<h1>The model never sees your text</h1>
+<p class="lede">In <a href="0001-what-an-llm-is.html">lesson 0001</a> the loop ran on tokens. This lesson covers what tokens actually are, and why they set your bill, your context budget and some of the model's strangest mistakes.</p>
+<div class="box win"><strong>Your win:</strong> look at any input (English, Hindi, Hinglish, code, numbers) and predict roughly how expensive it is and which tasks on it will be fragile.</div>
+
+<h2>1 · Characters → tokens → IDs</h2>
+<p>Before the model runs, a <a href="../reference/glossary.html#tokenizer">tokenizer</a> splits text into chunks from a fixed vocabulary (often 100k–200k entries) and replaces each chunk with an integer <a href="../reference/glossary.html#token-id">token ID</a>. The network only ever sees those integers. <a href="https://www.youtube.com/watch?v=zduSFxRajkE">[Karpathy]</a></p>
+<p>Why not use characters or whole words? Characters make sequences very long, and every token costs a forward pass. Whole words need an unbounded vocabulary and break on new words. <a href="../reference/glossary.html#bpe">Byte-pair encoding (BPE)</a> sits in between. It starts from bytes and repeatedly merges the most frequent adjacent pair, so common strings like <code>␣the</code> become one token and rare ones fall back to smaller pieces. <a href="https://arxiv.org/abs/1508.07909">[Sennrich 2016]</a> Each model family trains its own merges on its own data, so <strong>the same text gives different token counts on Claude, GPT and Llama</strong>. <a href="https://tiktokenizer.vercel.app/">[compare in Tiktokenizer]</a></p>
+
+<h2>2 · See it for yourself</h2>
+<p>This is a real OpenAI BPE tokenizer running in your browser. ␣ marks a space. Hover a chunk to see its ID. Before you click each preset, <em>guess the tokens/word ratio</em>, then check.</p>
+<div class="tok box" data-tok data-presets='{
+"English":"The student asked the tutor to explain photosynthesis simply.",
+"Hindi":"छात्र ने शिक्षक से प्रकाश संश्लेषण को सरल भाषा में समझाने को कहा।",
+"Hinglish":"Bhai yeh photosynthesis wala chapter samajh nahi aa raha, simple mein batao na",
+"Numbers":"12345 + 678 = 13023, and 3.14159 × 1000000",
+"Code":"const total = items.reduce((sum, x) => sum + x.price, 0);",
+"Emoji":"Great job!! 🎉🔥👩🏽‍🔬",
+"Spelling":"How many r letters are in strawberry?"}'></div>
+<p class="side">If the box stays empty, the tokenizer library didn't load from the CDN. Check your connection, or use <a href="https://tiktokenizer.vercel.app/">Tiktokenizer</a>.</p>
+
+<h2>3 · What you should have noticed</h2>
+<table>
+<tr><th>Input</th><th>What happens</th><th>Engineering consequence</th></tr>
+<tr><td>English</td><td>Roughly one token per common word, because the training data is mostly English.</td><td>The cheapest case. "~¾ word per token" rules of thumb apply only here.</td></tr>
+<tr><td>Hindi, other non-Latin scripts</td><td>Several tokens per word, sometimes parts of a single character.</td><td>The same content costs more, fills the context sooner and generates more slowly. Some languages need many times more tokens for the same text. <a href="https://arxiv.org/abs/2305.15425">[Petrov 2023]</a> For an Indian tutor product, this is a direct line on the bill.</td></tr>
+<tr><td>Hinglish (code-mixed)</td><td>Romanized Hindi words aren't in the vocabulary, so they split into fragments.</td><td>Cheaper than Devanagari but worse than English. Measure on real student messages, not guesses.</td></tr>
+<tr><td>Numbers</td><td>Digits are grouped in chunks (often up to 3), and the chunks don't line up with place value.</td><td>Arithmetic and digit-level tasks are brittle. Use a tool (code or a calculator) for maths.</td></tr>
+<tr><td>Spelling</td><td><code>strawberry</code> is one or two tokens. The model never sees the letters.</td><td>Counting letters, reversing strings and rhyme checks fail for this reason, not because the model is "dumb".</td></tr>
+<tr><td>Code</td><td>Common syntax merges well, while whitespace and rare identifiers split.</td><td>Indentation style and minification change cost.</td></tr>
+<tr><td>Emoji</td><td>Several bytes each. Composite emoji (skin tone, ZWJ) can be many tokens.</td><td>Small, but it adds up in chat logs.</td></tr>
+</table>
+
+<h2>4 · Why tokens drive everything</h2>
+<ul>
+<li><strong>Cost</strong>: APIs bill per input and output token, usually at different rates.</li>
+<li><strong>Context</strong>: the window limit is in tokens, not characters or words. (More in 1.8.)</li>
+<li><strong>Latency</strong>: each output token is one turn of the 0001 loop, so more tokens means a slower answer. (More in 1.5.)</li>
+</ul>
+
+<h2>5 · Retrieval practice</h2>
+<div class="q" data-answer="1"><p>1. What does the neural network actually receive as input?</p>
+<label>A sequence of raw Unicode characters</label>
+<label>A sequence of integer token IDs</label>
+<label>A sequence of whitespace-split words</label>
+<label>A sequence of UTF-8 encoded sentences</label>
+<div class="why">The tokenizer maps text to IDs. The network sees only integers (which it then turns into embeddings, as you'll see in 1.3).</div></div>
+
+<div class="q" data-answer="3"><p>2. You move from GPT to Claude, and the same prompts now use a different number of tokens. Why?</p>
+<label>Claude counts whitespace as separate tokens</label>
+<label>Token counts are randomized for each request</label>
+<label>Claude bills per character instead of token</label>
+<label>Each model family trains its own tokenizer</label>
+<div class="why">Vocabularies and merges are learned per model, so token counts differ. Re-estimate costs when you switch models.</div></div>
+
+<div class="q" data-answer="0"><p>3. The same lesson costs far more in Hindi than in English. What is the main cause?</p>
+<label>Hindi text splits into many more tokens</label>
+<label>Providers charge a premium for Hindi output</label>
+<label>Hindi responses always contain more words</label>
+<label>The model translates to English internally</label>
+<div class="why">The vocabulary was learned mostly from English, so Devanagari falls back to small byte-level pieces.</div></div>
+
+<div class="q" data-answer="2"><p>4. The bot says "strawberry" has two r's. What is the most direct cause?</p>
+<label>Its temperature setting was far too high</label>
+<label>Its training data misspelled that word often</label>
+<label>It sees chunks of the word, not letters</label>
+<label>It cannot process words longer than six</label>
+<div class="why">"strawberry" arrives as one or two token IDs, so individual letters are never directly visible to the model.</div></div>
+
+<div class="q" data-answer="1"><p>5. Students need multi-digit arithmetic checked reliably. What is the best design?</p>
+<label>Lower temperature and ask for careful answers</label>
+<label>Have the model call a calculator or code tool</label>
+<label>Add more worked arithmetic examples to prompts</label>
+<label>Switch to a model with a larger context</label>
+<div class="why">Digit chunking makes arithmetic inside the model fragile. Hand exact computation to deterministic code.</div></div>
+
+<h2>Spaced review · from 0001</h2>
+<div class="q" data-answer="3"><p>Which step of the generation loop does temperature change?</p>
+<label>Predict, by changing the model weights</label>
+<label>Append, by reordering the generated tokens</label>
+<label>Repeat, by setting the number of passes</label>
+<label>Choose, by reshaping the probability distribution</label>
+<div class="why">The prediction stays the same, and temperature only reshapes how the next token is chosen.</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Andrej Karpathy, <a href="https://www.youtube.com/watch?v=zduSFxRajkE"><em>Let's build the GPT Tokenizer</em></a>. Watch the first ~20 minutes for motivation, and the end for the list of failures that tokenization causes. For data on languages: <a href="https://arxiv.org/abs/2305.15425">Petrov et al. 2023</a>.</div>
+<div class="box"><strong>Real-world task (5 min):</strong> take 20 real messages from your tutor's chat logs and paste them into <a href="https://tiktokenizer.vercel.app/">Tiktokenizer</a>. Work out the average tokens per message for English versus Hindi/Hinglish users. That ratio is your cost multiplier.</div>
+<p class="side">Questions, such as "why don't they just make the vocabulary bigger?" or "how does Claude's tokenizer handle Hindi?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0001-what-an-llm-is.html">← 0001 What an LLM is</a><a href="../reference/glossary.html">Glossary</a><a href="0003-inside-the-model.html">Next: 0003 Inside the model →</a></nav>
+</main><script src="../assets/tokenizer.js"></script><script src="../assets/quiz.js"></script></body></html>

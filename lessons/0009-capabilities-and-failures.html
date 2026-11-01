@@ -1,0 +1,110 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capabilities and Failures</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">Lesson 0009 · Module 1.9</div>
+<h1>Ask "how reliably?", never "can it?"</h1>
+<p class="lede">You now know the loop (<a href="0001-what-an-llm-is.html">0001</a>), tokens (<a href="0002-tokenization.html">0002</a>) and the context window (<a href="0008-context-window.html">0008</a>). This lesson turns that into a map: which jobs LLMs do well, how they fail, and why each failure follows from the mechanics.</p>
+<div class="box win"><strong>Your win:</strong> when your tutor bot gets something wrong, you can name the root cause (tokens, sampling, context or training) and pick a fix that targets it, instead of just tweaking the prompt.</div>
+
+<h2>1 · What they're genuinely good at</h2>
+<p>Each strength is something that next-token prediction on internet-scale text rewards directly:</p>
+<ul>
+<li><strong>Summarization and rewriting</strong>: the source text is in context, so the model transforms it rather than recalling it. Simplifying a chapter for a Class 8 student fits here.</li>
+<li><strong>Extraction</strong>: pulling fields (topic, marks, chapter) out of messy text into JSON.</li>
+<li><strong>Classification</strong>: "is this a doubt, a complaint or small talk?" Routing student messages is a cheap, high-value use.</li>
+<li><strong>Coding</strong>: code is plentiful in training data and has strict structure.</li>
+<li><strong>Translation</strong>: including Hindi↔English and code-mixed Hinglish, though quality is lower for lower-resource languages.</li>
+<li><strong>Few-shot adaptation</strong>: show 2–5 examples in the prompt and the model picks up the pattern with no retraining. This is <a href="../reference/glossary.html#in-context">in-context learning</a>. <a href="https://arxiv.org/abs/2005.14165">[Brown 2020]</a></li>
+</ul>
+<p>The common thread is that <strong>the answer is mostly in the input, or the pattern is common</strong>. Reliability drops as the task depends more on rare facts held in the weights or on exact multi-step computation.</p>
+
+<h2>2 · The six failure modes</h2>
+<table>
+<tr><th>Failure</th><th>Mechanism</th><th>Tutor example</th></tr>
+<tr><td><a href="../reference/glossary.html#hallucination">Hallucination</a></td><td>A fluent, likely continuation that isn't true (§3).</td><td>Invents a formula name or a textbook page.</td></tr>
+<tr><td>Arithmetic</td><td>Digits are chunked into tokens, and there's no exact calculator inside (0002).</td><td>Gets 4,387 × 29 slightly wrong.</td></tr>
+<tr><td><a href="../reference/glossary.html#brittle-reasoning">Brittle reasoning</a></td><td>Pattern matching that breaks on small changes. Accuracy falls when numbers are changed or an irrelevant clause is added to a maths problem. <a href="https://arxiv.org/abs/2410.05229">[Mirzadeh 2024]</a></td><td>Solves the textbook problem but fails when the student adds "5 of the apples were smaller".</td></tr>
+<tr><td><a href="../reference/glossary.html#prompt-sensitivity">Prompt sensitivity</a></td><td>Formatting alone (separators, casing, spacing) can swing accuracy by tens of points. <a href="https://arxiv.org/abs/2310.11324">[Sclar 2023]</a></td><td>A harmless template refactor drops grading accuracy.</td></tr>
+<tr><td>Outdated knowledge</td><td>Weights freeze at the <a href="../reference/glossary.html#cutoff">training cutoff</a>.</td><td>Describes last year's exam pattern.</td></tr>
+<tr><td>Non-determinism</td><td><a href="../reference/glossary.html#sampling">Sampling</a> (0001), plus small numeric differences in serving even at temperature 0.</td><td>The same answer is marked right, then wrong.</td></tr>
+</table>
+
+<h2>3 · Why hallucination happens, mechanically</h2>
+<p>Go back to the 0001 loop: predict a distribution, choose a token, append, repeat. Nowhere in that loop is there a "do I actually know this?" check. If the context says "The formula was first published on page", a number is the likely next token whether or not the model has ever seen the fact. Once the number is appended, later tokens build on it confidently.</p>
+<p>OpenAI researchers argue that this is a predictable result of how models are trained and graded. <a href="https://arxiv.org/abs/2509.04664">[Kalai et al. 2025, <em>Why Language Models Hallucinate</em>]</a></p>
+<ul>
+<li><strong>Pretraining</strong>: some facts (such as a one-off birthday or a page number) appear too rarely to learn, so errors on them are statistically unavoidable, much like errors in a hard classification task.</li>
+<li><strong>Evaluation</strong>: most benchmarks give 1 point for right and 0 for both wrong and "I don't know". Like a student on a multiple-choice exam with no negative marking, the best strategy is to <em>guess</em>. Post-training tuned to those scores rewards confident guessing.</li>
+</ul>
+<p>Their proposed fix is to change scoring so that wrong answers cost more than abstaining. For you, the practical version is to <strong>ground</strong> answers in retrieved text, explicitly allow "I'm not sure", and in your own evals score a confident wrong answer below an honest abstention.</p>
+
+<h2>4 · Failure diagnosis drill</h2>
+<p>For each tutor-bot failure, pick the root cause and the mitigation that targets it. Explanations appear when both picks are right.</p>
+<div class="box" data-diag>
+<div class="diag-case"><strong>Case 1</strong><blockquote>A student asks: 'How many a's in "banana"?' The bot says 2.</blockquote><div>Root cause: <select data-pick="1"><option value="0">— pick —</option><option value="1">Tokenization</option><option value="2">Sampling</option><option value="3">Context (missing or lost)</option><option value="4">Trained to guess</option><option value="5">Knowledge cutoff</option></select></div><div>Mitigation: <select data-pick="1"><option value="0">— pick —</option><option value="1">Route to a code/calculator tool</option><option value="2">Lower temperature and validate output</option><option value="3">Retrieve the source into the prompt</option><option value="4">Allow and reward "I don't know"</option><option value="5">Pin key rules near the end of context</option></select></div><div class="why">The word arrives as one or two token IDs, so letters are invisible (0002). Counting is exact work: give it to code.</div></div>
+<div class="diag-case"><strong>Case 2</strong><blockquote>Same quiz question, same prompt. One run marks the answer correct, the rerun marks it wrong.</blockquote><div>Root cause: <select data-pick="2"><option value="0">— pick —</option><option value="1">Tokenization</option><option value="2">Sampling</option><option value="3">Context (missing or lost)</option><option value="4">Trained to guess</option><option value="5">Knowledge cutoff</option></select></div><div>Mitigation: <select data-pick="2"><option value="0">— pick —</option><option value="1">Route to a code/calculator tool</option><option value="2">Lower temperature and validate output</option><option value="3">Retrieve the source into the prompt</option><option value="4">Allow and reward "I don't know"</option><option value="5">Pin key rules near the end of context</option></select></div><div class="why">Different picks at the choose step of the loop (0001). For grading, use temperature 0 or a structured output plus a deterministic check, and still expect some drift.</div></div>
+<div class="diag-case"><strong>Case 3</strong><blockquote>Asked for the NCERT page number of a definition, the bot confidently says 'page 112'. It's on page 87.</blockquote><div>Root cause: <select data-pick="4"><option value="0">— pick —</option><option value="1">Tokenization</option><option value="2">Sampling</option><option value="3">Context (missing or lost)</option><option value="4">Trained to guess</option><option value="5">Knowledge cutoff</option></select></div><div>Mitigation: <select data-pick="3"><option value="0">— pick —</option><option value="1">Route to a code/calculator tool</option><option value="2">Lower temperature and validate output</option><option value="3">Retrieve the source into the prompt</option><option value="4">Allow and reward "I don't know"</option><option value="5">Pin key rules near the end of context</option></select></div><div class="why">There's no lookup to fail. A plausible number is a likely continuation. Put the actual textbook chunk in context and cite from it.</div></div>
+<div class="diag-case"><strong>Case 4</strong><blockquote>Forty turns into a session, the bot starts replying in English even though the system prompt says 'reply in Hinglish'.</blockquote><div>Root cause: <select data-pick="3"><option value="0">— pick —</option><option value="1">Tokenization</option><option value="2">Sampling</option><option value="3">Context (missing or lost)</option><option value="4">Trained to guess</option><option value="5">Knowledge cutoff</option></select></div><div>Mitigation: <select data-pick="5"><option value="0">— pick —</option><option value="1">Route to a code/calculator tool</option><option value="2">Lower temperature and validate output</option><option value="3">Retrieve the source into the prompt</option><option value="4">Allow and reward "I don't know"</option><option value="5">Pin key rules near the end of context</option></select></div><div class="why">The instruction is far back in a long context and gets less attention (0008). Restate key rules near the latest turn or summarise older turns.</div></div>
+<div class="diag-case"><strong>Case 5</strong><blockquote>A student asks about this year's revised board exam pattern. The bot describes the old pattern with confidence.</blockquote><div>Root cause: <select data-pick="5"><option value="0">— pick —</option><option value="1">Tokenization</option><option value="2">Sampling</option><option value="3">Context (missing or lost)</option><option value="4">Trained to guess</option><option value="5">Knowledge cutoff</option></select></div><div>Mitigation: <select data-pick="3"><option value="0">— pick —</option><option value="1">Route to a code/calculator tool</option><option value="2">Lower temperature and validate output</option><option value="3">Retrieve the source into the prompt</option><option value="4">Allow and reward "I don't know"</option><option value="5">Pin key rules near the end of context</option></select></div><div class="why">The weights froze before the change. Only context can carry new facts.</div></div>
+</div>
+
+<h2>5 · "How reliably?" and why it compounds</h2>
+<p>"Can the model grade a student's answer?" Yes. The useful question is <em>what fraction of the time, on my real inputs?</em>, and you can only answer that with an eval set (Module 1.11 and later). It matters even more in pipelines. If each step (classify → retrieve → answer → grade → give feedback) succeeds independently with probability <em>p</em>, the whole chain succeeds with <em>p<sup>n</sup></em>.</p>
+<div class="box" data-rel></div>
+<p class="side">Try p = 95%, n = 10. A step that looks great alone (19 in 20) gives a chain that fails about 40% of the time. Real steps aren't fully independent, so treat this as an intuition, not a forecast. The levers are fewer LLM steps, deterministic checks between steps, and retries on validated failures.</p>
+
+<h2>6 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. Which task is an LLM most reliable at out of the box?</p>
+<label>Recalling the date of an obscure regional exam</label>
+<label>Multiplying two large numbers in its head</label>
+<label>Summarizing a chapter pasted into the prompt</label>
+<label>Counting the letters inside a long word</label>
+<div class="why">The source is in context, so the model transforms text instead of recalling rare facts or doing exact computation.</div></div>
+
+<div class="q" data-answer="0"><p>2. According to Kalai et al. 2025, why does post-training often fail to remove hallucinations?</p>
+<label>Benchmarks reward guessing over admitting uncertainty</label>
+<label>Models are too small to store facts</label>
+<label>Sampling temperature is usually set too high</label>
+<label>Tokenizers split rare named entities into fragments</label>
+<div class="why">Binary right/wrong scoring gives "I don't know" the same zero as a wrong guess, so guessing maximizes the score.</div></div>
+
+<div class="q" data-answer="3"><p>3. Changing "Q:/A:" to "Question:/Answer:" drops grading accuracy sharply. What is this?</p>
+<label>A hallucination caused by missing context</label>
+<label>Outdated knowledge from the model's training cutoff</label>
+<label>Non-determinism caused by the sampling step</label>
+<label>Prompt sensitivity to superficial formatting choices</label>
+<div class="why">Sclar et al. found formatting-only changes can swing accuracy by tens of points. Evaluate across prompt variants.</div></div>
+
+<div class="q" data-answer="1"><p>4. Five pipeline steps each succeed 90% of the time, independently. End-to-end success is roughly:</p>
+<label>90%, as each step stays fixed</label>
+<label>59%, because 0.9 to the fifth</label>
+<label>82%, the average of the steps</label>
+<label>45%, half of one step's rate</label>
+<div class="why">0.9⁵ ≈ 0.59. Reliability multiplies across steps.</div></div>
+
+<div class="q" data-answer="2"><p>5. The bot cites a textbook page that doesn't exist. Which fix targets the root cause?</p>
+<label>Raise the temperature for more varied answers</label>
+<label>Add "never hallucinate" to the system prompt</label>
+<label>Retrieve the real chapter and cite it</label>
+<label>Switch to a model with a longer context</label>
+<div class="why">The model guessed a plausible page because it had nothing to look at. Grounding puts the fact in context.</div></div>
+
+<h2>Spaced review · from 0002 and 0008</h2>
+<div class="q" data-answer="3"><p>Why does a Hindi conversation hit the context limit sooner than English?</p>
+<label>Hindi output is always much longer</label>
+<label>The window is measured in characters</label>
+<label>Providers reserve context for English text</label>
+<label>Devanagari text splits into more tokens</label>
+<div class="why">The limit is in tokens, and Hindi has higher tokens per word (fertility).</div></div>
+<div class="q" data-answer="0"><p>In a very long chat, where is an instruction most likely to be ignored?</p>
+<label>Buried in the middle of the context</label>
+<label>At the very start of the prompt</label>
+<label>In the latest message from the user</label>
+<label>Repeated at the end of the context</label>
+<div class="why">Models use information at the start and end of long contexts better than the middle ("lost in the middle", 0008).</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Kalai, Nachum, Vempala, Zhang, <a href="https://arxiv.org/abs/2509.04664"><em>Why Language Models Hallucinate</em></a> (2025). Read the abstract, the introduction and the section on evaluations. For brittle reasoning, skim the figures in <a href="https://arxiv.org/abs/2410.05229">GSM-Symbolic</a>.</div>
+<div class="box"><strong>Real-world task (10 min):</strong> pick 20 failed tutor conversations from your logs and label each one with a root cause from §4. The most common label tells you what to fix first.</div>
+<p class="side">Questions, such as "does chain-of-thought fix brittle reasoning?" or "why isn't temperature 0 fully deterministic?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0008-context-window.html">← 0008 Context window</a><a href="../reference/glossary.html">Glossary</a><a href="0010-model-landscape.html">Next: 0010 Model landscape →</a></nav>
+</main><script src="../assets/reliability.js"></script><script src="../assets/quiz.js"></script></body></html>

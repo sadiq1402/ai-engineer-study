@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What an LLM Is</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">Lesson 0001 · Module 1.1</div>
+<h1>An LLM is a loop around one guess</h1>
+<p class="lede">Your AI tutor seems to explain, reason and recall facts. Underneath, it does one thing over and over: it guesses the next token. If you understand that loop, you can explain most odd LLM behaviour you will debug as an AI engineer.</p>
+
+<div class="box win"><strong>Your win for this lesson:</strong> given any LLM behaviour (a hallucination, two different answers to the same prompt, a model translating text it was never "programmed" to translate), you can name which part of the loop causes it.</div>
+
+<h2>1 · The loop: predict → choose → append → repeat</h2>
+<p>A large language model is a function. It takes a sequence of <a href="../reference/glossary.html#token">tokens</a> (chunks of text, roughly ¾ of a word each) and returns a <a href="../reference/glossary.html#distribution">probability distribution</a> over every token in its vocabulary for what comes next. That is all the network itself does. <a href="https://www.youtube.com/watch?v=zjkBMFhNj_g">[Karpathy]</a> <a href="https://www.youtube.com/watch?v=LPZh9BOjkQs">[3Blue1Brown]</a></p>
+<p>Generating a whole answer is a plain loop <em>around</em> the network, the kind you would write yourself:</p>
+<pre class="box mono">tokens = tokenize(prompt)
+while True:
+    probs = model(tokens)        # 1. predict: one forward pass
+    next  = sample(probs, temp)  # 2. choose: pick one token
+    if next == END: break
+    tokens.append(next)          # 3. append: the output becomes input
+                                 # 4. repeat</pre>
+<p>This is why chat responses stream word by word, why long answers cost more (one forward pass per output token), and why an early wrong token can derail everything after it: the model conditions on its own output.</p>
+
+<p>Try it. The "model" below is a tiny hand-written lookup table, not a neural network, but the loop around it is the real thing.</p>
+<div class="sim box" data-sim></div>
+<p class="side">Experiments: (a) Reset and run it five times at temperature 1. Do you get the same sentence? (b) Drag temperature to 0.05 and repeat. (c) Push it to 2.0. What happens to the bars?</p>
+<p>The <a href="../reference/glossary.html#temperature">temperature</a> slider reshapes the distribution before the choice. Low temperature sharpens it toward the top token (nearly deterministic). High temperature flattens it (more varied, more nonsense). The network's prediction does not change. Only the <em>choose</em> step does.</p>
+
+<h2>2 · What an LLM is not</h2>
+<table>
+<tr><th>It is not…</th><th>because…</th><th>so in practice…</th></tr>
+<tr><td><strong>a database</strong></td><td>Facts are not stored as rows. They are smeared across billions of weights as statistical patterns, which Karpathy calls a "lossy compression" of the training text.</td><td>It can produce a fluent, plausible, wrong fact (a <a href="../reference/glossary.html#hallucination">hallucination</a>). There is no row it can fail to find, so it never "returns null".</td></tr>
+<tr><td><strong>a search engine</strong></td><td>It does not look anything up at answer time. Its knowledge is frozen at the <a href="../reference/glossary.html#cutoff">training cutoff</a>.</td><td>For fresh or private data (your course PDFs), you have to put it in the context, which is what RAG and tools do.</td></tr>
+<tr><td><strong>a deterministic program</strong></td><td>The <em>choose</em> step usually samples. Even at temperature 0, GPU arithmetic and batching can cause small differences.</td><td>The same prompt can give different answers. Test with many samples (evals), not by running a prompt once.</td></tr>
+</table>
+
+<h2>3 · Why one model does many tasks</h2>
+<p>Nobody wrote a "translate" function or a "summarize" function. During <a href="../reference/glossary.html#pretraining">pretraining</a> the only objective is to predict the next token across trillions of tokens of text. To do that well, the model has to pick up whatever helps prediction: grammar, facts, translation, arithmetic patterns, code. Every task becomes "continue this text". GPT-3 showed that a single model could do translation, Q&amp;A and arithmetic purely from examples in the prompt (<a href="../reference/glossary.html#in-context">in-context learning</a>), without retraining. <a href="https://arxiv.org/abs/2005.14165">[Brown et al. 2020]</a></p>
+
+<p><strong>Where capability comes from</strong>:</p>
+<ul>
+<li><strong>Data</strong>: what text the model sees, and how much. Its quality and mix set what the model can know.</li>
+<li><strong>Compute and scale</strong>: loss falls smoothly and predictably as parameters, data and compute grow together. <a href="https://arxiv.org/abs/2001.08361">[Kaplan et al. 2020]</a> Chinchilla showed that many models were too big for the data they were trained on. Parameters and tokens should grow in proportion. <a href="https://arxiv.org/abs/2203.15556">[Hoffmann et al. 2022]</a></li>
+<li><strong>Training stages</strong>: pretraining produces a <em>base model</em> that just continues documents. <a href="../reference/glossary.html#post-training">Post-training</a> (instruction tuning, RLHF) turns that base model into an <em>assistant</em> that follows instructions. It is still the same predict-next-token machine. <a href="https://arxiv.org/abs/2203.02155">[Ouyang et al. 2022]</a></li>
+</ul>
+
+<h2>4 · Retrieval practice</h2>
+<p class="side">Answer from memory before scrolling up. Effortful recall is what makes it stick.</p>
+
+<div class="q" data-answer="2"><p>1. Your tutor bot streams its answer one word at a time. Why?</p>
+<label>The server deliberately throttles output speed</label>
+<label>The model first drafts then slowly reveals</label>
+<label>Each token needs its own forward pass</label>
+<label>Browsers can only render small chunks</label>
+<div class="why">Generation is a loop. Each new token needs a full predict step on everything so far, so tokens arrive one at a time.</div></div>
+
+<div class="q" data-answer="0"><p>2. A student gets two different explanations for the same question. Which loop step is responsible?</p>
+<label>Choose: sampling from the distribution</label>
+<label>Predict: the weights changed between runs</label>
+<label>Append: tokens are stored out of order</label>
+<label>Repeat: the loop count is random</label>
+<div class="why">The weights are fixed. The distribution is (almost) the same each time, but sampling picks different tokens, and every later token depends on the earlier picks.</div></div>
+
+<div class="q" data-answer="3"><p>3. The bot confidently cites a textbook page that does not exist. What is the best explanation?</p>
+<label>Its database entry for that book is corrupted</label>
+<label>Its web search returned an outdated result</label>
+<label>Its temperature was set exactly to zero</label>
+<label>It generated the most plausible continuation</label>
+<div class="why">There is no lookup that can fail. The model produces likely-looking text, and a likely-looking citation does not have to be a real one.</div></div>
+
+<div class="q" data-answer="1"><p>4. A base model, never trained on "summarize", can still summarize. Why?</p>
+<label>Engineers added a hidden summarization module</label>
+<label>Predicting text well required learning that skill</label>
+<label>It searches for summaries at inference time</label>
+<label>Temperature controls which task it performs</label>
+<div class="why">Summaries appear throughout internet text ("TL;DR: …"). Predicting them accurately forces the model to learn how to summarize.</div></div>
+
+<div class="q" data-answer="2"><p>5. You want the bot to answer questions about this term's new syllabus. What does lesson 0001 suggest?</p>
+<label>Raise the temperature for more creativity</label>
+<label>Ask the model to search its own memory</label>
+<label>Put the syllabus text into the context window</label>
+<label>Wait for the model to learn it from usage</label>
+<div class="why">The weights are frozen, and the model only knows its training data plus what is in the context. Retrieval (RAG) means putting the right text in front of the model.</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Andrej Karpathy, <a href="https://www.youtube.com/watch?v=zjkBMFhNj_g"><em>Intro to Large Language Models</em></a> (first 20 minutes cover this whole lesson). For a visual 8-minute version, watch <a href="https://www.youtube.com/watch?v=LPZh9BOjkQs">3Blue1Brown</a>.</div>
+<p class="side">Something unclear, or want to push on an edge case (for example, "if it only predicts tokens, how does it do math?")? Ask your teacher, the agent in your terminal. Asking questions is part of the lesson.</p>
+
+<nav class="foot"><a href="../reference/glossary.html">Glossary →</a><a href="0002-tokenization.html">Next: 0002 Tokenization →</a></nav>
+</main><script src="../assets/nexttoken.js"></script><script src="../assets/quiz.js"></script></body></html>

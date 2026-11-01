@@ -1,0 +1,115 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inside the Model</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">Lesson 0003 · Module 1.3</div>
+<h1>A model is a stack of layers, and its size is a memory bill</h1>
+<p class="lede">In <a href="0002-tokenization.html">lesson 0002</a> text became token IDs. In <a href="0001-what-an-llm-is.html">lesson 0001</a> the model turned them into a next-token distribution. This lesson opens the box in between, just far enough to read a model card like an engineer.</p>
+<div class="box win"><strong>Your win:</strong> see "70B" or "8x7B" on a model card and estimate how much GPU memory it needs, how fast it will run per token, and whether it's worth hosting yourself.</div>
+
+<h2>1 · IDs → embeddings → layers</h2>
+<p>Each token ID picks one row from a big lookup table, the <a href="../reference/glossary.html#embedding">embedding</a> matrix. The row is a vector of a few thousand numbers that the model learned during training. Tokens used in similar ways end up with similar vectors. Information about each token's position is added too, because otherwise "dog bites man" and "man bites dog" would look the same.</p>
+<p>The vectors then pass through a stack of identical <a href="../reference/glossary.html#transformer">transformer</a> layers (dozens of them in large models). Each layer does two things. <strong>Attention</strong> lets every token gather information from the other tokens, and a <strong>feed-forward network</strong> (an MLP) processes each token on its own. After the last layer, the vector at the final position is projected back onto the vocabulary to give the distribution from 0001. <a href="https://arxiv.org/abs/1706.03762">[Vaswani 2017]</a> <a href="https://jalammar.github.io/illustrated-transformer/">[Illustrated Transformer]</a></p>
+
+<h2>2 · What "8B" actually counts</h2>
+<p><a href="../reference/glossary.html#parameters">Parameters</a> are the learned numbers: the embedding table plus every weight matrix in every layer. "8B" means about 8 billion of them. Two practical consequences:</p>
+<ul>
+<li><strong>Memory</strong>: every parameter must sit in GPU memory while the model runs. At 2 bytes each (BF16), 8B ≈ 16 GB and 70B ≈ 140 GB. <a href="../reference/glossary.html#quantization">Quantization</a> to 8 or 4 bits shrinks that, with some quality loss.</li>
+<li><strong>Compute</strong>: a dense model does work proportional to its parameter count for every token, so bigger models are slower and cost more per token.</li>
+</ul>
+<p>Bigger isn't automatically better. Quality depends on training data and how long a model trains, not only on size. A smaller model trained on more data can beat a bigger one. <a href="https://arxiv.org/abs/2203.15556">[Hoffmann 2022, "Chinchilla"]</a> Post-training (1.4) matters a lot too. For a tutor that classifies doubts or routes questions, a small, fast model often wins. Save the big one for hard explanations.</p>
+
+<h2>3 · Attention without the maths</h2>
+<p>Take the student message "The ball hit the window and <em>it</em> broke." To process <em>it</em>, the model must work out which earlier word <em>it</em> refers to. Attention does this with three learned projections of each token:</p>
+<ul>
+<li><strong>Query</strong>: "what am I looking for?" (<em>it</em> looks for a breakable noun)</li>
+<li><strong>Key</strong>: "what do I offer?" (<em>window</em> advertises "breakable object")</li>
+<li><strong>Value</strong>: "what do I pass along if chosen?"</li>
+</ul>
+<p>Each query is compared with every key. Good matches get high weight, and the token takes in a weighted mix of their values. Models run many of these "heads" in parallel, each learning a different kind of relation. <a href="https://www.youtube.com/watch?v=eMlx5fFNoYc">[3Blue1Brown]</a></p>
+<p>In a generative LLM attention is <a href="../reference/glossary.html#causal-attention">causal</a>: a token may look only at itself and <em>earlier</em> tokens, never later ones. That is what makes the 0001 loop work. During training the model can't cheat by peeking at the answer, and during generation the future doesn't exist yet. Click a token below to see what it may attend to.</p>
+<div class="box causal" id="causal"></div>
+
+<h2>4 · Dense vs Mixture-of-Experts</h2>
+<p>In a <strong>dense</strong> model every token goes through every parameter. A <a href="../reference/glossary.html#moe">Mixture-of-Experts (MoE)</a> model replaces each feed-forward block with several parallel "experts" plus a small <strong>router</strong>. For each token, at each layer, the router picks a few experts (often 2), and only those run. <a href="https://arxiv.org/abs/1701.06538">[Shazeer 2017]</a> <a href="https://huggingface.co/blog/moe">[HF: MoE explained]</a></p>
+<p>This splits "size" into two numbers:</p>
+<ul>
+<li><a href="../reference/glossary.html#total-vs-active">Total parameters</a>: everything stored. This sets <strong>memory</strong>.</li>
+<li><strong>Active parameters</strong>: what one token actually runs through. This sets <strong>compute per token</strong>, and roughly speed and cost.</li>
+</ul>
+<p>Experts are not tidy subject specialists ("the maths expert"). Routing learns patterns that are hard to name, often at the level of syntax or token type. <a href="https://arxiv.org/abs/2401.04088">[Jiang 2024]</a></p>
+
+<h2>5 · Reading "8x7B"</h2>
+<p>Mixtral 8x7B has 8 experts per layer, with 2 chosen per token. It is <em>not</em> 56B: attention and embeddings are shared, so it has about 47B total and about 13B active per token. <a href="https://arxiv.org/abs/2401.04088">[Jiang 2024]</a> So it needs the memory of a ~47B model but runs at roughly the per-token compute of a ~13B one. MoE is great when you serve lots of traffic on big GPUs. It's a poor fit when memory is your constraint, such as a single consumer GPU. Try it below: load each preset, change the precision, and watch which hardware it fits.</p>
+<div class="pmem box" data-pmem></div>
+<p class="side">This counts weights only. Long contexts and many concurrent students add a KV cache on top (more in 1.5 and 1.8), so treat these numbers as a lower bound.</p>
+
+<h2>6 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. What happens to a token ID first, inside the model?</p>
+<label>It is split into its individual characters</label>
+<label>It is compared against every later token</label>
+<label>It looks up a learned embedding vector</label>
+<label>It is routed to one specialist expert</label>
+<div class="why">The ID indexes a row of the embedding matrix. Attention and layers come after that.</div></div>
+
+<div class="q" data-answer="0"><p>2. Roughly how much GPU memory do a 70B model's weights need in BF16?</p>
+<label>About 140 GB, at two bytes each</label>
+<label>About 70 GB, at one byte each</label>
+<label>About 35 GB, at half a byte</label>
+<label>About 280 GB, at four bytes each</label>
+<div class="why">BF16 uses 2 bytes per parameter: 70B × 2 = 140 GB, before the KV cache.</div></div>
+
+<div class="q" data-answer="3"><p>3. Why can a token in a GPT-style model not attend to later tokens?</p>
+<label>Later tokens have no embedding vectors yet</label>
+<label>Attention heads only look one step back</label>
+<label>The router blocks those connections every time</label>
+<label>A causal mask keeps generation working left-to-right</label>
+<div class="why">The causal mask hides the future, so training matches generation, where future tokens don't exist yet.</div></div>
+
+<div class="q" data-answer="1"><p>4. An MoE model has 47B total and 13B active parameters. What is true?</p>
+<label>It needs 13B of memory, runs like 47B</label>
+<label>It needs 47B of memory, runs like 13B</label>
+<label>It needs 60B of memory, runs like 60B</label>
+<label>It needs 13B of memory, runs like 13B</label>
+<div class="why">All experts must be stored (total), but each token only runs through the chosen ones (active).</div></div>
+
+<div class="q" data-answer="2"><p>5. You need fast, cheap doubt-classification for many students. What is the sensible first choice?</p>
+<label>The largest dense model you can afford</label>
+<label>The MoE model with the most experts</label>
+<label>A small model, checked on your evals</label>
+<label>Whatever model has the very longest context</label>
+<div class="why">Size isn't quality for every task. A small model that passes your evals is faster and cheaper.</div></div>
+
+<h2>Spaced review · from 0001 and 0002</h2>
+<div class="q" data-answer="0"><p>The model outputs a probability distribution. Over what?</p>
+<label>Every token in the model's vocabulary</label>
+<label>Every word in the user's prompt</label>
+<label>Every sentence in the training data</label>
+<label>Every expert in the router layer</label>
+<div class="why">The final layer projects onto the whole vocabulary, and one token is then sampled from it.</div></div>
+<div class="q" data-answer="3"><p>Why does a Hindi lesson cost more than the same lesson in English?</p>
+<label>Hindi needs a much bigger model</label>
+<label>Hindi activates more experts per token</label>
+<label>Hindi uses a slower attention mechanism</label>
+<label>Hindi text splits into more tokens</label>
+<div class="why">Higher tokenizer fertility for Devanagari means more tokens, and so more cost and latency.</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Jay Alammar, <a href="https://jalammar.github.io/illustrated-transformer/"><em>The Illustrated Transformer</em></a>. It's the clearest visual walk through embeddings, Q/K/V and layers. Pair it with <a href="https://www.youtube.com/watch?v=eMlx5fFNoYc">3Blue1Brown's attention video</a>. For MoE, read the <a href="https://huggingface.co/blog/moe">Hugging Face MoE explainer</a>.</div>
+<p class="side">Questions, such as "why do layers need both attention and an MLP?" or "would an MoE model be cheaper for our Hindi traffic?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0002-tokenization.html">← 0002 Tokenization</a><a href="../reference/glossary.html">Glossary</a><a href="0004-how-llms-learn.html">Next: 0004 How LLMs learn →</a></nav>
+</main>
+<script>
+(function(){const w="The ball hit the window and it broke".split(' '),el=document.getElementById('causal');let sel=6;
+function draw(){let h='<p class="mono" style="margin:0 0 .5rem">Query token: <strong>'+w[sel]+'</strong>. Lit cells are what it may attend to.</p><div class="grid" style="grid-template-columns:5rem repeat('+w.length+',1fr)"><span></span>';
+w.forEach(k=>h+='<span class="hd">'+k+'</span>');
+w.forEach((q,i)=>{h+='<span class="hd rowh'+(i===sel?' on':'')+'" data-i="'+i+'">'+q+'</span>';w.forEach((k,j)=>h+='<span class="c '+(j<=i?(i===sel?'on':'ok'):'no')+'" data-i="'+i+'"></span>')});
+el.innerHTML=h+'</div><p class="side" style="margin-bottom:0">Gray cells are masked: a token never sees the future. Click any row.</p>';
+el.querySelectorAll('[data-i]').forEach(c=>c.onclick=()=>{sel=+c.dataset.i;draw()})}draw()})();
+</script>
+<style>
+.causal .grid{display:grid;gap:2px;font:.7rem "JetBrains Mono",monospace}
+.causal .hd{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;cursor:pointer}
+.causal .rowh{text-align:right;padding-right:.3rem}.causal .rowh.on{color:var(--accent);font-weight:600}
+.causal .c{height:1.4rem;border-radius:2px;cursor:pointer;background:var(--rule)}
+.causal .c.ok{background:var(--muted);opacity:.45}.causal .c.on{background:var(--accent)}.causal .c.no{background:var(--rule);opacity:.4}
+</style>
+<script src="../assets/param-mem.js"></script><script src="../assets/quiz.js"></script></body></html>

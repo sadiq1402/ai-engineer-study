@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DSA Pattern Sheet</title><link rel="stylesheet" href="../../assets/course.css">
+<style>
+.pt td{vertical-align:top}.pt td:first-child{font-weight:600}
+.pt pre{margin:0;font-size:.78rem;white-space:pre;overflow-x:auto}
+@media print{body{background:#fff;color:#000;padding:0;font-size:12px}main{max-width:none}nav.foot,.noprint{display:none}table{font-size:10.5px}.pt pre{font-size:9.5px}}
+</style></head><body><main>
+<div class="kicker">DSA · Reference</div>
+<h1>Pattern cheat sheet</h1>
+<p class="lede">One row per NeetCode 150 pattern: the cues that trigger it, the core idea, its typical cost, the Python tools it uses, and a skeleton to start from. Costs use the <a href="https://wiki.python.org/moin/TimeComplexity">CPython averages</a>.</p>
+<p class="side noprint">Print it (Ctrl/Cmd+P). The print styles drop the page chrome.</p>
+
+<div style="overflow-x:auto"><table class="pt">
+<tr><th>Pattern</th><th>Cues</th><th>Core idea</th><th>Typical cost</th><th>Python tools</th><th>Template</th></tr>
+<tr><td><a href="../lessons/0001-arrays-and-hashing.html">Arrays &amp; hashing</a></td>
+<td>"seen before?", "count", "group by", "pair summing to target", "everything except i"</td>
+<td>Replace the inner loop with an O(1) average lookup: remember what you have seen (set), where (dict value → index), how often (Counter) or under which canonical key (defaultdict). For "except i", use prefix/suffix running totals.</td>
+<td>O(n) time, O(n) space (vs O(n²) brute force). Top-k with buckets: O(n).</td>
+<td><code>set</code>, <code>dict</code>, <code>Counter</code>, <code>defaultdict(list)</code>, <code>tuple(sorted(x))</code> as key, <code>enumerate</code></td>
+<td><pre>seen = {}                 # value -> index
+for i, x in enumerate(nums):
+    need = target - x
+    if need in seen:      # check first
+        return [seen[need], i]
+    seen[x] = i
+
+groups = defaultdict(list)
+for item in items:
+    groups[canon(item)].append(item)</pre></td></tr>
+<tr><td><a href="../lessons/0002-two-pointers.html">Two pointers</a></td><td>Sorted array; palindromes; pairs or triplets; "in place" / O(1) space</td><td>l=0, r=n-1; move one pointer inward per step (sum too small → l++, too big → r--; move the shorter wall; skip duplicates after sorting; track left/right max)</td><td>Invariant: any answer lies within [l, r]; moving a pointer only discards indices that can't be in it</td><td>O(n) time, O(1) space (+O(n log n) if you must sort)</td><td>Valid Palindrome, Two Sum II, 3Sum, Container With Most Water, Trapping Rain Water</td></tr>
+</table></div>
+
+<p class="side">More rows get added as each pattern is taught: two pointers, sliding window, stack, binary search and the rest. Rows don't appear until their lesson exists.</p>
+<nav class="foot"><a href="../index.html">← DSA course</a><a href="../../python/reference/glossary.html">Glossary</a><a href="../../python/reference/toolkit.html">Toolkit sheet</a><a href="../log.md">Problem log</a></nav>
+</main></body></html>

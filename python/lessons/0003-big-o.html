@@ -1,0 +1,158 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Big-O, Time and Space</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python · Lesson 0003 · C1</div>
+<h1>Cost is a growth rate, and memory counts too</h1>
+<p class="lede"><a href="0001-names-and-objects.html">0001</a> and <a href="0002-mutability-and-aliasing.html">0002</a> covered <em>what</em> your objects are. Before more syntax, this short detour covers <em>how much</em> code costs as its input grows from 10 chunks in a demo to 100,000 in production. You know Big-O from JS. This lesson sharpens it and adds the two parts people skip: amortised cost and stack space.</p>
+<div class="box win"><strong>Your win:</strong> look at a loop over RAG chunks or chat turns and state its time <em>and</em> space complexity, explain why an occasional slow append still counts as "O(1)", and rewrite a recursion that would crash with <code>RecursionError</code>.</div>
+
+<h2>1 · Big-O measures growth, not speed</h2>
+<p><a href="../reference/glossary.html#big-o">Big-O</a> describes how the number of steps (time) or the extra memory (space) grows as the input size <em>n</em> grows. It keeps only the fastest-growing term and drops constants, so <code>3n + 20</code> is O(n) and <code>n²/2 + n</code> is O(n²). A 3× constant still matters for latency, but when n doubles, O(n) work doubles and O(n²) work quadruples, whatever the constants are.</p>
+<p class="side"><strong>Syntax notes.</strong> <code>def f(x):</code> defines a function (like <code>function f(x) {}</code>), and the indented block is its body. <code>for a in chunks:</code> works like JS <code>for (const a of chunks)</code>. <code>["c"] * 10</code> makes a list of ten <code>"c"</code>s.</p>
+<div class="py box" data-py data-predict><textarea>def compare_all(chunks):
+    steps = 0
+    for a in chunks:
+        for b in chunks:
+            steps += 1
+    return steps
+
+print(compare_all(["c"] * 10), compare_all(["c"] * 20))</textarea></div>
+<p>The five classes you'll meet constantly, from slowest-growing to fastest:</p>
+<table><tr><th>Class</th><th>Shape</th><th>AI-code example</th></tr>
+<tr><td>O(1)</td><td>constant</td><td>read <code>messages[-1]</code>, look up a cached embedding by key</td></tr>
+<tr><td>O(log n)</td><td>halve the problem each step</td><td>binary search over sorted timestamps</td></tr>
+<tr><td>O(n)</td><td>one pass</td><td>sum the token counts of a chat history</td></tr>
+<tr><td>O(n log n)</td><td>good sorting</td><td>rank all retrieved chunks by score</td></tr>
+<tr><td>O(n²)</td><td>every pair</td><td>compare every chunk with every other chunk</td></tr></table>
+<p>Drag n and watch the gap open up. Turn on the log scale to see the slow-growing curves at all.</p>
+<div class="growth box" data-growth-chart data-max="1000" data-n="100"></div>
+<p>Where does log n come from? Halving. Predict how many halvings take a million down to 1:</p>
+<p class="side"><strong>Syntax notes.</strong> <code>while cond:</code> is JS <code>while (cond)</code>. <code>//</code> is integer (floor) division. <code>1_000_000</code> is just 1000000 written with separators.</p>
+<div class="py box" data-py data-predict><textarea>n = 1_000_000
+halvings = 0
+while n &gt; 1:
+    n //= 2
+    halvings += 1
+print(halvings)</textarea></div>
+<p class="side">2²⁰ ≈ 1.05 million, so binary search over a million sorted items takes about 20 comparisons. That's why sorted data plus bisection beats a scan.</p>
+
+<h3>Space, and best/average/worst case</h3>
+<p>Space complexity counts the <em>extra</em> memory an algorithm allocates, not the input itself. Finding the max score is O(1) space. Building a deduplicated copy is O(n) space. Algorithms often trade one for the other: a set spends O(n) memory to buy O(1) lookups.</p>
+<p>One function can also have several costs. Searching a list with <code>x in items</code> is best case O(1) (it's first), worst case O(n) (it's missing), and average O(n). Python's own complexity table states which case it means: dict times <em>"are average-case times"</em>, and <em>"In the worst case, when every key hashes to the same value"</em>, they degrade. <a href="https://docs.python.org/3/builtins/time-complexity.html">[Time complexity of built-in types]</a> Unless someone says otherwise, "O(…)" usually means the worst case, or the average case for hash tables.</p>
+<p>Here's the classic AI-code version: deduplicating retrieved chunks. Run it (timings vary per machine, so there's nothing to predict):</p>
+<p class="side"><strong>Syntax notes.</strong> <code>import time</code> loads a standard module, like a JS import. <code>f"chunk-{i}"</code> is an f-string, Python's template literal. <code>[expr for i in range(n)]</code> is a list comprehension, like <code>Array.from({length: n}, (_, i) =&gt; expr)</code>. <code>set()</code> is an empty hash set, like <code>new Set()</code>.</p>
+<div class="py box" data-py><textarea>import time
+chunks = [f"chunk-{i % 1500}" for i in range(3000)]
+
+t = time.perf_counter()
+unique = []
+for c in chunks:
+    if c not in unique:
+        unique.append(c)
+t_list = time.perf_counter() - t
+
+t = time.perf_counter()
+seen = set()
+for c in chunks:
+    seen.add(c)
+t_set = time.perf_counter() - t
+
+print(len(unique), len(seen))
+print(f"list: {t_list*1000:.1f} ms   set: {t_set*1000:.2f} ms")</textarea></div>
+<p class="side"><code>c not in unique</code> scans the list, so the first loop is O(n²). The set lookup hashes, so the second is O(n) on average. Lesson 0004 opens up the hash table to show why.</p>
+
+<h2>2 · Amortised cost: the occasional expensive step</h2>
+<p>A JS array <code>push</code> feels O(1), but the engine stores elements in a fixed-size buffer. When the buffer is full, it allocates a bigger one and copies everything across, which is an O(n) step. It stays cheap on average because the buffer grows <em>geometrically</em>, so resizes get rarer as the array grows. Simulate a buffer that doubles when full and count every element copy over 1000 appends:</p>
+<div class="py box" data-py data-predict><textarea>capacity, size, copies = 1, 0, 0
+for _ in range(1000):          # 1000 appends
+    if size == capacity:       # full: allocate double, copy everything
+        copies += size
+        capacity *= 2
+    size += 1
+print(copies, capacity)</textarea></div>
+<p>The copies total 1 + 2 + 4 + … + 512 = 1023, which is under one copy per append. Spread over 1000 appends, each append costs O(1) <em>on average over the sequence</em>. That's <a href="../reference/glossary.html#amortised">amortised</a> O(1). Python's docs define it the same way: <em>"An individual operation may occasionally be O(n) when the underlying storage is resized, but this cost is spread over many operations."</em> <a href="https://docs.python.org/3/builtins/time-complexity.html">[Time complexity]</a></p>
+<p class="side">Amortised is not the same as average case. Average case is about likely <em>inputs</em>. Amortised is a guarantee over a <em>sequence</em> of operations, with no luck involved. It still matters for latency: one unlucky append in a hot path really does pay the full copy. Growing by a fixed +10 instead of ×2 would make the copies add up to O(n²). <strong>Preview of 0004:</strong> Python's <code>list</code> is exactly this kind of over-allocating dynamic array. That lesson measures its actual growth pattern.</p>
+
+<h2>3 · Recursion depth is space</h2>
+<p>Every call that hasn't returned yet keeps a stack frame alive, holding its local variables and where to return to. A recursion that goes n levels deep therefore uses O(n) space even if it never builds a list. Python caps the depth: <code>sys.getrecursionlimit()</code> returns <em>"the maximum depth of the Python interpreter stack. This limit prevents infinite recursion from causing an overflow of the C stack and crashing Python."</em> <a href="https://docs.python.org/3/library/sys.html#sys.getrecursionlimit">[sys]</a> Going past it raises <a href="https://docs.python.org/3/library/exceptions.html#RecursionError"><code>RecursionError</code></a>. Unlike some JS engines in strict mode, CPython never does tail-call optimisation, so <code>return f(n-1)</code> still costs a frame.</p>
+<p class="side"><strong>Syntax notes.</strong> <code>if</code>/<code>else</code> work like JS without braces or parentheses. <code>try:</code>/<code>except RecursionError:</code> is <code>try</code>/<code>catch</code> filtered by exception type.</p>
+<div class="py box" data-py data-predict><textarea>import sys
+
+def depth(n):
+    if n == 0:
+        return 0
+    return 1 + depth(n - 1)
+
+print(depth(500))
+try:
+    depth(5000)
+except RecursionError:
+    print("RecursionError")</textarea></div>
+<p>Check the limit in this runtime (plain run, no prediction, because in-browser Python may set a different limit from desktop CPython):</p>
+<div class="py box" data-py><textarea>import sys
+print(sys.getrecursionlimit())</textarea></div>
+<p class="side">CPython's default limit is 1000 (verified on 3.14). You <em>can</em> raise it with <code>sys.setrecursionlimit</code>, but that only moves the cliff toward a real C-stack crash. The robust fix is to use a loop.</p>
+<p><strong>Fix it.</strong> This recursive token counter crashes on a 5000-turn history. It's also secretly O(n²) time and space, because each <code>tokens[1:]</code> slice copies the rest of the list. Rewrite it as a loop (O(n) time, O(1) extra space) so it prints <code>15000</code>:</p>
+<div class="py box" data-py data-expect="15000"><textarea>def total(tokens):
+    if not tokens:
+        return 0
+    return tokens[0] + total(tokens[1:])
+
+counts = [3] * 5000   # token counts for 5000 chat turns
+print(total(counts))</textarea></div>
+<p class="side">Recursion is natural for tree-shaped data such as nested JSON tool outputs or document section trees, and their depth is usually small. For depth that grows with n, use a loop, or an explicit stack (a list you <code>append</code>/<code>pop</code>) when the shape really is a tree.</p>
+
+<h2>4 · Drill: classify the complexity</h2>
+<p>For each snippet, pick its time complexity <em>and</em> its extra space. n is the number of chunks, scores, timestamps or tokens.</p>
+<div class="classify box" data-classify='[{"title": "Dedupe RAG chunks with a list", "text": "<pre><code>unique = []\nfor c in chunks:\n    if c not in unique:   # scans the list\n        unique.append(c)</code></pre>", "qs": [{"q": "Time", "opts": ["O(1)", "O(log n)", "O(n)", "O(n log n)", "O(n²)"], "answer": 4, "why": "<code>in</code> on a list is a linear scan, done once per chunk: up to n·n comparisons."}, {"q": "Extra space", "opts": ["O(1)", "O(log n)", "O(n)", "O(n log n)", "O(n²)"], "answer": 2, "why": "<code>unique</code> can grow to n items."}]}, {"title": "Dedupe RAG chunks with a set", "text": "<pre><code>seen = set()\nunique = []\nfor c in chunks:\n    if c not in seen:     # hash lookup\n        seen.add(c)\n        unique.append(c)</code></pre>", "qs": [{"q": "Time", "opts": ["O(1)", "O(log n)", "O(n)", "O(n log n)", "O(n²)"], "answer": 2, "why": "Set membership is O(1) on average (hashing, lesson 0004), so one pass is O(n)."}, {"q": "Extra space", "opts": ["O(1)", "O(log n)", "O(n)", "O(n log n)", "O(n²)"], "answer": 2, "why": "You trade memory for speed: the set holds up to n items."}]}, {"title": "Best-scoring chunk (top-1)", "text": "<pre><code>best = scores[0]\nfor s in scores:\n    if s &amp;gt; best:\n        best = s</code></pre>", "qs": [{"q": "Time", "opts": ["O(1)", "O(log n)", "O(n)", "O(n log n)", "O(n²)"], "answer": 2, "why": "One pass over n scores."}, {"q": "Extra space", "opts": ["O(1)", "O(log n)", "O(n)", "O(n log n)", "O(n²)"], "answer": 0, "why": "One variable, whatever n is."}]}, {"title": "Top-k by sorting", "text": "<pre><code>ranked = sorted(scores, reverse=True)\ntop = ranked[:k]</code></pre>", "qs": [{"q": "Time", "opts": ["O(1)", "O(log n)", "O(n)", "O(n log n)", "O(n²)"], "answer": 3, "why": "Sorting dominates: O(n log n). The slice is only O(k)."}, {"q": "Extra space", "opts": ["O(1)", "O(log n)", "O(n)", "O(n log n)", "O(n²)"], "answer": 2, "why": "<code>sorted</code> builds a new list of n items."}]}, {"title": "Rate limiter: find a cutoff in sorted timestamps", "text": "<pre><code>lo, hi = 0, len(ts)\nwhile lo &amp;lt; hi:\n    mid = (lo + hi) // 2\n    if ts[mid] &amp;lt; cutoff: lo = mid + 1\n    else: hi = mid</code></pre>", "qs": [{"q": "Time", "opts": ["O(1)", "O(log n)", "O(n)", "O(n log n)", "O(n²)"], "answer": 1, "why": "The search range halves every iteration: binary search."}, {"q": "Extra space", "opts": ["O(1)", "O(log n)", "O(n)", "O(n log n)", "O(n²)"], "answer": 0, "why": "Three integers."}]}, {"title": "Recursive token total", "text": "<pre><code>def total(tokens, i=0):\n    if i == len(tokens):\n        return 0\n    return tokens[i] + total(tokens, i + 1)</code></pre>", "qs": [{"q": "Time", "opts": ["O(1)", "O(log n)", "O(n)", "O(n log n)", "O(n²)"], "answer": 2, "why": "One call per token."}, {"q": "Extra space", "opts": ["O(1)", "O(log n)", "O(n)", "O(n log n)", "O(n²)"], "answer": 2, "why": "n calls are open at once, each with its own stack frame: O(n) space, and a RecursionError past about 1000."}]}]'></div>
+
+<h2>5 · Retrieval practice</h2>
+<div class="q" data-answer="1"><p>1. Which is the Big-O of <code>5n + n²/2 + 100</code>?</p>
+<label>O(n), since 5n leads</label>
+<label>O(n²), the fastest-growing term</label>
+<label>O(5n), keeping the constant</label>
+<label>O(1), since constants dominate</label>
+<div class="why">Keep the fastest-growing term and drop constants: n² eventually dwarfs 5n and 100.</div></div>
+
+<div class="q" data-answer="3"><p>2. A list-based dedupe of n chunks uses <code>c not in unique</code>. What is its time?</p>
+<label>O(n), one pass over chunks</label>
+<label>O(log n), like binary search</label>
+<label>O(n log n), like sorting</label>
+<label>O(n²), a scan per chunk</label>
+<div class="why">Each membership test scans up to n items, and it runs n times.</div></div>
+
+<div class="q" data-answer="0"><p>3. Why is an append to a doubling array amortised O(1)?</p>
+<label>Rare resize copies average out overall</label>
+<label>No append ever copies any elements</label>
+<label>Each append copies exactly one element</label>
+<label>Arrays never run out of space</label>
+<div class="why">Copies total under n across n appends, because each resize doubles capacity, so they spread to O(1) each.</div></div>
+
+<div class="q" data-answer="2"><p>4. A recursive function goes n calls deep but allocates no lists. Its extra space?</p>
+<label>O(1), because nothing is allocated</label>
+<label>O(log n), the stack halves</label>
+<label>O(n), one frame per call</label>
+<label>O(n²), frames copy each other</label>
+<div class="why">Every pending call keeps a frame on the stack, so depth n means O(n) space.</div></div>
+
+<div class="q" data-answer="1"><p>5. What does CPython do when recursion exceeds <code>sys.getrecursionlimit()</code>?</p>
+<label>Optimises the tail call away and continues</label>
+<label>Raises RecursionError before the C stack overflows</label>
+<label>Grows the limit and keeps on going</label>
+<label>Silently returns None from the deepest call</label>
+<div class="why">The limit exists so Python raises RecursionError instead of overflowing the C stack. CPython does no tail-call optimisation.</div></div>
+
+<h2>Spaced review · from 0002</h2>
+<div class="q" data-answer="3"><p>Spaced review · 0002: <code>req = history.copy()</code> then <code>req[0]["content"] = "x"</code>. Does <code>history</code> change?</p>
+<label>No, copy() duplicates every single nested dict</label>
+<label>No, strings are immutable so nothing changes</label>
+<label>Yes, because copy() returns the same list</label>
+<label>Yes, the inner dict is still shared</label>
+<div class="why">A shallow copy makes a new outer list holding references to the same dicts.</div></div>
+
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> the official <a href="https://docs.python.org/3/builtins/time-complexity.html"><em>Time complexity of operations on built-in types</em></a> page (it has replaced the old wiki TimeComplexity table). Skim the notes on "Amortized" and "average case" now. You'll read the list and dict rows properly in 0004.</div>
+<div class="box"><strong>Real-world task (5 min):</strong> find one place in your tutor backend's RAG or chat code that does <code>x in some_list</code> inside a loop. Write down its complexity and whether a set would help.</div>
+<p class="side">Questions, such as "is O(n log n) sorting really a lower bound?" or "why doubling and not ×1.5?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0002-mutability-and-aliasing.html">← 0002 Mutability and aliasing</a><a href="../reference/glossary.html">Glossary</a><a href="0004-python-cost-model.html">Next: 0004 Python's cost model →</a></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script><script src="../../assets/classify.js"></script><script src="../../assets/growth-chart.js"></script></body></html>

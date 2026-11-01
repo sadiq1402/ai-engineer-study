@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Python Toolkit Sheet</title><link rel="stylesheet" href="../../assets/course.css">
+<style>
+.tk td code{white-space:nowrap}.tk td:first-child{font-weight:600}
+@media print{body{background:#fff;color:#000;padding:0;font-size:12px}main{max-width:none}nav.foot,.noprint{display:none}h2{margin-top:1rem;padding-top:.5rem}table{font-size:11px}}
+</style></head><body><main>
+<div class="kicker">Python · Reference</div>
+<h1>Toolkit cheat sheet</h1>
+<p class="lede">Eight standard-library tools, their imports, key methods, costs and one AI-engineering use for each. Taught in <a href="../lessons/0005-python-toolkit.html">0005</a>. Costs are CPython averages. <a href="https://wiki.python.org/moin/TimeComplexity">[TimeComplexity]</a></p>
+<p class="side noprint">Print it (Ctrl/Cmd+P). The print styles drop the page chrome.</p>
+
+<div style="overflow-x:auto"><table class="tk">
+<tr><th>Tool</th><th>Import</th><th>Key methods</th><th>Costs</th><th>Use it for</th></tr>
+<tr><td>Counter</td><td><code>from collections import Counter</code></td><td><code>Counter(xs)</code>, <code>c[x]</code> (missing → 0), <code>most_common(k)</code>, <code>update</code>, <code>c1 + c2</code></td><td>build O(n); lookup O(1); <code>most_common(k)</code> O(n log k)</td><td>Token or word frequencies across a corpus.</td></tr>
+<tr><td>defaultdict</td><td><code>from collections import defaultdict</code></td><td><code>defaultdict(list)</code>, <code>d[k].append(v)</code>, <code>d.get(k)</code> (no insert)</td><td>get/set O(1) avg; reading a missing key <em>inserts</em> it</td><td>Group RAG chunks by source document.</td></tr>
+<tr><td>deque</td><td><code>from collections import deque</code></td><td><code>append</code>, <code>appendleft</code>, <code>pop</code>, <code>popleft</code>, <code>deque(maxlen=N)</code>, <code>rotate</code></td><td>both ends O(1); <code>d[i]</code> in the middle O(n)</td><td>Last-N chat turns window; FIFO request queue.</td></tr>
+<tr><td>heapq</td><td><code>import heapq</code></td><td><code>heappush</code>, <code>heappop</code>, <code>heapify</code>, <code>nlargest(k, xs, key=)</code>, <code>nsmallest</code>; <code>h[0]</code> peeks</td><td>push/pop O(log n); heapify O(n); peek O(1); min-heap (negate for max; 3.14+ has <code>heappush_max</code>)</td><td>Top-k retrieval by score; priority request queue.</td></tr>
+<tr><td>bisect</td><td><code>import bisect</code></td><td><code>bisect_left(a, x)</code>, <code>bisect_right</code>, <code>insort(a, x)</code>, <code>key=</code> (3.10+)</td><td>search O(log n); <code>insort</code> O(n) (the shift dominates)</td><td>Find a pricing or context-window tier from sorted thresholds.</td></tr>
+<tr><td>sorted / .sort</td><td>built-in</td><td><code>sorted(xs, key=f, reverse=True)</code>, <code>xs.sort(key=f)</code>; multi-key with <code>key=lambda h: (-h.score, h.id)</code></td><td>O(n log n); stable; <code>sorted</code> copies, <code>.sort</code> works in place</td><td>Rank hits by score, then break ties by id.</td></tr>
+<tr><td>cache / lru_cache</td><td><code>from functools import cache, lru_cache</code></td><td><code>@cache</code>, <code>@lru_cache(maxsize=N)</code>, <code>.cache_info()</code>, <code>.cache_clear()</code></td><td>hit O(1) avg; args must be hashable; <code>cache</code> grows unbounded</td><td>Memoise embedding or tokenising a repeated string.</td></tr>
+<tr><td>str.join</td><td>built-in</td><td><code>"\n".join(pieces)</code>; collect with <code>pieces.append(s)</code></td><td>O(total length); <code>+=</code> in a loop can be quadratic</td><td>Assemble a prompt from many parts.</td></tr>
+</table></div>
+
+<h2>Gotchas</h2>
+<ul>
+<li><code>defaultdict</code>: <code>d[k]</code> on a missing key inserts it. Use <code>.get</code> or <code>in</code> just to check.</li>
+<li><code>heapq</code> is a min-heap, and a tuple key such as <code>(-score, id)</code> breaks ties without comparing payloads.</li>
+<li><code>cache</code> returns the same object every time, so return immutable values (tuples, not lists).</li>
+<li>The <code>s += p</code> speedup is a CPython detail. PEP 8 says don't rely on it. <a href="https://peps.python.org/pep-0008/#programming-recommendations">[PEP 8]</a></li>
+<li>A list's <code>pop(0)</code> and <code>insert(0, x)</code> are O(n). Use a <code>deque</code> for queues.</li>
+</ul>
+<p class="side">Sources: <a href="https://docs.python.org/3/library/collections.html">collections</a> · <a href="https://docs.python.org/3/library/heapq.html">heapq</a> · <a href="https://docs.python.org/3/library/bisect.html">bisect</a> · <a href="https://docs.python.org/3/howto/sorting.html">Sorting HOWTO</a> · <a href="https://docs.python.org/3/library/functools.html">functools</a> · <a href="https://docs.python.org/3/library/stdtypes.html#common-sequence-operations">stdtypes</a></p>
+<nav class="foot"><a href="../lessons/0005-python-toolkit.html">← 0005 Python toolkit</a><a href="glossary.html">Glossary</a></nav>
+</main></body></html>

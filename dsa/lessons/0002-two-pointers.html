@@ -1,0 +1,175 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two Pointers</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">DSA · Pattern 02 · Two pointers</div>
+<h1>Order lets one pass rule out half the pairs at every step</h1>
+<p class="lede">In <a href="0001-arrays-and-hashing.html">0001 Arrays &amp; hashing</a> you solved "pair summing to target" by spending O(n) memory on a dict. When the input is already <em>sorted</em>, you don't need the dict. Two indices, one at each end, walk inward, and the order tells you which one to move. It's the same O(n) time with O(1) space, the trade-off from <a href="../../python/lessons/0003-big-o.html">0003 Big-O</a> run in reverse.</p>
+<div class="box win"><strong>Your win:</strong> recognise a two-pointer problem from its cues, state the <em>invariant</em> that makes moving a pointer safe, and solve the five NeetCode two-pointer problems in a plain editor.</div>
+
+<h2>1 · The pattern and its cues</h2>
+<p>Keep two indices, usually <code>l = 0</code> and <code>r = len(a) - 1</code>. Each step looks at <code>a[l]</code> and <code>a[r]</code>, then moves <em>one</em> of them inward. The loop stops when they meet, so there are at most n steps: <a href="../../python/reference/glossary.html#big-o">O(n)</a> time, O(1) extra space.</p>
+<table><tr><th>Cue in the problem</th><th>What the pointers do</th><th>Problem in this block</th></tr>
+<tr><td>sorted array, "pair summing to target"</td><td>sum too small → <code>l += 1</code>; too big → <code>r -= 1</code></td><td>Two Sum II</td></tr>
+<tr><td>palindrome</td><td>compare ends, both move inward, skip junk characters</td><td>Valid Palindrome</td></tr>
+<tr><td>triplets</td><td>fix one element, two-pointer the rest, skip duplicates</td><td>3Sum</td></tr>
+<tr><td>"area" or "water" between two walls</td><td>move the <em>shorter</em> side; track a left/right max</td><td>Container With Most Water, Trapping Rain Water</td></tr>
+<tr><td>"in place", O(1) memory</td><td>a slow write pointer and a fast read pointer</td><td>(dedupe a sorted list)</td></tr></table>
+
+<h2>2 · Why moving a pointer is safe: the invariant</h2>
+<p>Two pointers isn't a trick. It's a proof. On a sorted array, suppose <code>a[l] + a[r] &gt; target</code>. Every pair <code>(k, r)</code> with <code>l ≤ k &lt; r</code> has <code>a[k] ≥ a[l]</code>, so its sum is <em>also</em> too big. Index r can't be in any answer, so dropping it with <code>r -= 1</code> loses nothing. The symmetric argument drops l when the sum is too small. The <a href="../../python/reference/glossary.html#invariant">invariant</a> is:</p>
+<div class="box"><strong>Invariant:</strong> if an answer pair exists, both of its indices lie inside <code>[l, r]</code>.</div>
+<p>Each step shrinks the window by one while keeping the invariant true, so when the pointers meet without a match, there's no answer. A brute force checks all n(n−1)/2 pairs. Two pointers rules out a whole row or column of that pair grid per step. If you can't state why a move keeps the invariant, you've probably got the wrong pattern.</p>
+<p class="side">Without sorting the argument collapses: <code>a[k] ≥ a[l]</code> is exactly what sortedness buys you. Sorting first costs O(n log n), which is fine for 3Sum (already O(n²)) but makes it worse than the dict for plain Two Sum.</p>
+
+<h2>3 · Full trace: Two Sum II with the 6-step method</h2>
+<p>Run every problem through the six steps from the syllabus. Here they are once, in full.</p>
+<p><strong>1 · Restate and examples.</strong> Given <code>numbers</code> sorted ascending and a <code>target</code>, return the <em>1-indexed</em> positions <code>[i, j]</code>, i &lt; j, of the two numbers that sum to it. Exactly one solution exists, and you must use only constant extra space. Examples: <code>[1,3,4,6,8,11], 10 → [3,4]</code>. Edge cases: two elements (<code>[2,7], 9 → [1,2]</code>), duplicates (<code>[3,3], 6 → [1,2]</code>), negatives (<code>[-3,-1,4], 1 → [1,3]</code>).</p>
+<p><strong>2 · Brute force aloud.</strong> "Check every pair with two nested loops: O(n²) time, O(1) space." The 0001 dict solution is O(n) time but O(n) space, which breaks the constant-space rule.</p>
+<p><strong>3 · Pattern, then optimisation.</strong> "Sorted plus pair-sum means two pointers. The invariant from section 2 lets me drop one index per step."</p>
+<p><strong>4 · Code it.</strong></p>
+<p class="side"><strong>Syntax notes.</strong> <code>l, r = 0, len(nums) - 1</code> assigns both at once (like JS destructuring <code>[l, r] = [0, n-1]</code>). <code>enumerate(nums)</code> yields <code>(index, value)</code> pairs, like <code>nums.entries()</code>.</p>
+<div class="py box" data-py><textarea>def two_sum_sorted(nums, target):      # O(n) time, O(1) space
+    l, r = 0, len(nums) - 1
+    while l &lt; r:
+        s = nums[l] + nums[r]
+        if s == target:
+            return [l + 1, r + 1]          # 1-indexed
+        if s &lt; target:
+            l += 1                         # need bigger: only l can grow it
+        else:
+            r -= 1                         # need smaller: only r can shrink it
+    return []
+
+def two_sum_dict(nums, target):        # 0001 version: O(n) time, O(n) space
+    seen = {}
+    for i, x in enumerate(nums):
+        if target - x in seen:
+            return [seen[target - x] + 1, i + 1]
+        seen[x] = i
+    return []
+
+print(two_sum_sorted([1, 3, 4, 6, 8, 11], 10), two_sum_dict([1, 3, 4, 6, 8, 11], 10))
+print(two_sum_sorted([2, 7], 9), two_sum_sorted([-3, -1, 4], 1))</textarea></div>
+<p><strong>5 · Trace by hand.</strong> Step through the main example. Faded cells are the ones the invariant has already ruled out.</p>
+<div class="pviz box" data-pointer-viz data-steps='{"title":"numbers = [1,3,4,6,8,11], target = 10","arr":[1,3,4,6,8,11],"steps":[
+{"p":{"L":0,"R":5},"hl":[0,5],"say":"1 + 11 = <b>12</b> &gt; 10. Every pair with 11 is at least 12, so drop R."},
+{"p":{"L":0,"R":4},"hl":[0,4],"say":"1 + 8 = <b>9</b> &lt; 10. Every pair with 1 is at most 9, so drop L."},
+{"p":{"L":1,"R":4},"hl":[1,4],"say":"3 + 8 = <b>11</b> &gt; 10. Drop R."},
+{"p":{"L":1,"R":3},"hl":[1,3],"say":"3 + 6 = <b>9</b> &lt; 10. Drop L."},
+{"p":{"L":2,"R":3},"hl":[2,3],"done":[2,3],"say":"4 + 6 = <b>10</b>. Found it: return [3, 4] (1-indexed)."}]}'></div>
+<p>Then the edge cases: with two elements, the first check either matches or the loop ends. With duplicates <code>[3,3]</code>, l and r are different indices, so it works. Negatives change nothing, since the argument only needs order. <strong>Final complexity:</strong> each iteration moves a pointer, so at most n − 1 iterations: O(n) time, O(1) space.</p>
+<p><strong>6 · Log it.</strong> One row in <code>../log.md</code>: <em>Two Sum II · two pointers · "sorted + pair sum + O(1) space" · e.g. "returned 0-indexed" · 12 min</em>.</p>
+<p class="side"><strong>The trade, side by side.</strong> The dict needs no order and pays O(n) memory. Two pointers pays nothing extra but requires sorted input. Use pointers if the data arrives sorted (timestamps, ranked scores, token-size buckets). If it doesn't, the dict is usually better than sorting first.</p>
+
+<h2>4 · Predict where the pointers end up</h2>
+<p>Reranker scores, sorted. You want two whose sum is exactly 21. Trace it in your head, then predict the final <code>l</code> and <code>r</code>:</p>
+<div class="py box" data-py data-predict><textarea>scores = [2, 5, 9, 12, 15, 20]
+l, r = 0, len(scores) - 1
+while l &lt; r and scores[l] + scores[r] != 21:
+    if scores[l] + scores[r] &lt; 21:
+        l += 1
+    else:
+        r -= 1
+print(l, r)</textarea></div>
+
+<h2>5 · The other three moves</h2>
+<p><strong>Skipping.</strong> In Valid Palindrome, a pointer that lands on punctuation just steps past it without comparing. In 3Sum, after using a value you skip equal neighbours (<code>while l &lt; r and a[l] == a[l-1]: l += 1</code>) so the same triplet isn't reported twice. That only works because sorting puts duplicates next to each other.</p>
+<p><strong>Left/right max.</strong> In Container With Most Water you move the <em>shorter</em> wall, because the area is capped by the shorter one, so keeping it and moving the taller one can never help. That's the invariant again. Trapping Rain Water tracks <code>left_max</code> and <code>right_max</code>. Water at a cell is <code>min(left_max, right_max) − height</code>, and whichever side has the smaller max already knows its answer, so you move that side.</p>
+
+<h2>6 · Fix and complete</h2>
+<p><strong>Fix it.</strong> A voice agent transcribes a caller's phrase, and you want to flag palindromes, ignoring case, spaces and punctuation. Make the starter skip non-alphanumeric characters (<code>ch.isalnum()</code>) and compare case-insensitively (<code>ch.lower()</code>) without building a cleaned copy (O(1) space):</p>
+<p class="side"><strong>Syntax notes.</strong> <code>continue</code> jumps to the next loop iteration, as in JS. <code>not x</code> is <code>!x</code>.</p>
+<div class="py box" data-py data-expect="True&#10;False"><textarea>def is_palindrome(s):
+    l, r = 0, len(s) - 1
+    while l &lt; r:
+        if s[l] != s[r]:
+            return False
+        l += 1
+        r -= 1
+    return True
+
+print(is_palindrome("Was it a car, or a cat I saw?"))
+print(is_palindrome("Pay the invoice, Joe."))</textarea></div>
+<p><strong>Fix it.</strong> <code>sizes</code> are chunk token counts, sorted. Find two chunks that fill a context budget <em>exactly</em>. The starter moves the wrong pointer, so it misses the pair. Fix it to print the pair for 950 and <code>None</code> for 1300:</p>
+<div class="py box" data-py data-expect="(350, 600)&#10;None"><textarea>def fill_budget(sizes, budget):
+    l, r = 0, len(sizes) - 1
+    while l &lt; r:
+        s = sizes[l] + sizes[r]
+        if s == budget:
+            return sizes[l], sizes[r]
+        if s &lt; budget:
+            r -= 1
+        else:
+            l += 1
+    return None
+
+sizes = [120, 200, 350, 410, 600, 780]
+print(fill_budget(sizes, 950))
+print(fill_budget(sizes, 1300))</textarea></div>
+
+<h2>7 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. On sorted input, <code>a[l] + a[r]</code> is above target. Why is <code>r -= 1</code> safe?</p>
+<label>Larger indices always hold the smaller values</label>
+<label>The answer is always nearer the left</label>
+<label>Every pair using r is too big</label>
+<label>Moving l would skip the target sum</label>
+<div class="why">Any partner of r inside the window is ≥ a[l], so every sum with r overshoots. Index r can't be in the answer.</div></div>
+
+<div class="q" data-answer="0"><p>2. Two Sum II with pointers versus the dict from 0001. What's the trade?</p>
+<label>Constant space, but input must be sorted</label>
+<label>Faster time, but it uses more memory</label>
+<label>Handles duplicates, which a dict cannot handle</label>
+<label>Works unsorted, but it needs O(n²) time</label>
+<div class="why">Both are O(n) time. Pointers drop the O(n) dict by relying on order.</div></div>
+
+<div class="q" data-answer="3"><p>3. Which cue points most strongly at two pointers?</p>
+<label>"Count how often each item appears"</label>
+<label>"Group the strings by shared letters"</label>
+<label>"Has this value been seen before?"</label>
+<label>"Sorted array, find a triplet summing"</label>
+<div class="why">Counting, grouping and "seen before" are hashing cues. Sorted plus pairs or triplets is the two-pointer cue.</div></div>
+
+<div class="q" data-answer="1"><p>4. In 3Sum, why can you skip a value equal to its left neighbour?</p>
+<label>Equal values always sum to zero</label>
+<label>It would repeat a found triplet</label>
+<label>Sorting already removes every duplicate value</label>
+<label>Only the right pointer sees duplicates</label>
+<div class="why">Sorting groups duplicates together. Reusing the same value in the same slot reproduces the same triplet.</div></div>
+
+<div class="q" data-answer="2"><p>5. Container With Most Water: which wall do you move inward?</p>
+<label>The taller one, to find more height</label>
+<label>Both together, keeping the window nicely symmetric</label>
+<label>The shorter one, since it caps area</label>
+<label>Whichever one is closer to the middle</label>
+<div class="why">Area is width × the shorter wall. Moving the taller wall shrinks width and can't raise the cap, so the shorter wall is ruled out.</div></div>
+
+<h2>Spaced review · arrays &amp; hashing, Big-O</h2>
+<div class="q" data-answer="3"><p>Spaced review · 0001: "Contains Duplicate" on unsorted input, best time?</p>
+<label>O(n²) by comparing all pairs</label>
+<label>O(log n) using binary search</label>
+<label>O(n log n) after sorting</label>
+<label>O(n) average using a set</label>
+<div class="why">One pass with a set gives O(1) average lookups. Sorting works too, at O(n log n), and then it's a neighbour check.</div></div>
+
+<div class="q" data-answer="1"><p>Spaced review · Big-O: sorting first, then two pointers. Overall time for Two Sum?</p>
+<label>O(n), because the pointer pass dominates</label>
+<label>O(n log n), because sorting dominates</label>
+<label>O(n²), because of the nested pairs</label>
+<label>O(log n), because the window halves</label>
+<div class="why">O(n log n) + O(n) = O(n log n). That's why unsorted Two Sum prefers the dict.</div></div>
+
+<h2>Your problems this block</h2>
+<p>Solve these in a plain editor with no autocomplete, using the six steps for each. Cap each attempt at 25 minutes. Then log it in <a href="../log.md">../log.md</a> (problem, pattern, cue, mistake, time) and re-solve it from scratch after 1 day and after 1 week.</p>
+<ol>
+<li><a href="https://neetcode.io/problems/is-palindrome">Valid Palindrome</a> (your fix-it above, done properly)</li>
+<li><a href="https://neetcode.io/problems/two-integer-sum-ii">Two Sum II</a> (traced above, so write it from memory)</li>
+<li><a href="https://neetcode.io/problems/three-integer-sum">3Sum</a></li>
+<li><a href="https://neetcode.io/problems/max-water-container">Container With Most Water</a></li>
+<li><a href="https://neetcode.io/problems/trapping-rain-water">Trapping Rain Water</a></li>
+</ol>
+<p class="side">If a link moves, the full list is at <a href="https://neetcode.io/practice">neetcode.io/practice</a>.</p>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> the <a href="https://neetcode.io/practice">NeetCode practice list</a>. Watch the solution video for a problem <em>only</em> after your 25-minute attempt, then close it and write the code yourself. Start with 3Sum's duplicate skipping, which is the part people get wrong most often.</div>
+<p class="side">Stuck on a proof, like "why is moving the shorter wall never wrong?" Ask your teacher in the terminal, and ask "what's due?" for your re-solve list.</p>
+<nav class="foot"><a href="0001-arrays-and-hashing.html">← 0001 Arrays &amp; hashing</a><a href="../../python/reference/glossary.html">Glossary</a><span>Next: Sliding window (weeks 3–4)</span></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script><script src="../../assets/pointer-viz.js"></script></body></html>

@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The context window</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">Lesson 0008 · Module 1.8</div>
+<h1>The context window is the model's whole world for one request</h1>
+<p class="lede">In <a href="0001-what-an-llm-is.html">0001</a> the model predicted the next token from "everything so far". In <a href="0002-tokenization.html">0002</a> you saw that everything is counted in tokens, and in <a href="0007-reasoning-models.html">0007</a> that thinking tokens add up fast. This lesson covers the box that all of it has to fit into.</p>
+<div class="box win"><strong>Your win:</strong> given a tutor request (system prompt, history, retrieved chapters, tool results), sketch its token budget and say what breaks first when it grows.</div>
+
+<h2>1 · What occupies the window</h2>
+<p>The <a href="../reference/glossary.html#context-window">context window</a> is the maximum number of tokens the model can attend to in one request, <em>including the answer it writes</em>. Anthropic's docs list what counts: the system prompt, every message (including tool results, images and documents), tool definitions, and the generated output, thinking included. <a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">[Anthropic docs]</a></p>
+<ul>
+<li><strong>System prompt</strong>: your tutor persona, rules and learning-style settings. Sent on every call.</li>
+<li><strong>History</strong>: every past student and assistant turn. The API is stateless, so your app resends it each time and it grows every turn.</li>
+<li><strong>Documents</strong>: retrieved syllabus chunks (RAG) and uploaded PDFs or images.</li>
+<li><strong>Tool outputs</strong>: search results, quiz data, presigned-URL lookups. Often the biggest and noisiest part.</li>
+<li><strong>Generated text</strong>: the answer, plus any thinking. Reserve room for it with <code>max_tokens</code>.</li>
+</ul>
+
+<h2>2 · Fill it yourself</h2>
+<p>A toy 32k window (real ones are much bigger; check current docs for your model). Push the sliders until it overflows, then switch the overflow policy. Before you do, <em>guess</em> which part runs out first in a 60-turn Hindi chat.</p>
+<div class="cb box" data-cb data-window="32000"></div>
+<p class="side">Hindi turns cost more tokens than English ones (0002), so the same chat overflows sooner for your Hindi users.</p>
+
+<h2>3 · Context vs knowledge vs memory</h2>
+<table>
+<tr><th></th><th>Where it lives</th><th>Changes when?</th><th>Tutor example</th></tr>
+<tr><td><a href="../reference/glossary.html#parametric-knowledge">Model knowledge</a></td><td>The weights, from pretraining</td><td>Only with a new model. Frozen at the <a href="../reference/glossary.html#cutoff">cutoff</a>.</td><td>Knows what photosynthesis is in general.</td></tr>
+<tr><td>Context</td><td>This request's tokens</td><td>Every call. Gone after it.</td><td>This student's last 10 messages and the NCERT chapter you retrieved.</td></tr>
+<tr><td><a href="../reference/glossary.html#long-term-memory">Long-term memory</a></td><td>Your database, outside the model</td><td>When your code writes to it</td><td>"Prefers Hinglish, weak on fractions", injected back into context later.</td></tr>
+</table>
+<p>The model only "remembers" what you put back into the window. Memory features are retrieval plus context, not a change to the model. Anthropic's docs call the window the model's "working memory", as distinct from its training data. <a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">[Anthropic docs]</a></p>
+
+<h2>4 · Three ways long context fails</h2>
+<p><strong><a href="../reference/glossary.html#truncation">Truncation</a>.</strong> If the input exceeds the window, the Claude API rejects it with an error. <a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">[Anthropic docs]</a> Chat apps instead drop the oldest turns ("first in, first out"), so the student's goal from turn 1 silently disappears. Your code decides what goes. Make that a deliberate choice, for example by summarizing old turns or pinning key facts.</p>
+<p><strong><a href="../reference/glossary.html#lost-in-the-middle">Lost in the middle</a>.</strong> Liu et al. found that models use information at the start or end of a long context much better than information in the middle, even for models built for long context. <a href="https://arxiv.org/abs/2307.03172">[Liu et al. 2023]</a> Put the instructions and the most relevant chunk near the edges, not in chunk 7 of 15.</p>
+<p><strong><a href="../reference/glossary.html#context-rot">Context dilution</a>.</strong> Even below the limit, more tokens isn't automatically better. Anthropic notes that accuracy and recall degrade as token count grows ("context rot") and describes attention as a finite budget. <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">[Anthropic, context engineering]</a> Twenty loosely related chunks can give a worse answer than three good ones, and they cost more and run slower too.</p>
+
+<h2>5 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. Which of these does NOT count toward the context window?</p>
+<label>The system prompt sent with the request</label>
+<label>Tool results returned earlier in the conversation</label>
+<label>The pretraining data stored in the weights</label>
+<label>The answer tokens the model is generating</label>
+<div class="why">Weights hold knowledge, but they aren't tokens in the window. Everything sent or generated in the request counts.</div></div>
+
+<div class="q" data-answer="0"><p>2. A student says "you forgot my exam is Monday" in turn 70. What is the likeliest cause?</p>
+<label>Old turns were dropped to fit the window</label>
+<label>The model's training cutoff predates the exam date</label>
+<label>Temperature was set too high for that turn</label>
+<label>The tokenizer cannot encode any dates or weekdays</label>
+<div class="why">Long chats get truncated. If the fact isn't re-sent, the model can't see it. Pin key facts or store them as memory.</div></div>
+
+<div class="q" data-answer="3"><p>3. You retrieve 15 chunks, and the answer sits in chunk 8. What does Liu et al. predict?</p>
+<label>Recall is best because it's surrounded by context</label>
+<label>Recall is identical wherever the chunk is placed</label>
+<label>Recall improves as more chunks are added around</label>
+<label>Recall drops compared with the start or end</label>
+<div class="why">Lost in the middle: performance is U-shaped across position. Rank and order your chunks, and keep the list short.</div></div>
+
+<div class="q" data-answer="1"><p>4. How does a "remembers your preferences" feature usually work?</p>
+<label>The model's weights are updated after each chat</label>
+<label>Stored facts are retrieved and put into context</label>
+<label>The provider keeps your history inside the model</label>
+<label>The context window persists between two separate sessions</label>
+<div class="why">Each call is stateless. Memory is your database plus retrieval back into the window.</div></div>
+
+<div class="q" data-answer="2"><p>5. The window has room, but answers worsened after you doubled the RAG chunks. Why?</p>
+<label>The API quietly truncated the system prompt</label>
+<label>Longer prompts always raise the sampling temperature</label>
+<label>Irrelevant chunks dilute attention on what matters</label>
+<label>The tokenizer merges chunks into fewer tokens</label>
+<div class="why">Context dilution, or context rot: more tokens isn't automatically better. Curate rather than stuff.</div></div>
+
+<h2>Spaced review · from 0002</h2>
+<div class="q" data-answer="1"><p>Why does the same tutoring chat fill the window faster in Hindi?</p>
+<label>Models always write longer answers in Hindi</label>
+<label>Devanagari text splits into many more tokens</label>
+<label>Hindi requests get a smaller context window</label>
+<label>The model translates everything into English</label>
+<div class="why">Tokenizers trained mostly on English break Devanagari into small pieces, so the token count is higher for the same content.</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Liu et al., <a href="https://arxiv.org/abs/2307.03172"><em>Lost in the Middle: How Language Models Use Long Contexts</em></a> (2023). Look at the U-shaped position plots. Then read Anthropic's <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Effective context engineering for AI agents</a> for the practitioner's version.</div>
+<p class="side">Questions, such as "should I summarize old turns or use retrieval over history?" or "how does prompt caching interact with the window?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0007-reasoning-models.html">← 0007 Reasoning models</a><a href="../reference/glossary.html">Glossary</a><a href="0009-capabilities-and-failures.html">Next: 0009 Capabilities and failures →</a></nav>
+</main><script src="../assets/context-budget.js"></script><script src="../assets/quiz.js"></script></body></html>

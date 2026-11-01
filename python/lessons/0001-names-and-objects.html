@@ -1,0 +1,113 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Names and Objects</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python · Lesson 0001 · P1</div>
+<h1>Names are labels, not boxes</h1>
+<p class="lede">Before syntax, loops or classes, learn the one model the rest of Python sits on: every value is an object, and a variable is just a name stuck onto one. Get this right and a whole class of AI-pipeline bugs, like a chat history that "changes by itself", becomes obvious.</p>
+<div class="box win"><strong>Your win:</strong> read a few lines of Python and predict exactly what they print, including the cases where your JavaScript instincts would get it wrong.</div>
+
+<div class="box"><strong>Just enough syntax for today</strong> (from a JS point of view)
+<pre class="mono" style="margin:.5rem 0 0">x = 10            # no let/const/var; assignment creates the name
+items = [1, 2]    # list ≈ JS array
+items.append(3)   # ≈ items.push(3)
+user = {"name": "Asha"}   # dict ≈ JS object/Map; keys are quoted
+print(x, items)   # ≈ console.log; prints: 10 [1, 2, 3]
+# comments use a hash; there are no semicolons</pre></div>
+
+<h2>1 · Everything is an object</h2>
+<p>The language reference opens its data model chapter with: <em>"Objects are Python's abstraction for data. All data in a Python program is represented by objects."</em> Each object has three things: <a href="../reference/glossary.html#identity">an identity</a>, <a href="../reference/glossary.html#type">a type</a> and <a href="../reference/glossary.html#value">a value</a>. Its identity never changes once it's created, and you can think of it as the object's address in memory. <a href="https://docs.python.org/3/reference/datamodel.html">[Python data model]</a></p>
+<p>Unlike JS, Python has no primitive/object split. <code>42</code>, <code>"hi"</code>, <code>None</code>, functions, even classes are all full objects. Run this:</p>
+<div class="py box" data-py><textarea>x = 42
+print(type(x), type("hi"), type(None), type(print))
+print(id(x))   # the identity, as an integer
+print(x.bit_length())   # even an int has methods</textarea></div>
+
+<h2>2 · Assignment binds a name; it never copies</h2>
+<p><code>a = something</code> means "make the name <code>a</code> refer to that object". It never copies the object. <a href="https://docs.python.org/3/reference/executionmodel.html#naming-and-binding">[execution model: binding]</a> Two names can refer to the same object. That's an <a href="../reference/glossary.html#alias">alias</a>.</p>
+<p>A common myth is that Python assigns mutable and immutable values differently. It doesn't. There is one rule: a name refers to an object. <a href="https://nedbatchelder.com/text/names.html">[Batchelder]</a> What differs is whether the object can be changed in place (<a href="../reference/glossary.html#mutable">mutable</a>) or not (immutable). A list can be appended to. An int can't be changed; <code>y = y + 1</code> builds a <em>new</em> int and moves the label.</p>
+
+<svg viewBox="0 0 560 150" role="img" aria-label="Names a and b both point at one list object; y is rebound to a new int" style="width:100%;height:auto;margin:.5rem 0">
+<style>.n{font:600 14px "JetBrains Mono",monospace;fill:var(--fg)}.o{fill:var(--card);stroke:var(--fg);stroke-width:1.2}.t{font:13px "JetBrains Mono",monospace;fill:var(--fg)}.ar{stroke:var(--accent);stroke-width:1.6;fill:none;marker-end:url(#h)}.dim{stroke:var(--muted);stroke-dasharray:4 3}.c{font:12px "Source Serif 4",serif;fill:var(--muted)}</style>
+<defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--accent)"/></marker></defs>
+<text class="n" x="10" y="35">a</text><text class="n" x="10" y="75">b</text>
+<path class="ar" d="M28,30 C80,30 90,50 138,50"/><path class="ar" d="M28,70 C80,70 90,55 138,55"/>
+<rect class="o" x="140" y="34" width="120" height="36" rx="4"/><text class="t" x="152" y="57">[1, 2, 3, 4]</text>
+<text class="c" x="140" y="95">one list, two names</text>
+<text class="n" x="320" y="50">y</text>
+<path class="ar dim" d="M338,45 C370,30 390,30 418,32"/><rect class="o" x="420" y="16" width="44" height="30" rx="4"/><text class="t" x="432" y="36">10</text>
+<path class="ar" d="M338,52 C370,70 390,75 418,78"/><rect class="o" x="420" y="62" width="44" height="30" rx="4"/><text class="t" x="432" y="82">11</text>
+<text class="c" x="320" y="120">y = y + 1 makes a new int</text><text class="c" x="320" y="136">and moves the label (dashed = old)</text>
+</svg>
+
+<p>Now test your model. <strong>Type your prediction before running.</strong> The guess is what makes it stick.</p>
+<div class="py box" data-py data-predict><textarea>a = [1, 2, 3]
+b = a
+b.append(4)
+print(a)</textarea></div>
+<div class="py box" data-py data-predict><textarea>x = 10
+y = x
+y = y + 1
+print(x, y)</textarea></div>
+<p class="side">The JS behaviour here is the same: <code>const b = a</code> on an array also aliases. The difference is that Python applies this one rule to <em>every</em> value, ints included. The int case only looks like a copy because ints are immutable.</p>
+
+<h2>3 · <code>==</code> asks "same value?"; <code>is</code> asks "same object?"</h2>
+<p>The <code>is</code> operator compares identity. <a href="https://docs.python.org/3/reference/datamodel.html">[data model]</a> <code>==</code> compares values and can be customised per type (more on that in P8). This is the opposite of JS's <code>===</code> on objects, which only checks identity.</p>
+<div class="py box" data-py data-predict><textarea>a = [1, 2]
+b = [1, 2]
+print(a == b)
+print(a is b)</textarea></div>
+<p><strong>Rule:</strong> use <code>is</code> only for singletons, which in practice means <code>x is None</code>. For everything else use <code>==</code>. CPython reuses objects for a small range of integers, so <code>is</code> can <em>appear</em> to work on numbers. That's an implementation detail whose exact range has changed between versions, so never rely on it. <a href="https://docs.python.org/3/c-api/long.html">[C API docs]</a></p>
+
+<h2>4 · Where this bites an AI engineer</h2>
+<p>Every LLM chat call sends a list of message dicts. Here is a real bug pattern: you build a request from the stored history, add the assistant's reply to the request, and the stored history changes too.</p>
+<div class="py box" data-py data-predict><textarea>history = [{"role": "user", "content": "hi"}]
+request = history
+request.append({"role": "assistant", "content": "hello"})
+print(len(history))</textarea></div>
+<p><strong>Fix it.</strong> Change only the second line so <code>history</code> keeps 1 message. Hint: a list has a <code>.copy()</code> method, and <code>list(x)</code> also builds a new list.</p>
+<div class="py box" data-py data-expect="1"><textarea>history = [{"role": "user", "content": "hi"}]
+request = history          # change this line
+request.append({"role": "assistant", "content": "hello"})
+print(len(history))</textarea></div>
+<p class="side">Look closely: <code>.copy()</code> makes a new <em>list</em>, but the dicts inside it are still shared. That's a <a href="../reference/glossary.html#shallow-copy">shallow copy</a>. Lesson P2 picks up exactly there.</p>
+
+<h2>5 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. What does <code>b = a</code> do in Python?</p>
+<label>Copies the value of a into b</label>
+<label>Copies a only when a is immutable</label>
+<label>Makes b refer to a's same object</label>
+<label>Creates a lazy copy on first change</label>
+<div class="why">Assignment only binds a name to an object. It never copies, whatever the type.</div></div>
+
+<div class="q" data-answer="0"><p>2. Why does <code>y = y + 1</code> leave <code>x</code> unchanged after <code>y = x</code>?</p>
+<label>Rebinding moves y to a fresh int</label>
+<label>Ints are copied when they are assigned</label>
+<label>Python stores small numbers by their value</label>
+<label>The plus operator clones its left operand</label>
+<div class="why">Ints are immutable. The addition makes a new object, and only the name y moves to it.</div></div>
+
+<div class="q" data-answer="3"><p>3. Which comparison should you write to check for a missing value?</p>
+<label>value == None in every case</label>
+<label>value === None just like JavaScript</label>
+<label>id(value) == 0 for missing values</label>
+<label>value is None, an identity check</label>
+<div class="why">None is a singleton, so identity is the right test, and it's the idiomatic one.</div></div>
+
+<div class="q" data-answer="1"><p>4. <code>[1, 2] == [1, 2]</code> and <code>[1, 2] is [1, 2]</code> give what?</p>
+<label>True then True, identical lists</label>
+<label>True then False, distinct objects</label>
+<label>False then False, distinct lists</label>
+<label>False then True, cached values</label>
+<div class="why">They're equal in value but are two separate list objects.</div></div>
+
+<div class="q" data-answer="2"><p>5. Which of an object's three properties can never change after creation?</p>
+<label>Its value, for every type</label>
+<label>Its type, unless explicitly reassigned</label>
+<label>Its identity, set at creation</label>
+<label>Its name, chosen at binding</label>
+<div class="why">Identity is fixed. Names aren't part of the object at all; they're labels in a namespace.</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Ned Batchelder, <a href="https://nedbatchelder.com/text/names.html"><em>Facts and myths about Python names and values</em></a> (article and PyCon 2015 talk, 25 min). Then skim the first section of the official <a href="https://docs.python.org/3/reference/datamodel.html">data model</a>. To <em>see</em> names and arrows, paste any snippet above into <a href="https://pythontutor.com/">Python Tutor</a>.</div>
+<p class="side">Stuck, or curious ("so how do function arguments work, then?")? Ask your teacher, the agent in the terminal. That question, in fact, is next lesson's cliffhanger.</p>
+<nav class="foot"><a href="../index.html">← Python course</a><a href="../reference/glossary.html">Glossary</a><a href="0002-mutability-and-aliasing.html">Next: 0002 Mutability →</a></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

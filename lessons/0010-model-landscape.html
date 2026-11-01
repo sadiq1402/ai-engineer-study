@@ -1,0 +1,116 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The model landscape</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">Lesson 0010 · Module 1.10</div>
+<h1>Choose models by their axes, not by leaderboard rank</h1>
+<p class="lede">Lessons <a href="0001-what-an-llm-is.html">0001</a> to <a href="0009-capabilities-and-failures.html">0009</a> covered how a model works and where it fails. This lesson maps the ground you choose from: how you get access, what kind of model it is, how versions change underneath you, and what the licence lets you do. Rankings change every few months. These axes don't.</p>
+<div class="box win"><strong>Your win:</strong> read any model card or pricing page and place the model on five axes in a minute: access, size, architecture, reasoning and modality. You'll also be able to say whether its licence lets your tutor product ship it.</div>
+
+<h2>1 · Three ways to get a model</h2>
+<table>
+<tr><th>Access</th><th>What you get</th><th>Trade-off for the tutor</th></tr>
+<tr><td><a href="../reference/glossary.html#closed-api">Closed API</a></td><td>You send HTTP requests to the vendor's endpoint and never see the weights.</td><td>Least operations work, and usually the most capable models. Data leaves your infrastructure, and the vendor decides when a model is retired.</td></tr>
+<tr><td><a href="../reference/glossary.html#open-weight">Open-weight</a></td><td>You download the weights and run them on your own GPUs or through a hosting provider.</td><td>Full control, fine-tuning and data residency. You pay for GPUs and handle serving and scaling. "Open-weight" isn't the same as open source: the training data and code are usually not released.</td></tr>
+<tr><td><a href="../reference/glossary.html#managed-platform">Managed platform</a></td><td>A cloud provider hosts many vendors' models behind one bill: <a href="https://aws.amazon.com/bedrock/">Amazon Bedrock</a>, <a href="https://docs.cloud.google.com/gemini-enterprise-agent-platform">Google Vertex AI</a> (Google has been renaming it, so check current docs), <a href="https://ai.azure.com/">Azure AI Foundry</a>.</td><td>Uses your existing cloud contract, region choice and IAM. Model IDs, features and retirement dates can differ from the vendor's own API. <a href="https://platform.claude.com/docs/en/about-claude/model-deprecations">[Anthropic deprecations]</a></td></tr>
+</table>
+
+<h2>2 · Four axes that describe the model itself</h2>
+<ul>
+<li><strong>Small vs large.</strong> Parameter count roughly tracks capability, cost and latency (see <a href="../reference/glossary.html#scaling">scaling</a>). Small models are fast and cheap for classification, routing and short replies. Large models do better at multi-step explanations. Many vendors sell a small, medium and large tier of the same family.</li>
+<li><strong>Dense vs <a href="../reference/glossary.html#moe">MoE</a>.</strong> A dense model uses every parameter for every token. A mixture-of-experts model has a router that sends each token to a few "expert" sub-networks, so the <em>active</em> parameters per token are a fraction of the total. <a href="https://arxiv.org/abs/1701.06538">[Shazeer 2017]</a> <a href="https://arxiv.org/abs/2401.04088">[Mixtral 2024]</a> The practical effect is that compute per token follows active parameters, but memory to host the model follows total parameters. That matters when you self-host.</li>
+<li><strong>Reasoning vs non-reasoning.</strong> A <a href="../reference/glossary.html#reasoning-model">reasoning model</a> is trained to generate a long internal chain of thought before answering. It does better on maths and multi-step problems but spends more tokens and time on each answer (lesson 0001's loop simply runs longer). Many current models let you switch thinking on or off, or set a budget per request.</li>
+<li><strong>Text vs multimodal.</strong> Some models accept images, audio or PDFs as input, and a few produce them. For a tutor, image input is what lets a student photograph a handwritten maths problem.</li>
+</ul>
+
+<h2>3 · Classify these model cards</h2>
+<p>These cards are invented but realistic. Read each one and place it on every axis. Feedback is immediate.</p>
+<div class="classify box" data-classify='[
+{"title":"Model card A","text":"&ldquo;Download weights (Apache 2.0). 47B total parameters, 13B active per token via 8 experts. Text in, text out.&rdquo;","qs":[
+{"q":"Access","opts":["Closed API","Open-weight","Managed only"],"answer":1,"why":"You can download the weights, so it is open-weight. It might also be offered on managed platforms."},
+{"q":"Architecture","opts":["Dense","MoE"],"answer":1,"why":"Total and active parameters differ and there are experts, so this is mixture-of-experts."},
+{"q":"Hosting memory follows…","opts":["13B active","47B total"],"answer":1,"why":"All the experts must be loaded, even though each token uses only a few of them."}]},
+{"title":"Model card B","text":"&ldquo;Available via our API and on major cloud platforms. Accepts text and images. Extended thinking can be enabled with a token budget.&rdquo;","qs":[
+{"q":"Access","opts":["Closed API","Open-weight"],"answer":0,"why":"No weights are offered. Cloud availability is still a hosted API."},
+{"q":"Modality","opts":["Text only","Multimodal input"],"answer":1,"why":"It accepts images, so a student could send a photo of their homework."},
+{"q":"Reasoning","opts":["Non-reasoning","Reasoning, switchable"],"answer":1,"why":"Thinking can be turned on, with a budget. The cost is more tokens and more latency."}]},
+{"title":"Model card C","text":"&ldquo;2B-parameter dense model, open weights under custom terms of use. Runs on a laptop. Text only.&rdquo;","qs":[
+{"q":"Size","opts":["Small","Large"],"answer":0,"why":"2B parameters is small. It is good for on-device use or cheap routing, and weak on long explanations."},
+{"q":"Licence check needed?","opts":["No, open means free","Yes, read the terms"],"answer":1,"why":"Custom terms can carry use restrictions that you must pass on to your users. Open weights don&apos;t mean unrestricted use."}]}
+]'></div>
+
+<h2>4 · Cutoffs, snapshots, aliases and deprecations</h2>
+<p>A model's <a href="../reference/glossary.html#cutoff">knowledge cutoff</a> is where its training data ends. It knows nothing after that date unless you put the information in the prompt. If the syllabus changed last year, retrieve the new syllabus rather than trusting the model.</p>
+<p>Vendors name models in two ways. A <a href="../reference/glossary.html#snapshot">snapshot</a> (pinned version) is a fixed, dated ID whose behaviour should not change. An <a href="../reference/glossary.html#model-alias">alias</a> is a moving name that points to the latest snapshot, so your app's behaviour can shift without any code change. <strong>Pin snapshots in production. Use aliases only for experiments.</strong></p>
+<p>Snapshots don't last forever. Anthropic describes a lifecycle of active, legacy, deprecated and retired. Requests to a retired model fail, and Anthropic promises at least 60 days' notice for publicly released models. <a href="https://platform.claude.com/docs/en/about-claude/model-deprecations">[Anthropic model deprecations]</a> OpenAI publishes a similar schedule of deprecated snapshots and their shutdown dates. <a href="https://developers.openai.com/api/docs/deprecations">[OpenAI deprecations]</a> Managed platforms keep their own schedules, which can differ from the vendor's. In practice: keep model IDs in config, subscribe to deprecation emails, and keep an eval set (Module 1.11) so you can check a replacement before the retirement date.</p>
+
+<h2>5 · Open-weight licences: what they allow</h2>
+<table>
+<tr><th>Licence</th><th>Allows</th><th>Watch for</th></tr>
+<tr><td><a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a></td><td>Commercial use, modification and redistribution.</td><td>Keep the licence and NOTICE files and mark files you changed. Includes an explicit patent grant.</td></tr>
+<tr><td><a href="https://opensource.org/license/mit">MIT</a></td><td>Almost anything.</td><td>Keep the copyright and licence notice. No explicit patent grant.</td></tr>
+<tr><td><a href="https://dev.meta.ai/llama/llama3/license">Llama community licence</a> (Llama 3 shown)</td><td>Commercial use and fine-tuning.</td><td>Companies above 700M monthly active users need a separate licence. You must display "Built with Meta Llama 3", put "Llama 3" at the start of derived model names, and follow an acceptable-use policy. Using Llama outputs to improve other LLMs is prohibited. Terms differ between Llama versions.</td></tr>
+<tr><td><a href="https://ai.google.dev/gemma/terms">Gemma terms of use</a></td><td>Commercial use and modification. Google claims no rights in your outputs.</td><td>Includes a prohibited-use policy. If you redistribute, you must pass the use restrictions on as enforceable terms, and Google can restrict use it believes breaks the terms.</td></tr>
+</table>
+<p class="side">This is engineering orientation, not legal advice. Licences change between model versions, so read the exact file that comes with the weights you downloaded, and involve legal for anything you redistribute.</p>
+
+<h3>Licence check</h3>
+<div class="classify box" data-classify='[
+{"title":"Scenario 1","text":"You fine-tune a Llama 3 model on your tutor transcripts and ship it inside your app as &ldquo;ShikshaBot&rdquo;.","qs":[
+{"q":"Is the name allowed as-is?","opts":["Yes","No"],"answer":1,"why":"A distributed derived model must start its name with &ldquo;Llama 3&rdquo;, and you must show &ldquo;Built with Meta Llama 3&rdquo;."}]},
+{"title":"Scenario 2","text":"You use a Llama 3 model to generate 50k synthetic Q&amp;A pairs to fine-tune an Apache-2.0 model from another vendor.","qs":[
+{"q":"Allowed?","opts":["Yes","No"],"answer":1,"why":"The Llama 3 licence forbids using its outputs to improve any other LLM. Generating the data with an Apache 2.0 or MIT model avoids this."}]},
+{"title":"Scenario 3","text":"You quantise an Apache-2.0 model and sell on-prem tutor boxes to schools.","qs":[
+{"q":"Allowed?","opts":["Yes, keep notices","No"],"answer":0,"why":"Apache 2.0 allows commercial redistribution of modified versions, provided you keep the licence and NOTICE files and mark your changes."}]},
+{"title":"Scenario 4","text":"You redistribute a fine-tuned Gemma to partner schools under your own EULA.","qs":[
+{"q":"What must the EULA include?","opts":["Nothing extra","Gemma&apos;s use restrictions"],"answer":1,"why":"The Gemma terms require you to pass their use restrictions on as enforceable provisions."}]}
+]'></div>
+
+<h2>6 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. An MoE model has 47B total and 13B active parameters. What sets its GPU memory need?</p>
+<label>The 13B active parameters per token</label>
+<label>The router plus one single expert</label>
+<label>The full 47B parameters, all loaded</label>
+<label>The context length alone, not parameters</label>
+<div class="why">Compute per token follows the active parameters, but every expert has to be in memory.</div></div>
+
+<div class="q" data-answer="0"><p>2. Your tutor's answers changed overnight without any deploy. What is the likely cause?</p>
+<label>You called a moving alias, not a snapshot</label>
+<label>The knowledge cutoff moved forward by itself</label>
+<label>The tokenizer was retrained during the night</label>
+<label>Your open-weight model file updated itself automatically</label>
+<div class="why">An alias can be repointed to a newer snapshot. Pin dated IDs in production.</div></div>
+
+<div class="q" data-answer="3"><p>3. Which access mode gives you weights, fine-tuning and data residency?</p>
+<label>A closed vendor API over HTTPS</label>
+<label>A managed platform's serverless model endpoint</label>
+<label>A chat app with a paid subscription</label>
+<label>An open-weight model you host yourself</label>
+<div class="why">Only open weights give you the model file itself. Platforms and APIs give you an endpoint.</div></div>
+
+<div class="q" data-answer="1"><p>4. What happens to requests after a Claude model's retirement date?</p>
+<label>They are routed to its replacement silently</label>
+<label>They fail, so you must migrate earlier</label>
+<label>They succeed but are billed at double</label>
+<label>They work only through managed cloud platforms</label>
+<div class="why">Anthropic's docs say requests to retired models fail. Notice of at least 60 days is your migration window.</div></div>
+
+<div class="q" data-answer="2"><p>5. Which licence asks you to keep notices but adds no use restrictions?</p>
+<label>The Llama community licence for Llama 3</label>
+<label>The Gemma terms of use from Google</label>
+<label>Apache 2.0, the standard permissive licence</label>
+<label>Any vendor's closed API terms of service</label>
+<div class="why">Apache 2.0 (like MIT) is permissive. The Llama and Gemma terms add use policies and other conditions.</div></div>
+
+<h2>Spaced review · from 0002</h2>
+<div class="q" data-answer="1"><p>You switch from a closed API model to an open-weight one. Why should you re-measure the cost of Hindi prompts?</p>
+<label>Open-weight models cannot process Devanagari text</label>
+<label>Each family has its own tokenizer vocabulary</label>
+<label>Open-weight models always bill per character</label>
+<label>Hindi prompts are translated before being tokenized</label>
+<div class="why">Token counts depend on each model's tokenizer, so the Hindi multiplier can change a lot when you switch families.</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Anthropic, <a href="https://platform.claude.com/docs/en/about-claude/model-deprecations"><em>Model deprecations</em></a>. Read the lifecycle terms and the notification policy, then compare them with <a href="https://developers.openai.com/api/docs/deprecations">OpenAI's deprecations page</a>. For reading open-model cards, see <a href="https://huggingface.co/docs/hub/model-cards">Hugging Face's model card docs</a> and the original <a href="https://arxiv.org/abs/1810.03993">Model Cards paper (Mitchell et al.)</a>.</div>
+<div class="box"><strong>Real-world task (5 min):</strong> grep your tutor's backend for model ID strings. Is each one a dated snapshot or an alias? Is it in config or hard-coded? Look up each one's retirement date.</div>
+<p class="side">Questions, such as "should we self-host a small model for Hinglish intent routing?" or "how does Bedrock's model ID map to the Anthropic API ID?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0009-capabilities-and-failures.html">← 0009 Capabilities and failures</a><a href="../reference/glossary.html">Glossary</a><a href="0011-benchmarks.html">Next: 0011 Benchmarks →</a></nav>
+</main><script src="../assets/classify.js"></script><script src="../assets/quiz.js"></script></body></html>

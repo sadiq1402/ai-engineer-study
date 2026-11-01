@@ -1,0 +1,123 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mutability and Aliasing</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python · Lesson 0002 · P2</div>
+<h1>Copies are shallow until you say otherwise</h1>
+<p class="lede"><a href="0001-names-and-objects.html">Lesson 0001</a> ended with a warning: <code>.copy()</code> fixed the chat-history bug, but the dicts inside the list were still shared. This lesson follows that thread through copies, function calls and default arguments, the three places aliasing hides in real code.</p>
+<div class="box win"><strong>Your win:</strong> spot and fix the three aliasing bugs that show up most in LLM code: shared message dicts, functions that mutate their caller's data, and the mutable default argument.</div>
+
+<h2>1 · Shallow vs deep copy</h2>
+<p>The <code>copy</code> module docs open with the rule you learnt in 0001: <em>"Assignment statements in Python do not copy objects, they create bindings between a target and an object."</em> When you do copy, there are two depths. <a href="https://docs.python.org/3/library/copy.html">[copy module]</a></p>
+<ul>
+<li>A <a href="../reference/glossary.html#shallow-copy">shallow copy</a> <em>"constructs a new compound object and then … inserts references into it to the objects found in the original."</em> <code>lst.copy()</code>, <code>list(lst)</code>, <code>lst[:]</code>, <code>dict(d)</code> and <code>copy.copy(x)</code> are all shallow.</li>
+<li>A <a href="../reference/glossary.html#deep-copy">deep copy</a> (<code>copy.deepcopy(x)</code>) recursively copies the objects inside too.</li>
+</ul>
+<p>Predict this, then run it:</p>
+<div class="py box" data-py data-predict><textarea>history = [{"role": "user", "content": "hi"}]
+req = history.copy()
+req[0]["content"] = "HELLO"
+req.append({"role": "assistant", "content": "yo"})
+print(len(history), history[0]["content"])</textarea></div>
+<p class="side">The new list is independent, so the append didn't leak. But <code>req[0]</code> and <code>history[0]</code> are still <em>the same dict</em>, so editing it did leak. JS has the same behaviour with <code>[...arr]</code>; Python's <code>deepcopy</code> plays the role of <code>structuredClone</code>.</p>
+<p><strong>Fix it</strong> so the original stays untouched and this prints <code>1 hi</code>:</p>
+<div class="py box" data-py data-expect="1 hi"><textarea>import copy
+history = [{"role": "user", "content": "hi"}]
+req = history.copy()        # change this line
+req[0]["content"] = "HELLO"
+req.append({"role": "assistant", "content": "yo"})
+print(len(history), history[0]["content"])</textarea></div>
+<p class="side">Deep copies cost time and memory on big structures. In practice, prefer building <em>new</em> dicts (<code>{**msg, "content": new}</code>, Python's version of JS object spread) over deep-copying everything.</p>
+
+<h2>2 · Function arguments: "call by assignment"</h2>
+<p>Is Python pass-by-value or pass-by-reference? Neither. The official FAQ says arguments are passed <em>"by assignment"</em>: calling <code>f(m)</code> binds the parameter name to the same object, exactly like <code>msgs = m</code>. <a href="https://docs.python.org/3/faq/programming.html#how-do-i-write-a-function-with-output-parameters-call-by-reference">[FAQ]</a> That gives two cases:</p>
+<ul><li><strong>Mutating</strong> the object (<code>msgs.insert(…)</code>) is visible to the caller, because it's the same object.</li>
+<li><strong>Rebinding</strong> the parameter (<code>msgs = []</code>) only moves the local label; the caller doesn't see it.</li></ul>
+<div class="py box" data-py data-predict><textarea>def add_system(msgs):
+    msgs.insert(0, "SYS")
+
+def reset(msgs):
+    msgs = []
+
+m = ["user"]
+add_system(m)
+reset(m)
+print(m)</textarea></div>
+
+<h2>3 · The mutable default argument</h2>
+<p>This is the most famous Python trap. The tutorial warns: <em>"The default value is evaluated only once."</em> <a href="https://docs.python.org/3/tutorial/controlflow.html#default-argument-values">[tutorial]</a> The default object is created once, when the <code>def</code> line runs, and every call that relies on it shares it. <a href="https://docs.python.org/3/faq/programming.html#why-are-default-values-shared-between-objects">[FAQ]</a> JS creates a fresh default on every call, so your instincts point the wrong way here.</p>
+<div class="py box" data-py data-predict><textarea>def build(msg, history=[]):
+    history.append(msg)
+    return history
+
+print(build("a"))
+print(build("b"))</textarea></div>
+<p>In a web backend, this is how one student's chat turns end up in another student's prompt. <strong>Fix it</strong> with the standard idiom: default to <code>None</code> (a <a href="../reference/glossary.html#sentinel">sentinel</a>) and create the list inside the function.</p>
+<div class="py box" data-py data-expect="['a']
+['b']"><textarea>def build(msg, history=[]):
+    history.append(msg)
+    return history
+
+print(build("a"))
+print(build("b"))</textarea></div>
+
+<h2>4 · <code>+=</code> depends on mutability</h2>
+<p>For a list, <code>a += [2]</code> mutates in place, so aliases see the change. For an immutable tuple, <code>x += (2,)</code> builds a new tuple and rebinds <code>x</code>. Same syntax, different behaviour, decided by the type. (P8 shows the dunder method behind this.)</p>
+<div class="py box" data-py data-predict><textarea>a = [1]
+b = a
+a += [2]
+
+x = (1,)
+y = x
+x += (2,)
+print(b, y)</textarea></div>
+<p class="side">Curious case: <code>t = ([1],); t[0] += [2]</code> raises a TypeError <em>and</em> still changes the list. The FAQ explains why. <a href="https://docs.python.org/3/faq/programming.html#why-does-a-tuple-i-item-raise-an-exception-when-the-addition-works">[FAQ]</a></p>
+
+<h2>5 · Retrieval practice</h2>
+<div class="q" data-answer="1"><p>1. After <code>b = a.copy()</code> on a list of dicts, what is shared?</p>
+<label>Nothing, both lists are fully independent copies</label>
+<label>The dicts inside, but not the list</label>
+<label>The list itself, but not the dicts</label>
+<label>Both the list and every dict inside</label>
+<div class="why">A shallow copy is a new outer container holding references to the same inner objects.</div></div>
+
+<div class="q" data-answer="3"><p>2. Inside a function, <code>msgs = []</code> does what to the caller's list?</p>
+<label>Empties it, since lists pass by reference</label>
+<label>Replaces it with a new empty list</label>
+<label>Raises an error about reassigning any parameters</label>
+<label>Nothing, it only rebinds the local name</label>
+<div class="why">Rebinding moves the local label. Only mutation affects the shared object.</div></div>
+
+<div class="q" data-answer="0"><p>3. When is a default argument value like <code>[]</code> created?</p>
+<label>Once, when the def statement runs</label>
+<label>Fresh, every time the function runs</label>
+<label>Lazily, the first time it's mutated</label>
+<label>Once per module, at first import</label>
+<div class="why">Defaults are evaluated once at definition time and then shared by every call.</div></div>
+
+<div class="q" data-answer="2"><p>4. What is the idiomatic fix for <code>def f(items=[])</code>?</p>
+<label>Use items=list() so it always re-evaluates</label>
+<label>Copy items at start of f</label>
+<label>Default to None, then create inside</label>
+<label>Declare items as global inside f</label>
+<div class="why"><code>list()</code> in the signature is still evaluated only once. A None sentinel defers creation to each call.</div></div>
+
+<div class="q" data-answer="1"><p>5. Why does <code>+=</code> mutate a list but rebind a tuple?</p>
+<label>Tuples are copied on every assignment</label>
+<label>Lists support in-place addition, tuples cannot</label>
+<label>The interpreter special-cases lists for speed</label>
+<label>Assignment works differently for each type</label>
+<div class="why">The type decides: a mutable list implements in-place add, so <code>+=</code> falls back to "build new and rebind" only for immutables like tuples. Assignment itself is the same everywhere.</div></div>
+
+<h2>Spaced review · from 0001</h2>
+<div class="q" data-answer="2"><p>Which comparison asks whether two names refer to one object?</p>
+<label>a == b, the equality check</label>
+<label>id(a) == type(b), comparing their addresses</label>
+<label>a is b, the identity check</label>
+<label>a === b, the strict check</label>
+<div class="why"><code>is</code> compares identity. <code>==</code> compares values, and Python has no <code>===</code>.</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> rewatch the second half of Ned Batchelder's <a href="https://nedbatchelder.com/text/names.html"><em>Facts and myths about Python names and values</em></a> (function arguments and mutable defaults), then read the short <a href="https://docs.python.org/3/library/copy.html"><code>copy</code> module docs</a>.</div>
+<div class="box"><strong>Real-world task (5 min):</strong> search a Python codebase you use (an SDK example or your backend) for <code>=[]</code> or <code>={}</code> in a <code>def</code> line. Every hit is either a bug or a deliberate cache. Which is it?</div>
+<p class="side">Questions, such as "when is a mutable default actually useful?" or "how does deepcopy handle cycles?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0001-names-and-objects.html">← 0001 Names and objects</a><a href="../reference/glossary.html">Glossary</a><a href="0003-big-o.html">Next: 0003 Big-O →</a></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

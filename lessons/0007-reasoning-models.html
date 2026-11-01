@@ -1,0 +1,154 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reasoning models</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">Lesson 0007 · Module 1.7</div>
+<h1>Thinking is a dial you pay for by the token</h1>
+<p class="lede">In <a href="0001-what-an-llm-is.html">0001</a> every output token was one turn of the loop, and <a href="0002-tokenization.html">0002</a> showed that tokens are your bill. Reasoning models spend extra tokens <em>before</em> the answer. In <a href="0006-sampling.html">0006</a> you set how the next token is chosen. This lesson covers how many tokens the model gets to think with first.</p>
+<div class="box win"><strong>Your win:</strong> for any feature in your tutor (doubt solving, translation, quiz grading, lesson planning), decide whether to turn reasoning on, at what effort, and write a prompt that gets the most from it.</div>
+
+<h2>1 · What a reasoning model does</h2>
+<p>Back in 2022, people found that asking a model to write out intermediate steps ("chain of thought") improved maths and logic answers. <a href="https://arxiv.org/abs/2201.11903">[Wei et al. 2022]</a> <a href="../reference/glossary.html#reasoning-model">Reasoning models</a> are post-trained (<a href="../reference/glossary.html#post-training">0001</a>) to do this on their own. They generate a block of <a href="../reference/glossary.html#reasoning-tokens">thinking tokens</a> first, then the visible answer. It's still the same next-token loop. It just runs longer.</p>
+<p>Two facts matter for engineering:</p>
+<ul>
+<li><strong>Thinking tokens are billed as output tokens</strong> and they take up context space, even when the API hides them or returns only a summary. <a href="https://developers.openai.com/api/docs/guides/reasoning">[OpenAI reasoning guide]</a> <a href="https://platform.claude.com/docs/en/build-with-claude/extended-thinking">[Anthropic extended thinking]</a></li>
+<li><strong>They count against <code>max_tokens</code></strong>. If you set it too low, the model can use it all up thinking and return a cut-off answer or none at all.</li>
+</ul>
+
+<h2>2 · The dials: thinking budgets and reasoning effort</h2>
+<table>
+<tr><th>Provider</th><th>Control</th><th>What it means</th></tr>
+<tr><td>Anthropic (older, "manual" mode)</td><td><code>thinking: {type: "enabled", budget_tokens: N}</code></td><td>A target number of thinking tokens (minimum 1,024, below <code>max_tokens</code>). It's a target, not a hard cap. <a href="https://platform.claude.com/docs/en/build-with-claude/extended-thinking">[docs]</a></td></tr>
+<tr><td>Anthropic (current, "adaptive" mode)</td><td><code>thinking: {type: "adaptive"}</code> + <code>output_config.effort</code></td><td>The model decides whether and how much to think. <a href="../reference/glossary.html#reasoning-effort">Effort</a> (<code>low</code> → <code>max</code>) is a behavioural signal, not a token count. At low effort it may skip thinking on easy inputs. <a href="https://platform.claude.com/docs/en/build-with-claude/effort">[effort docs]</a></td></tr>
+<tr><td>OpenAI</td><td><code>reasoning.effort</code></td><td>Levels from <code>none</code>/<code>minimal</code> up to <code>high</code> and above, depending on the model. <code>medium</code> is the usual default. <a href="https://developers.openai.com/api/docs/guides/reasoning">[docs]</a></td></tr>
+</table>
+<p class="side">As of October 2026, Anthropic has deprecated <code>budget_tokens</code> in favour of adaptive thinking plus effort, and newer Claude models reject it. Default effort levels also differ between models. Check current docs before you copy settings, and re-test when you change models.</p>
+<p>The mental model is the same everywhere: <strong>effort is a quality knob that you pay for in tokens and seconds.</strong> Both providers say to start from the default and move the dial based on your own evals, not on intuition.</p>
+
+<h2>3 · Where thinking helps and where it's wasted</h2>
+<p>Thinking pays off when the answer depends on a chain of steps where one slip ruins the result, and the model can check its own work along the way:</p>
+<ul>
+<li><strong>Maths and logic</strong>: multi-step physics problems, proofs, "find the mistake in this student's working".</li>
+<li><strong>Coding and debugging</strong>: reading several files, tracing a bug, writing code that has to compile.</li>
+<li><strong>Planning</strong>: a 6-week revision plan under constraints, or an agent deciding which tool to call next.</li>
+</ul>
+<p>It's mostly wasted when the answer is already "on the surface" of the input:</p>
+<ul>
+<li><strong>Extraction</strong>: pulling the name, class and subject out of a form, or turning text into JSON.</li>
+<li><strong>Rewriting</strong>: translating English to Hinglish, simplifying tone, summarising one paragraph.</li>
+<li><strong>Classification and routing</strong>: "is this a maths doubt or a biology doubt?"</li>
+</ul>
+<p>For these, thinking adds cost and delay with little or no gain in quality. A smaller model with reasoning off is usually the right choice. <a href="https://platform.claude.com/docs/en/build-with-claude/effort">[Anthropic: low effort for "simpler tasks that need the best speed and lowest costs"]</a></p>
+
+<h2>4 · Quality vs cost vs latency</h2>
+<p>You can have two of the three cheaply, but not all three:</p>
+<ul>
+<li><strong>Cost</strong>: thinking tokens are billed at the output rate, which is usually the expensive one. A short answer can sit behind thousands of thinking tokens.</li>
+<li><strong>Latency</strong>: every thinking token is one more turn of the loop before the student sees any answer. Streaming hides this for the visible text, but not for the thinking that comes before it. Time to first visible token goes up.</li>
+<li><strong>Quality</strong>: gains are real on hard tasks, but each extra step of effort helps less than the one before. Anthropic's docs talk about "diminishing returns that depend on the task."</li>
+</ul>
+<p>In practice: a live chat reply to a student who is waiting on a typing indicator wants low effort. A background job that grades 200 answer sheets overnight can afford high effort, so batch it. Many products route each request: a cheap classifier decides, then the hard ones go to the reasoning path.</p>
+
+<h2>5 · Triage exercise: on or off, and how much?</h2>
+<p>For each tutor feature, choose a setting. Treat "Off" as reasoning disabled or the lowest available level.</p>
+<div class="triage box" data-triage='[
+{"t":"Extract student name, class and board from a signup form into JSON.","a":0,"why":"The answer is right there in the input. Thinking adds cost and latency and gives nothing back."},
+{"t":"Translate an English explanation of osmosis into simple Hinglish.","a":0,"why":"Rewriting is a fluency task, not a multi-step one. Use a fast model with no thinking."},
+{"t":"Route an incoming doubt to Maths, Physics, Chemistry or Biology.","a":1,"why":"It is mostly a quick classification, but a little effort helps with mixed or ambiguous doubts. Latency matters because it sits in front of every message."},
+{"t":"Solve a JEE-level mechanics problem and show the working to a student.","a":3,"why":"A multi-step calculation where one slip breaks the answer. This is exactly where thinking pays off."},
+{"t":"Spot the error in a photo of a student’s handwritten algebra working.","a":2,"why":"The model has to check each step, but it is checking work, not solving from scratch. Medium is a good start. Raise it if your evals show misses."},
+{"t":"Build a 6-week board-exam revision plan around weak chapters and school holidays.","a":2,"why":"Planning with several constraints benefits from thinking, but it is not deep maths. Start at medium and move up only if plans break constraints."},
+{"t":"Debug why the AI chat SSE stream drops the last chunk, given four source files.","a":3,"why":"Tracing code across files is a classic case for high effort. Correctness matters more than speed here."}
+]'></div>
+
+<h2>6 · Prompting reasoning models: brief them, don't micromanage</h2>
+<p>"Think step by step" was a trick for models that didn't reason on their own. Reasoning models already do it, and OpenAI explicitly advises avoiding chain-of-thought prompts, because they can hurt performance. <a href="https://developers.openai.com/api/docs/guides/reasoning-best-practices">[OpenAI reasoning best practices]</a> What helps instead is a clear brief, the kind you'd give a senior colleague:</p>
+<ol>
+<li><strong>Goal</strong>: what you want and why.</li>
+<li><strong>Context</strong>: who the student is, and what they've already tried.</li>
+<li><strong>Constraints</strong>: language, length, syllabus, what not to do.</li>
+<li><strong>What good looks like</strong>: success criteria the model can check its own answer against.</li>
+</ol>
+<div class="cmp">
+<div><h4>Before</h4><pre>You are a helpful tutor. Think step by step.
+First read the question. Then identify the
+formula. Then substitute values. Then
+compute. Explain carefully.
+
+Question: A 2 kg block slides down a 30°
+incline, μ = 0.2. Find its acceleration.</pre>
+<p class="side">This scripts the model's thinking (which it already does) and says nothing about the student or the output.</p></div>
+<div><h4>After</h4><pre>Goal: help a Class 11 CBSE student
+understand, not just get, the answer.
+
+Context: they wrote a = g sin30° = 4.9 m/s²
+and their teacher marked it wrong.
+
+Constraints: reply in simple Hinglish,
+under 150 words, use g = 9.8 m/s², and
+don't introduce calculus.
+
+Good looks like: names their exact mistake
+(friction ignored), shows the corrected
+equation, gives the final value with units,
+and ends with one check question.
+
+Question: A 2 kg block slides down a 30°
+incline, μ = 0.2. Find its acceleration.</pre></div>
+</div>
+<p>The "after" prompt doesn't tell the model <em>how</em> to think. It gives the model what it needs to judge whether its own answer is good. Use XML tags or markdown headers to separate the sections. <a href="https://developers.openai.com/api/docs/guides/reasoning-best-practices">[OpenAI]</a> Anthropic's effort guide adds that if reasoning looks shallow, you should raise effort rather than "prompting around it". <a href="https://platform.claude.com/docs/en/build-with-claude/effort">[docs]</a></p>
+
+<h2>7 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. How are a reasoning model's hidden thinking tokens billed?</p>
+<label>They are free because users never see them</label>
+<label>They are billed at the cheaper input rate</label>
+<label>They are billed as normal output tokens</label>
+<label>They are billed only when thinking is shown</label>
+<div class="why">Both OpenAI and Anthropic bill reasoning as output tokens, whether or not you see them. That's why effort is a cost lever.</div></div>
+
+<div class="q" data-answer="0"><p>2. Which tutor task gets the least benefit from high reasoning effort?</p>
+<label>Pulling fields from a form into JSON</label>
+<label>Solving a multi-step projectile motion problem</label>
+<label>Finding a bug across several source files</label>
+<label>Planning revision around many fixed constraints</label>
+<div class="why">Extraction answers are already in the input. Thinking adds cost and latency with no real gain.</div></div>
+
+<div class="q" data-answer="3"><p>3. You set <code>max_tokens</code> to 500 with high effort, and answers come back empty. Why?</p>
+<label>High effort disables the visible text output</label>
+<label>The provider rejects requests with small limits</label>
+<label>Effort settings only work when streaming responses</label>
+<label>Thinking tokens used up the output limit</label>
+<div class="why">Thinking counts toward <code>max_tokens</code>. Leave plenty of room at higher effort levels.</div></div>
+
+<div class="q" data-answer="1"><p>4. Which prompt change most helps a reasoning model on a hard task?</p>
+<label>Adding "think step by step" to the start</label>
+<label>Stating the goal, constraints and success criteria</label>
+<label>Listing the exact reasoning steps to follow</label>
+<label>Raising the sampling temperature for more creativity</label>
+<div class="why">Reasoning models plan on their own. They need a clear brief and a definition of "good" to check against, not a script.</div></div>
+
+<div class="q" data-answer="2"><p>5. A student waits live in chat for a reply. Which trade-off usually makes sense?</p>
+<label>Maximum effort, since quality always matters most</label>
+<label>High effort, then hide it with streaming</label>
+<label>Low effort, with hard cases routed elsewhere</label>
+<label>No model, only canned answers from templates</label>
+<div class="why">Thinking delays the first visible token. Keep the live path fast and send the genuinely hard requests to a higher-effort path.</div></div>
+
+<h2>Spaced review · from 0002 and 0001</h2>
+<div class="q" data-answer="1"><p>A Hindi reply with high reasoning effort costs much more than an English one. Which two effects stack?</p>
+<label>Hindi disables caching and doubles thinking time</label>
+<label>Hindi needs more tokens, and thinking adds more</label>
+<label>Hindi uses a premium model with longer context</label>
+<label>Hindi forces streaming and higher sampling temperature</label>
+<div class="why">From 0002: Devanagari splits into more tokens. Then thinking tokens get added on top, all at the output rate.</div></div>
+<div class="q" data-answer="0"><p>Is a reasoning model's thinking a different mechanism from normal generation?</p>
+<label>No, it's the same next-token loop, run longer</label>
+<label>Yes, it runs a separate symbolic logic engine</label>
+<label>Yes, it searches the web before it answers</label>
+<label>No, it simply copies answers from training data</label>
+<div class="why">From 0001: predict, choose, append, repeat. Thinking tokens are just more turns of that loop before the visible answer.</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Anthropic's <a href="https://platform.claude.com/docs/en/build-with-claude/effort"><em>Effort</em></a> docs, with <a href="https://platform.claude.com/docs/en/build-with-claude/extended-thinking"><em>Extended thinking</em></a> for the budget model. On the OpenAI side, read <a href="https://developers.openai.com/api/docs/guides/reasoning-best-practices"><em>Reasoning best practices</em></a>. For the origin of the idea, see <a href="https://arxiv.org/abs/2201.11903">Wei et al. 2022</a>.</div>
+<div class="box"><strong>Real-world task (15 min):</strong> pick 10 real doubts from your tutor logs. Run each one at low and at high effort. Record thinking tokens (<code>usage</code> in the response), seconds to first visible token, and whether the answer was correct. That table is your effort policy.</div>
+<p class="side">Questions, such as "can I show the thinking to students?" or "how does thinking interact with tool calls?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0006-sampling.html">← 0006 Sampling</a><a href="../reference/glossary.html">Glossary</a><a href="0008-context-window.html">Next: 0008 Context window →</a></nav>
+</main><script src="../assets/triage.js"></script><script src="../assets/quiz.js"></script></body></html>

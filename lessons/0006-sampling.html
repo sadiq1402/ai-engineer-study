@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sampling</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">Lesson 0006 · Module 1.6</div>
+<h1>Sampling settings decide how the next token is picked, not what the model knows</h1>
+<p class="lede">In <a href="0001-what-an-llm-is.html">lesson 0001</a> the loop was predict → choose → append. <a href="0005-inference.html">Lesson 0005</a> covered how the predict step runs on hardware. This lesson is about the <em>choose</em> step: the knobs that turn a probability distribution into one token.</p>
+<div class="box win"><strong>Your win:</strong> for any feature in your tutor (grading, tagging, hints, practice questions), choose sampling settings and explain why. You'll also know why newer reasoning models won't accept those settings at all.</div>
+
+<h2>1 · From scores to one token</h2>
+<p>Each forward pass ends with a score (logit) for every token in the vocabulary. Softmax turns those scores into a <a href="../reference/glossary.html#distribution">probability distribution</a>. <a href="../reference/glossary.html#sampling">Sampling</a> is the rule for picking one token from it. The parameters below all change this rule, and none of them change the model's weights.</p>
+<table>
+<tr><th>Knob</th><th>What it does</th></tr>
+<tr><td><a href="../reference/glossary.html#greedy-decoding">Greedy</a></td><td>Always pick the top token. Deterministic in principle, but often bland and loopy on long text. <a href="https://arxiv.org/abs/1904.09751">[Holtzman 2019]</a></td></tr>
+<tr><td><a href="../reference/glossary.html#temperature">Temperature</a></td><td>Divides the logits before softmax. Below 1 sharpens the distribution toward the top token, and above 1 flattens it toward the long tail. 0 means greedy.</td></tr>
+<tr><td><a href="../reference/glossary.html#top-k">Top-k</a></td><td>Keep only the k most likely tokens, then renormalise. A fixed cut that ignores how confident the model is.</td></tr>
+<tr><td><a href="../reference/glossary.html#top-p">Top-p (nucleus)</a></td><td>Keep the smallest set of top tokens whose probabilities sum to p. The cut adapts: few tokens when the model is sure, many when it isn't. <a href="https://arxiv.org/abs/1904.09751">[Holtzman 2019]</a></td></tr>
+<tr><td><a href="../reference/glossary.html#max-tokens">Max tokens</a></td><td>A hard cap on output length. It is a cost and latency guard, not a "be concise" instruction: the answer is cut off mid-sentence when it is hit. Check the stop reason.</td></tr>
+<tr><td><a href="../reference/glossary.html#stop-sequence">Stop sequences</a></td><td>Strings that end generation as soon as they appear, such as <code>&lt;/answer&gt;</code>. Useful for cutting off structured output cleanly.</td></tr>
+<tr><td><a href="../reference/glossary.html#repetition-penalty">Repetition / frequency / presence penalties</a></td><td>Lower the scores of tokens that have already appeared. In OpenAI's API, a frequency penalty grows with how often a token appeared, and a presence penalty applies once a token has appeared at all. <a href="https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create">[OpenAI API reference]</a> Open-weight runtimes such as Hugging Face <code>generate</code> offer a <code>repetition_penalty</code>. <a href="https://huggingface.co/docs/transformers/main_classes/text_generation">[HF docs]</a> Claude's API has no penalty parameters.</td></tr>
+</table>
+
+<h2>2 · Play with the knobs</h2>
+<p>The model is completing a hint for a Class 9 student. Before you touch anything, predict what happens when you set top-p to 0.5. Then try temperature 0.3 versus 1.8, and press <em>Sample 20 times</em> after each change.</p>
+<div class="slab box" data-sampler data-prompt="Hint: to find the area of a circle, first find its " data-tokens='[[" radius",4.2],[" diameter",3.0],[" circumference",2.1],[" centre",1.4],[" formula",1.0],[" size",0.3],[" colour",-1.2],[" mood",-2.5]]'></div>
+<p>What to notice. Low temperature piles almost all the mass on <code>radius</code>. High temperature makes <code>colour</code> and <code>mood</code> real possibilities, and that is how high-temperature output goes off the rails. Top-p and top-k remove the tail completely, whatever the temperature. That is why "temperature plus top-p" is a common pairing for creative text: variety, but no nonsense tokens.</p>
+
+<h2>3 · Match randomness to the task</h2>
+<p>The rule of thumb: <strong>when there is one right answer, use low randomness. When you want many different good answers, use more.</strong> Anthropic's legacy API reference put it this way: closer to 0 for analytical or multiple-choice tasks, and closer to 1 for creative and generative tasks. <a href="https://platform.claude.com/docs/en/api/completions/create">[Anthropic API reference]</a> Two caveats:</p>
+<ul>
+<li><strong>Temperature 0 is not a guarantee of identical output.</strong> Batching and floating-point effects on the server can still change the result. <a href="https://platform.claude.com/docs/en/api/completions/create">[Anthropic]</a> If you need reproducibility, store the output, don't regenerate it.</li>
+<li><strong>Low temperature does not fix wrong facts.</strong> It only makes the model more consistently pick its top guess. If the top guess is wrong, you get the same wrong answer every time.</li>
+</ul>
+<div class="tpick box" data-taskpick data-tasks='[
+{"task":"Extract the student name, class and subject from a typed doubt into JSON.","answer":0,"why":"There is one correct extraction, so any randomness can only add errors."},
+{"task":"Generate 10 different word problems on fractions for a practice set.","answer":2,"why":"You want variety. Low temperature gives near-duplicates. Keep top-p below 1 to cut nonsense."},
+{"task":"Classify a Hinglish message as doubt, complaint or chit-chat.","answer":0,"why":"Classification has one right label. Randomness only makes the label flip between runs."},
+{"task":"Write a friendly, natural explanation of photosynthesis for a student.","answer":1,"why":"It should sound natural but stay on topic. Defaults near 0.7 to 1 are fine here."},
+{"task":"Brainstorm 20 mnemonics for the order of the planets.","answer":2,"why":"Brainstorming rewards spread. You will filter the results afterwards anyway."}]'></div>
+
+<h2>4 · Why reasoning models take these knobs away</h2>
+<p>Reasoning models (more in <a href="0007-reasoning-models.html">0007</a>) generate a long chain of thinking before the answer. The vendors tune sampling for that process themselves, and they give you a different control: <em>how much</em> to think.</p>
+<ul>
+<li><strong>Anthropic:</strong> on Claude Opus 4.7 and later models, non-default <code>temperature</code>, <code>top_p</code> or <code>top_k</code> values return a 400 error, whether or not thinking is on. From API version <code>2026-10-21</code>, including them at all returns a 400 on every model. On older models the limit applied only with thinking on. Use the <code>effort</code> setting and your prompt instead. <a href="https://platform.claude.com/docs/en/build-with-claude/thinking#sampling-parameters">[Anthropic: Thinking]</a></li>
+<li><strong>OpenAI:</strong> for its current reasoning models, when reasoning effort is not <code>none</code>, you must remove <code>temperature</code>, <code>top_p</code> and <code>top_logprobs</code>. Depth is set with <code>reasoning.effort</code>. <a href="https://developers.openai.com/api/docs/guides/latest-model">[OpenAI: latest model guide]</a> <a href="https://developers.openai.com/api/docs/guides/reasoning">[OpenAI: reasoning]</a></li>
+</ul>
+<p>Why? A long reasoning chain samples thousands of tokens. A high temperature compounds small errors at every step, and a very low one can trap the model in loops. Vendors pick settings that their training and evaluations were tuned for. The practical lesson for your codebase: <strong>don't hard-code <code>temperature: 0</code> in a shared API wrapper.</strong> Make sampling parameters per-model config, because a model upgrade can turn them into errors. (As of October 2026; check current docs.)</p>
+<p class="side">So how do you get consistent classification from a model with no temperature knob? Use structured outputs, a tight prompt with examples, and evals. All of these come later in the course.</p>
+
+<h2>5 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. What does top-p = 0.9 actually do?</p>
+<label>Keeps the ninety most likely candidate tokens</label>
+<label>Divides every logit by ninety percent first</label>
+<label>Keeps top tokens covering ninety percent probability</label>
+<label>Penalises tokens appearing ninety percent of time</label>
+<div class="why">Nucleus sampling keeps the smallest set of top tokens whose cumulative probability reaches p, then renormalises.</div></div>
+
+<div class="q" data-answer="0"><p>2. Why is top-p often preferred over a fixed top-k?</p>
+<label>Its cutoff adapts to the model's confidence</label>
+<label>It runs faster on modern GPU hardware</label>
+<label>It removes the need for any temperature</label>
+<label>It guarantees identical outputs on every run</label>
+<div class="why">When the model is confident, the nucleus is tiny. When it is unsure, the nucleus widens. A fixed k can't do either.</div></div>
+
+<div class="q" data-answer="3"><p>3. Answers are cut off mid-sentence. What is the most likely cause?</p>
+<label>The temperature was set much too low</label>
+<label>The presence penalty was set too high</label>
+<label>The top-k value excluded the period token</label>
+<label>The max tokens limit was reached first</label>
+<div class="why">Max tokens is a hard cap. Check the response's stop reason, which reports when the limit was hit.</div></div>
+
+<div class="q" data-answer="1"><p>4. Your doubt-tagging classifier flips labels between runs. What is the first fix?</p>
+<label>Raise temperature so the labels average out</label>
+<label>Lower randomness or use a constrained format</label>
+<label>Add a frequency penalty to the labels</label>
+<label>Increase max tokens for much longer output</label>
+<div class="why">Classification has one right answer, so remove randomness. On models without a temperature knob, constrain the output format and tighten the prompt.</div></div>
+
+<div class="q" data-answer="2"><p>5. You upgrade to a newer Claude model, and every request now returns 400. What is the likely cause?</p>
+<label>The new model needs larger max tokens</label>
+<label>Your stop sequences contain unsupported characters now</label>
+<label>Your wrapper still sends temperature or top_p</label>
+<label>The model now rejects all system prompts</label>
+<div class="why">Newer Claude models reject non-default sampling parameters. Keep them in per-model config, not a shared default.</div></div>
+
+<h2>Spaced review · from earlier lessons</h2>
+<div class="q" data-answer="1"><p>From 0002: a Hindi answer costs more and takes longer to stream than the same English answer. Why?</p>
+<label>Hindi output uses a higher sampling temperature</label>
+<label>Hindi text splits into many more tokens</label>
+<label>Hindi requests are routed to slower servers</label>
+<label>Hindi answers always need a stop sequence</label>
+<div class="why">More tokens means more turns of the loop, and each output token is billed and generated one at a time.</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Holtzman et al., <a href="https://arxiv.org/abs/1904.09751"><em>The Curious Case of Neural Text Degeneration</em></a> (ICLR 2020). Read the introduction and look at the figures comparing greedy, top-k and nucleus output. For current vendor rules, read the <a href="https://platform.claude.com/docs/en/build-with-claude/thinking#sampling-parameters">sampling parameters section of Anthropic's Thinking page</a>.</div>
+<div class="box"><strong>Real-world task (5 min):</strong> search your codebase for <code>temperature</code>. For each call site, write down the task type (extract, classify, generate) and check that the setting matches. Flag any shared default that would break on a reasoning model.</div>
+<p class="side">Questions, such as "what is min-p?" or "how do I get variety from a model with no temperature?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0005-inference.html">← 0005 Inference</a><a href="../reference/glossary.html">Glossary</a><a href="0007-reasoning-models.html">Next: 0007 Reasoning models →</a></nav>
+</main><script src="../assets/sampler-lab.js"></script><script src="../assets/quiz.js"></script></body></html>

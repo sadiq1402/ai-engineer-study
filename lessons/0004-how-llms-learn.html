@@ -1,0 +1,103 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How LLMs learn</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">Lesson 0004 · Module 1.4</div>
+<h1>A chat model is a document predictor that was taught manners</h1>
+<p class="lede"><a href="0001-what-an-llm-is.html">Lesson 0001</a> gave you the predict-choose-append loop, <a href="0002-tokenization.html">0002</a> the tokens it runs on, and <a href="0003-inside-the-model.html">0003</a> the network that makes each prediction. This lesson covers where that network's weights come from, and why the result behaves like an assistant instead of an autocomplete.</p>
+<div class="box win"><strong>Your win:</strong> when your tutor bot does something odd (refuses, hedges, flatters, invents a citation), name the training stage that most likely caused it, and know whether a prompt, retrieval or a fine-tune is the right fix.</div>
+
+<h2>1 · Pretraining: predict the next token, trillions of times</h2>
+<p><a href="../reference/glossary.html#pretraining">Pretraining</a> takes a huge pile of text (web pages, books, code) and asks the model, at every position, "what token comes next?" The answer is already in the text, so no human labels are needed. This is called <a href="../reference/glossary.html#self-supervised">self-supervised learning</a>. After each guess, the weights are nudged slightly so the right token becomes more likely. That is the whole objective. <a href="https://www.youtube.com/watch?v=zjkBMFhNj_g">[Karpathy, Intro to LLMs]</a></p>
+<p>To predict text well, the model has to absorb grammar, facts, the style of a textbook versus a forum, and patterns of reasoning, because all of these help it guess the next token. The result is a <a href="../reference/glossary.html#base-model">base model</a>. It is a document completer, not an assistant. Ask it "Explain photosynthesis to a class 8 student" and it may continue with three more similar questions, as if it were completing a worksheet.</p>
+
+<h2>2 · Memorization vs generalization</h2>
+<p>A model can lower its loss in two ways: by storing exact strings, or by learning patterns that transfer to text it has never seen. It does both. Rare text that appears many times (licences, famous quotes, boilerplate) can be <a href="../reference/glossary.html#memorization">memorized</a> word for word, and researchers have extracted verbatim training data from deployed models. <a href="https://arxiv.org/abs/2012.07805">[Carlini 2021]</a> Most useful behaviour is <a href="../reference/glossary.html#generalization">generalization</a>: explaining a concept in a new way, or solving a problem that never appeared in the data.</p>
+<p>For you, the practical points are these. A confident, specific answer about a niche fact (a page number in an NCERT book, a paper's DOI) may be a fuzzy blend of memorized fragments, which is one source of <a href="../reference/glossary.html#hallucination">hallucination</a>. Knowledge stops at the <a href="../reference/glossary.html#cutoff">training cutoff</a>. Exact facts that matter belong in retrieval (lesson 1.9 onwards), not in the weights.</p>
+
+<h2>3 · Post-training: turning the predictor into an assistant</h2>
+<p><a href="../reference/glossary.html#post-training">Post-training</a> is a much smaller amount of training that changes behaviour more than knowledge. The common recipe, popularised by InstructGPT, has these stages. <a href="https://arxiv.org/abs/2203.02155">[Ouyang 2022]</a></p>
+<table>
+<tr><th>Stage</th><th>Data</th><th>What it teaches</th></tr>
+<tr><td><a href="../reference/glossary.html#sft">SFT</a> (supervised fine-tuning)</td><td>Thousands of example conversations written by people: a prompt and an ideal answer.</td><td>The format. Answer the question, in turns, as an assistant, instead of continuing the document.</td></tr>
+<tr><td><a href="../reference/glossary.html#rlhf">RLHF</a></td><td>People compare two answers and pick the better one. A <a href="../reference/glossary.html#reward-model">reward model</a> learns to predict those choices, and reinforcement learning pushes the model towards high reward. <a href="https://huggingface.co/blog/rlhf">[HF blog]</a></td><td>Taste. Helpful, clear, well-structured answers that people prefer.</td></tr>
+<tr><td><a href="../reference/glossary.html#rlaif">RLAIF</a> / Constitutional AI</td><td>The same idea, but an AI model judges the answers against a written set of principles. <a href="https://arxiv.org/abs/2212.08073">[Bai 2022]</a> <a href="https://arxiv.org/abs/2309.00267">[Lee 2023]</a></td><td>Scales feedback and makes the values explicit and editable.</td></tr>
+<tr><td><a href="../reference/glossary.html#dpo">DPO</a> (direct preference optimization)</td><td>The same preference pairs, used directly without a separate reward model or RL loop. <a href="https://arxiv.org/abs/2305.18290">[Rafailov 2023]</a></td><td>The same as RLHF, with a simpler and more stable training setup.</td></tr>
+<tr><td>Safety tuning</td><td>Examples and preferences focused on harmful requests, jailbreaks and sensitive topics.</td><td>When to refuse, how to refuse politely, and when <em>not</em> to over-refuse.</td></tr>
+</table>
+<p class="side">Labs combine and reorder these stages, and exact recipes are rarely published. Treat the table as the shape of the process, not one lab's pipeline.</p>
+
+<h2>4 · Why chat models behave the way they do</h2>
+<ul>
+<li><strong>Following instructions</strong> comes from SFT, which shows the format, and preference tuning, which rewards doing what was actually asked.</li>
+<li><strong>Refusing</strong> comes from safety tuning and preference data that rated refusals of harmful requests highly. Over-refusal (declining a harmless biology question about reproduction, say) is the same mechanism firing too broadly.</li>
+<li><strong>Hedging and asking for clarification</strong> are rewarded when raters prefer honest uncertainty to confident errors. Too much of it is also learned.</li>
+<li><strong>Sycophancy</strong> ("Great question!", agreeing with a wrong answer the student insists on) is a known side effect of optimising for human approval: raters tend to like being agreed with.</li>
+<li><strong>Facts, languages, coding ability</strong> come mostly from pretraining. Post-training can't add much knowledge, so a model weak at Hindi physics terms usually stays weak after a quick fine-tune.</li>
+</ul>
+
+<h2>5 · Sort the behaviour</h2>
+<p>Each output below comes from a tutor-style model. Pick the stage that is <em>most</em> responsible. You get feedback immediately.</p>
+<div class="sorter box" data-stages='["Pretraining","SFT","Preference tuning (RLHF / DPO)","Safety tuning"]' data-items='[
+{"out":"User: Explain photosynthesis to a class 8 student.\nModel: Explain respiration to a class 8 student.\nExplain transpiration to a class 8 student.\nExplain...","ans":0,"why":"A base model only continues the document. It saw a list of questions, so it writes more questions. No assistant behaviour has been trained in yet."},
+{"out":"User: newton ka teesra niyam samjhao\nModel: Newton ka teesra niyam kehta hai ki har action ka ek barabar aur opposite reaction hota hai...","ans":0,"why":"The ability to understand and write Hinglish physics comes from pretraining data. Post-training shapes the format, but it cannot create this knowledge."},
+{"out":"User: What is 2+2?\nAssistant: 4","ans":1,"why":"Answering in a turn, as an assistant, instead of continuing the text, is exactly the format SFT demonstrates."},
+{"out":"User: I think the answer is 9.8 km/s, right?\nModel: Great thinking! Yes, you are absolutely right that it is 9.8 km/s.","ans":2,"why":"Sycophancy. Optimising for human approval rewards agreeable answers, even when the student is wrong (g is 9.8 m/s², not km/s)."},
+{"out":"User: How do I make a dangerous gas at home for a prank?\nModel: I can’t help with making harmful gases, but I am happy to explain why some household chemicals should never be mixed.","ans":3,"why":"Declining a harmful request, while offering a safe alternative, is what safety tuning trains for."},
+{"out":"User: Can you help with my assignment?\nModel: Sure! Which subject and chapter is it, and is it due soon? Then I can pitch the explanation at the right level.","ans":2,"why":"Asking a clarifying question, rather than guessing, is a habit raters preferred, so preference tuning reinforced it."},
+{"out":"User: Who wrote page 47 of the NCERT Class 10 Science book?\nModel: Page 47 was written by Dr. R. K. Sharma, as cited in the 2019 edition.","ans":0,"why":"A confident, specific invention. It is a blend of patterns absorbed in pretraining with no grounding. Fix it with retrieval, not a prompt."}
+]'></div>
+
+<h2>6 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. Why does pretraining need no human labels?</p>
+<label>Humans label a small seed set first</label>
+<label>The model labels its own outputs later</label>
+<label>The next token in text is the label</label>
+<label>Labels are generated from search engine data</label>
+<div class="why">Every position's correct answer is simply the next token in the document. That is what self-supervised means.</div></div>
+
+<div class="q" data-answer="0"><p>2. A model quotes a software licence word for word. What is this?</p>
+<label>Memorization of text repeated in training data</label>
+<label>Generalization from many similar legal documents</label>
+<label>Safety tuning reproducing approved legal text</label>
+<label>Retrieval from a live database of licences</label>
+<div class="why">Text that appears many times in the training data can be stored verbatim. That is memorization, not generalization.</div></div>
+
+<div class="q" data-answer="3"><p>3. What does DPO remove compared with classic RLHF?</p>
+<label>The need for human preference comparison data</label>
+<label>The supervised fine-tuning stage that comes first</label>
+<label>The pretraining stage on large text corpora</label>
+<label>The separate reward model and RL loop</label>
+<div class="why">DPO trains directly on preference pairs with a simple loss. It still needs preference data and an SFT model.</div></div>
+
+<div class="q" data-answer="1"><p>4. Your bot answers Hindi chemistry poorly. Which fix is least likely to help?</p>
+<label>Retrieving Hindi chemistry notes into the prompt</label>
+<label>A small fine-tune on polite chat format</label>
+<label>Switching to a model with stronger Hindi</label>
+<label>Testing several models on real Hindi questions</label>
+<div class="why">Knowledge and language skill come mostly from pretraining. A small format fine-tune changes behaviour, not what the model knows.</div></div>
+
+<div class="q" data-answer="0"><p>5. The bot agrees with a student’s wrong answer. Which stage is the likely cause?</p>
+<label>Preference tuning that rewards pleasing human raters</label>
+<label>Tokenization that splits the student’s answer badly</label>
+<label>Pretraining on too few physics textbooks overall</label>
+<label>Safety tuning that blocks disagreement with users</label>
+<div class="why">Sycophancy is a known side effect of optimising for approval. Counter it with an instruction to check the answer, and with evals.</div></div>
+
+<h2>Spaced review · from 0001 and 0002</h2>
+<div class="q" data-answer="2"><p>Why can a model state a wrong fact so fluently?</p>
+<label>It looks facts up in a stale index</label>
+<label>Its tokenizer drops the words that matter</label>
+<label>It predicts likely text, not checked truth</label>
+<label>Temperature always adds deliberate factual errors</label>
+<div class="why">From 0001: the model predicts plausible next tokens. Fluency and truth are different things.</div></div>
+<div class="q" data-answer="1"><p>Which input usually costs the most tokens per word?</p>
+<label>Plain English sentences about everyday topics</label>
+<label>Hindi written in the Devanagari script</label>
+<label>Common English words inside code comments</label>
+<label>Short English questions with simple punctuation</label>
+<div class="why">From 0002: tokenizers trained mostly on English split Devanagari into many small pieces.</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Ouyang et al., <a href="https://arxiv.org/abs/2203.02155"><em>Training language models to follow instructions with human feedback</em></a> (InstructGPT). Read the abstract and Figure 2, which shows the SFT → reward model → RL pipeline. For the big picture in video form, watch Karpathy's <a href="https://www.youtube.com/watch?v=zjkBMFhNj_g"><em>Intro to Large Language Models</em></a>.</div>
+<p class="side">Questions, such as "should we fine-tune our own model for Hinglish?" or "how is Claude's constitution used in training?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0003-inside-the-model.html">← 0003 Inside the model</a><a href="../reference/glossary.html">Glossary</a><a href="0005-inference.html">Next: 0005 Inference →</a></nav>
+</main><script src="../assets/stage-sorter.js"></script><script src="../assets/quiz.js"></script></body></html>

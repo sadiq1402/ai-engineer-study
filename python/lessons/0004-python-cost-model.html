@@ -1,0 +1,164 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Python Cost Model</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python · Lesson 0004 · C2</div>
+<h1>Every built-in operation has a price, and the structure sets it</h1>
+<p class="lede"><a href="0003-big-o.html">Lesson 0003</a> gave you Big-O. This lesson puts real prices on Python's built-in list, dict and set operations, explains <em>why</em> each costs what it does, and finally answers your earlier question: list or set? It also pays off <a href="0002-mutability-and-aliasing.html">0002</a>, because mutability decides what can go in a set.</p>
+<div class="box win"><strong>Your win:</strong> look at an AI-code task (dedupe retrieved chunks, count tokens, keep chat order, queue requests) and pick the structure whose operations are O(1) for that job, knowing why.</div>
+
+<p>One source for every number below: CPython's official <a href="https://docs.python.org/3/builtins/time-complexity.html">Time complexity of operations on built-in types</a> page. It used to be the wiki's <a href="https://wiki.python.org/moin/TimeComplexity">TimeComplexity</a> page, which now redirects there. Note its caveat: these are CPython costs, and other implementations may differ.</p>
+
+<h2>1 · A list is a dynamic array of references</h2>
+<p>The design FAQ says: <em>"CPython's lists are really variable-length arrays, not Lisp-style linked lists. The implementation uses a contiguous array of references to other objects."</em> <a href="https://docs.python.org/3/faq/design.html#how-are-lists-implemented-in-cpython">[FAQ]</a> So <code>l[i]</code> is O(1): it's address arithmetic. The slots hold references (0001's labels), not the objects themselves, so every slot is the same size.</p>
+<p><strong>Why <code>append</code> is O(1) amortised.</strong> When the array fills up, CPython allocates a bigger one and copies the references over, which is O(n). But it <em>over-allocates</em>: <em>"when the array must be grown, some extra space is allocated so the next few times don't require an actual resize."</em> The source comment in <a href="https://github.com/python/cpython/blob/main/Objects/listobject.c">listobject.c</a> says the over-allocation is <em>"proportional to the list size … enough to give linear-time amortized behavior over a long sequence of appends()"</em>. Spare room grows with the list, so expensive copies get rarer as it gets bigger. Averaged over many appends, each one costs O(1). That is <a href="../reference/glossary.html#amortised">amortised</a> cost. <code>pop()</code> from the end just shrinks the length, so it's O(1) too. JS arrays in V8 use the same trick.</p>
+<p>Watch the allocation jump in steps, not on every append. (Exact byte counts vary by Python version, so just run this one.)</p>
+<div class="py box" data-py><textarea>import sys
+lst = []
+last = sys.getsizeof(lst)
+for i in range(40):
+    lst.append(i)
+    size = sys.getsizeof(lst)
+    if size != last:
+        print("len", len(lst), "->", size, "bytes")
+        last = size</textarea></div>
+<p class="side">Syntax notes: <code>import sys</code> loads a standard module, like a JS import. <code>for i in range(40):</code> loops i = 0…39, and the indented block is the body. Indentation replaces braces.</p>
+
+<h2>2 · The front of a list is expensive</h2>
+<p><code>insert(0, x)</code> and <code>pop(0)</code> must shift every other reference one slot, so they're O(n). The docs give the general cost as O(n − k) for index k: <em>"The worst case is index 0, where the whole rest of the list has to be moved."</em> <code>x in lst</code> is also O(n), because a list has no index by value. It compares items one by one, like JS <code>arr.includes(x)</code>.</p>
+<div class="py box" data-py data-predict><textarea>q = ["a", "b", "c"]
+q.append("d")
+first = q.pop(0)
+last = q.pop()
+print(first, last, q)</textarea></div>
+<p class="side">Correct, but <code>pop(0)</code> on a 100k-item request queue copies 100k references on every dequeue. The docs' own advice is to use <code>collections.deque</code> when you add or remove at both ends. That's in 0005.</p>
+
+<h2>3 · Dicts and sets are hash tables</h2>
+<p><em>"CPython's dictionaries are implemented as resizable hash tables."</em> Each key's <code>hash()</code> <em>"is then used to calculate a location in an internal array where the value will be stored"</em>, so lookup is O(1). <a href="https://docs.python.org/3/faq/design.html#how-are-dictionaries-implemented-in-cpython">[FAQ]</a> Sets use the same design without the values. That makes <code>key in d</code>, <code>d[key]</code>, <code>d[key] = v</code>, <code>x in s</code> and <code>s.add(x)</code> all O(1) <em>on average</em>. The docs add the catch: <em>"In the worst case, when every key hashes to the same value, each of the O(1) operations below instead takes O(n) time."</em> <a href="https://docs.python.org/3/builtins/time-complexity.html#dict-frozendict">[docs]</a> Collisions are rare with built-in types, and CPython seeds string hashes per process to make them hard to force.</p>
+<p><strong>Why a list can't be a key or set member.</strong> A <a href="../reference/glossary.html#hashable">hashable</a> object <em>"has a hash value which never changes during its lifetime"</em>, and the glossary goes on: <em>"mutable containers (such as lists or dictionaries) are not"</em> hashable. <a href="https://docs.python.org/3/glossary.html#term-hashable">[glossary]</a> The FAQ explains why: if a key mutated, its hash would change, but its entry would still sit in the slot for the old hash, so lookups <em>"won't be found because its hash value is different."</em> <a href="https://docs.python.org/3/faq/design.html#why-must-dictionary-keys-be-immutable">[FAQ]</a> That's 0002's <a href="../reference/glossary.html#mutable">mutability</a> rule again. Use a tuple instead: <code>("doc7", 3)</code> works as a key, <code>["doc7", 3]</code> doesn't.</p>
+<div class="py box" data-py data-predict><textarea>seen = {"c1", "c2"}
+seen.add("c1")
+print(len(seen), "c3" in seen)
+try:
+    seen.add(["c3"])
+except TypeError:
+    print("TypeError")</textarea></div>
+<p class="side">Syntax notes: <code>{"c1", "c2"}</code> is a set literal, but <code>{}</code> on its own is an empty <em>dict</em>, so write <code>set()</code> for an empty set. <code>try/except</code> is Python's <code>try/catch</code>. JS <code>Set</code> and <code>Map</code> accept arrays as keys but compare them by identity. Python compares keys by value, which is why it needs the hash to stay fixed.</p>
+
+<h2>4 · List vs set: your question, answered</h2>
+<table>
+<tr><th>Need</th><th>list</th><th>set</th></tr>
+<tr><td>Membership <code>x in …</code></td><td>O(n), scans</td><td>O(1) average, hashes</td></tr>
+<tr><td>Keeps order / duplicates</td><td>Yes / yes</td><td>No order guarantee / no duplicates</td></tr>
+<tr><td>Index <code>[i]</code>, slicing</td><td>O(1) / O(k)</td><td>Not supported</td></tr>
+<tr><td>Add an item</td><td><code>append</code> O(1) amortised</td><td><code>add</code> O(1) average</td></tr>
+<tr><td>Elements may be</td><td>Anything</td><td>Hashable only</td></tr>
+<tr><td>Memory</td><td>Compact array</td><td>Larger: a sparse table with spare slots</td></tr>
+</table>
+<p>Rule of thumb: a list holds a <em>sequence</em>, and a set answers <em>"have I seen this?"</em>. Time 200 lookups of a missing ID in 50,000 items. Run it a few times, since timings vary:</p>
+<div class="py box" data-py><textarea>import time
+n = 50_000
+ids_list = list(range(n))
+ids_set = set(ids_list)
+t0 = time.perf_counter()
+for _ in range(200):
+    -1 in ids_list
+t1 = time.perf_counter()
+for _ in range(200):
+    -1 in ids_set
+t2 = time.perf_counter()
+print(f"list: {(t1-t0)*1000:.1f} ms")
+print(f"set:  {(t2-t1)*1000:.3f} ms")</textarea></div>
+<p class="side">Syntax note: <code>f"…{expr:.1f}…"</code> is an f-string, Python's template literal. Locally the list took about 200 ms and the set about 0.02 ms, roughly 10,000× faster. Double <code>n</code> and only the list time doubles.</p>
+<p><strong>Fix it</strong>: this chunk de-duplicator keeps first-seen order but does an O(n) scan for every chunk, which makes it O(n²) overall. Make <code>seen</code> a set so it prints <code>['c3', 'c1', 'c2'] set</code>.</p>
+<div class="py box" data-py data-expect="['c3', 'c1', 'c2'] set"><textarea>ids = ["c3", "c1", "c3", "c2", "c1"]
+seen = []
+out = []
+for i in ids:
+    if i not in seen:
+        out.append(i)
+        seen.append(i)
+print(out, type(seen).__name__)</textarea></div>
+<p>Same idea with a dict. <strong>Complete</strong> this token counter so it prints <code>3 1</code>. Hint: <code>counts.get(t, 0)</code> returns 0 for a missing key instead of raising <code>KeyError</code>.</p>
+<div class="py box" data-py data-expect="3 1"><textarea>tokens = "the cat the hat the".split()
+counts = {}
+for t in tokens:
+    counts[t] = 1
+print(counts["the"], counts["cat"])</textarea></div>
+
+<h2>5 · Sorting: O(n log n), and it's stable</h2>
+<p>The docs list <code>l.sort()</code> as O(n log n), with a note: <em>"This is the worst case scenario. Sorting is adaptive and input that is already sorted or reverse-sorted takes only O(n) comparisons."</em> The algorithm is Timsort, a merge sort that finds runs already in order. In current CPython it merges those runs using the <em>"powersort" merge strategy</em> (Munro and Wild). <a href="https://github.com/python/cpython/blob/main/Objects/listsort.txt">[listsort.txt]</a> The sort is also <a href="../reference/glossary.html#stable-sort">stable</a>: <em>"The sort() method is guaranteed to be stable"</em>, so ties keep their original order. <a href="https://docs.python.org/3/library/stdtypes.html#list.sort">[docs]</a></p>
+<p><code>lst.sort()</code> sorts in place and returns <code>None</code>. <code>sorted(x)</code> works on any iterable and returns a <em>new</em> list. That's the same split as JS's mutating <code>arr.sort()</code> and the newer <code>arr.toSorted()</code>. The FAQ says <code>sort()</code> returns <code>None</code> on purpose, so you can't mistake it for a copy. <a href="https://docs.python.org/3/faq/design.html#why-doesn-t-list-sort-return-the-sorted-list">[FAQ]</a></p>
+<div class="py box" data-py data-predict><textarea>scores = [0.2, 0.9, 0.5]
+top = sorted(scores, reverse=True)
+r = scores.sort()
+print(top[:2], r, scores)</textarea></div>
+<p class="side">For top-k retrieval, a full sort costs O(n log n) even when you only need 5 results. 0005 covers <code>heapq.nlargest</code>, which is O(n log k).</p>
+
+<h2>6 · Drill: choose the right structure</h2>
+<div class="q" data-answer="1"><p>A. Your RAG pipeline must skip chunk IDs it has already added to the prompt.</p>
+<label>list</label><label>set</label><label>dict</label><label>deque</label>
+<div class="why">You only need "seen before?", which is O(1) membership. No order or values required.</div></div>
+<div class="q" data-answer="0"><p>B. The chat history sent to the model, in turn order, duplicates allowed.</p>
+<label>list</label><label>set</label><label>dict</label><label>deque</label>
+<div class="why">Order matters and you append at the end in O(1) amortised. A set would lose order and duplicates.</div></div>
+<div class="q" data-answer="2"><p>C. Map each token to how many times it appears in a corpus.</p>
+<label>list</label><label>set</label><label>dict</label><label>deque</label>
+<div class="why">Key → value with O(1) average get and set. That's exactly a dict.</div></div>
+<div class="q" data-answer="3"><p>D. A rate-limit queue: push new requests at the back, take the oldest from the front.</p>
+<label>list</label><label>set</label><label>dict</label><label>deque</label>
+<div class="why"><code>list.pop(0)</code> is O(n). A <code>collections.deque</code> is O(1) at both ends, and 0005 shows you how.</div></div>
+
+<h2>7 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. Why is <code>list.append</code> O(1) amortised rather than always O(1)?</p>
+<label>Each append copies the list into fresh memory</label>
+<label>Appends always hash the item before storing it</label>
+<label>Occasional resizes copy everything, but over-allocation spreads them</label>
+<label>Underneath, the list is really a linked list</label>
+<div class="why">Resizes are O(n) but rare, because spare capacity grows with the list. Averaged out, each append is O(1).</div></div>
+
+<div class="q" data-answer="0"><p>2. What does <code>lst.pop(0)</code> cost on a list of n items?</p>
+<label>O(n), every remaining reference shifts left</label>
+<label>O(1), only the length counter changes</label>
+<label>O(log n), it uses binary search</label>
+<label>O(1) amortised, like append at end</label>
+<div class="why">Removing at index k moves n − k − 1 references. At index 0 that's all of them.</div></div>
+
+<div class="q" data-answer="3"><p>3. Why does <code>{["a"]}</code> raise TypeError?</p>
+<label>Sets only accept strings and numbers</label>
+<label>Lists are too large to store</label>
+<label>Set literals cannot contain nested brackets</label>
+<label>Lists are mutable, so not hashable</label>
+<div class="why">A key's hash must never change. A mutable list could change, so it doesn't provide a hash.</div></div>
+
+<div class="q" data-answer="1"><p>4. When does dict lookup degrade from O(1) to O(n)?</p>
+<label>When the dict holds over a million</label>
+<label>When many keys share the same hash</label>
+<label>When the keys are long string values</label>
+<label>When you look up a missing key</label>
+<div class="why">The O(1) figure assumes collisions are uncommon. If every key hashes to the same value, each lookup has to scan.</div></div>
+
+<div class="q" data-answer="2"><p>5. What does <code>r = scores.sort()</code> leave in <code>r</code>?</p>
+<label>A new sorted copy of scores</label>
+<label>The original unsorted list of scores</label>
+<label>None, because sort works in place</label>
+<label>The number of items it sorted</label>
+<div class="why"><code>sort()</code> mutates and returns None. Use <code>sorted()</code> when you need a new list.</div></div>
+
+<h2>Spaced review · from 0002</h2>
+<div class="q" data-answer="3"><p>After <code>b = a.copy()</code> on a list of chunk dicts, what is shared?</p>
+<label>Nothing, both are fully independent copies</label>
+<label>The outer list, not the dicts</label>
+<label>Both lists and all the dicts</label>
+<label>The dicts inside, not the list</label>
+<div class="why">A shallow copy makes a new outer list of references to the same inner objects.</div></div>
+<div class="q" data-answer="0"><p>Which of these values can be a dict key?</p>
+<label>A tuple of strings like ("doc", "7")</label>
+<label>A list of strings like ["doc", "7"]</label>
+<label>A plain dict like {"doc": 7} itself</label>
+<label>A set of strings like {"doc", "7"}</label>
+<div class="why">A tuple of hashable items is immutable and hashable. Lists, dicts and sets are mutable containers.</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> the official <a href="https://docs.python.org/3/builtins/time-complexity.html">Time complexity of operations on built-in types</a> page. Skim the list, dict and set tables and read the Notes, which explain amortised costs and the O(n − k) shifting. Then read the two short design FAQ entries on <a href="https://docs.python.org/3/faq/design.html#how-are-lists-implemented-in-cpython">lists</a> and <a href="https://docs.python.org/3/faq/design.html#how-are-dictionaries-implemented-in-cpython">dicts</a>.</div>
+<p class="side">Questions, such as "how does a dict stay insertion-ordered if it's a hash table?" or "what does <code>__hash__</code> look like on my own class?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0003-big-o.html">← 0003 Big-O</a><a href="../reference/glossary.html">Glossary</a><a href="0005-python-toolkit.html">Next: 0005 Python toolkit →</a></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

@@ -1,0 +1,225 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arrays and Hashing</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">DSA · Pattern 01 · Arrays &amp; hashing</div>
+<h1>When the question is "have I seen this before?", trade memory for an O(1) lookup</h1>
+<p class="lede"><a href="../../python/lessons/0003-big-o.html">Big-O</a> taught you to price an algorithm. <a href="../../python/lessons/0004-python-cost-model.html">The cost model</a> showed that <code>x in some_set</code> and <code>d[k]</code> are O(1) on average because they use a <a href="../../python/reference/glossary.html#hash-table">hash table</a>, while <code>x in some_list</code> is O(n). <a href="../../python/lessons/0005-python-toolkit.html">The toolkit</a> gave you <code>Counter</code> and <code>defaultdict</code>. This first pattern combines all three. A nested loop that compares every pair costs O(n²). Most arrays &amp; hashing problems replace it with one pass that remembers what it has seen in a dict or set: O(n) time for O(n) extra space. Keep the <a href="../reference/patterns.html">pattern cheat sheet</a> open.</p>
+<div class="box win"><strong>Your win:</strong> you can spot the four cues that call for a hash map or set, solve Two Sum with the 6-step method, and then work the nine NeetCode problems in this block on your own.</div>
+
+<p class="side"><strong>Syntax note:</strong> <code>for i, x in enumerate(xs):</code> gives index and value together, like JS's <code>for (const [i, x] of xs.entries())</code>. <code>range(n - 1, -1, -1)</code> counts down from <code>n-1</code> to <code>0</code>.</p>
+
+<h2>1 · Sets: "does this exist?"</h2>
+<p>A <code>set</code> stores only keys. Membership tests and <code>add</code> cost O(1) on average and O(n) in the worst case, when many keys collide. <a href="https://wiki.python.org/moin/TimeComplexity">[TimeComplexity]</a> Elements must be <a href="../../python/reference/glossary.html#hashable">hashable</a>. Use a set when you only need yes or no. This is Contains Duplicate in one loop.</p>
+<div class="py box" data-py data-predict><textarea>calls = ["search", "fetch", "search", "embed"]
+seen = set()
+for c in calls:
+    if c in seen:
+        print("repeat:", c)
+    seen.add(c)
+print(len(seen), "fetch" in seen)</textarea></div>
+
+<h2>2 · Dicts: lookup and counting</h2>
+<p>A dict maps a key to something you need later: an index, a count, or a list. Counting is the most common use. Two strings are anagrams when their character counts match. <code>Counter</code> builds those counts in O(n). Sorting both strings also works, but costs O(n log n).</p>
+<div class="py box" data-py data-predict><textarea>from collections import Counter
+print(Counter("listen") == Counter("silent"), sorted("listen") == sorted("silent"))</textarea></div>
+
+<h2>3 · Grouping by a canonical key</h2>
+<p>To group items that are "the same" in some sense, compute a <strong>canonical key</strong>: one hashable value that every equivalent item maps to. Then group under it with <code>defaultdict(list)</code>. For anagrams, the key is <code>tuple(sorted(word))</code>. For tool calls, it is the name plus the arguments in sorted order. Dicts and lists are not hashable, so convert them to tuples first. <a href="https://docs.python.org/3/glossary.html#term-hashable">[glossary: hashable]</a></p>
+<p class="side">JS contrast: a <code>Map</code> keyed on an array compares by identity, so <code>[1,2]</code> and another <code>[1,2]</code> are different keys. In Python, the tuple <code>(1, 2)</code> hashes by value, so equal tuples are the same key.</p>
+
+<h2>4 · Frequency buckets: top-k in O(n)</h2>
+<p>When you need the k most frequent items, sorting the counts costs O(n log n). Counts can't be larger than n, so you can instead make a list of n+1 buckets where index = count, then read it from the end. This is a <a href="https://en.wikipedia.org/wiki/Bucket_sort">bucket sort</a> on the counts, and it is O(n).</p>
+<div class="py box" data-py data-predict><textarea>from collections import Counter
+labels = ["pass", "fail", "pass", "timeout", "pass", "fail"]   # eval results
+c = Counter(labels)
+buckets = [[] for _ in range(len(labels) + 1)]
+for label, k in c.items():
+    buckets[k].append(label)
+print(buckets)</textarea></div>
+<p class="side"><code>[[] for _ in range(m)]</code> makes m <em>separate</em> lists. <code>[[]] * m</code> would make m aliases of one list (<a href="../../python/lessons/0002-mutability-and-aliasing.html">0002</a>).</p>
+
+<h2>5 · Prefix and suffix products</h2>
+<p>Sometimes the thing to remember is a running total, not a set of keys. "Product of every element except this one" (with no division allowed) equals the product of everything to the left times the product of everything to the right. One pass forward and one pass backward compute it in O(n), with O(1) extra space besides the output. The same idea with sums (prefix sums) answers any "sum of a range" query in O(1).</p>
+<div class="py box" data-py data-predict><textarea>nums = [1, 2, 3, 4]
+n = len(nums)
+out = [1] * n
+left = 1
+for i in range(n):
+    out[i] = left          # product of everything left of i
+    left *= nums[i]
+right = 1
+for i in range(n - 1, -1, -1):
+    out[i] *= right        # times product of everything right of i
+    right *= nums[i]
+print(out)</textarea></div>
+
+<h2>6 · Recognition cues</h2>
+<table>
+<tr><th>Cue in the problem</th><th>Reach for</th></tr>
+<tr><td>"seen before?", "contains duplicate", "exists"</td><td><code>set</code></td></tr>
+<tr><td>"count", "most frequent", "same characters"</td><td><code>Counter</code>, then frequency buckets for top-k</td></tr>
+<tr><td>"group by", "categorise equivalent items"</td><td><code>defaultdict(list)</code> keyed by a canonical tuple</td></tr>
+<tr><td>"pair summing to target", "complement"</td><td>dict of value → index, checked <em>before</em> inserting</td></tr>
+<tr><td>"everything except i", "range sum"</td><td>prefix / suffix arrays</td></tr>
+</table>
+
+<h2>7 · Worked problem: Two Sum, using the 6-step method</h2>
+<p><strong>Step 1: restate it.</strong> Given <code>nums</code> and <code>target</code>, return the indices of two <em>different</em> elements that add up to <code>target</code>. Examples: <code>[3,4,5,6], 11 → [2,3]</code>. Duplicates: <code>[3,3], 6 → [0,1]</code>. Negatives: <code>[-1,7,2], 1 → [0,2]</code>. Too short: <code>[5], 10 → []</code>.</p>
+<p><strong>Step 2: brute force.</strong> Try every pair <code>i &lt; j</code>. That is n(n−1)/2 checks, so O(n²) time and O(1) space. How many checks does it do before it finds the answer?</p>
+<div class="py box" data-py data-predict><textarea>def two_sum_brute(nums, target):
+    checks = 0
+    for i in range(len(nums)):
+        for j in range(i + 1, len(nums)):
+            checks += 1
+            if nums[i] + nums[j] == target:
+                return [i, j], checks
+    return None, checks
+print(two_sum_brute([3, 4, 5, 6], 11))</textarea></div>
+<p class="side"><strong>Syntax note:</strong> <code>return a, b</code> returns a tuple, which prints in parentheses.</p>
+<p><strong>Step 3: name the pattern.</strong> The cue is "pair summing to target". For each <code>x</code>, the inner loop is really asking one question: <em>have I seen <code>target - x</code>?</em> That is a lookup, so a dict that maps value → index replaces the inner loop.</p>
+<p><strong>Step 4: code it.</strong> Check for the complement <em>before</em> storing <code>x</code>. If you store first, <code>x</code> can pair with itself.</p>
+<div class="py box" data-py data-predict><textarea>def two_sum(nums, target):
+    seen = {}                      # value -> index
+    for i, x in enumerate(nums):
+        need = target - x
+        if need in seen:
+            return [seen[need], i]
+        seen[x] = i
+    return []
+print(two_sum([3, 4, 5, 6], 11), two_sum([3, 3], 6), two_sum([-1, 7, 2], 1), two_sum([5], 10))</textarea></div>
+<p><strong>Step 5: trace the edge cases by hand.</strong> For <code>[3, 4, 5, 6]</code> with target 11:</p>
+<table>
+<tr><th>i</th><th>x</th><th>need</th><th>seen before the check</th><th>action</th></tr>
+<tr><td>0</td><td>3</td><td>8</td><td>{}</td><td>miss, store 3→0</td></tr>
+<tr><td>1</td><td>4</td><td>7</td><td>{3:0}</td><td>miss, store 4→1</td></tr>
+<tr><td>2</td><td>5</td><td>6</td><td>{3:0, 4:1}</td><td>miss, store 5→2</td></tr>
+<tr><td>3</td><td>6</td><td>5</td><td>{3:0, 4:1, 5:2}</td><td>hit → [2, 3]</td></tr>
+</table>
+<p>With <code>[3, 3]</code>, the first 3 misses because the dict is empty, then gets stored. The second 3 finds it, giving <code>[0, 1]</code>. Duplicate values overwrite older indices, but that never matters here: the check happens first. Final complexity: O(n) time, O(n) space. You spent memory to avoid the inner loop.</p>
+<p><strong>Step 6: log it</strong> in <a href="../log.md">log.md</a> with the pattern, the cue and your mistake.</p>
+
+<h2>8 · Fix and complete</h2>
+<p><strong>a. Group chunks by document.</strong> Each chunk should end up under its <code>doc_id</code>. Fix it so it prints <code>{'a.pdf': ['c1', 'c3', 'c4'], 'b.pdf': ['c2']}</code>:</p>
+<div class="py box" data-py data-expect="{'a.pdf': ['c1', 'c3', 'c4'], 'b.pdf': ['c2']}"><textarea>chunks = [("c1", "a.pdf"), ("c2", "b.pdf"), ("c3", "a.pdf"), ("c4", "a.pdf")]
+by_doc = {}
+for cid, doc in chunks:
+    by_doc[doc] = [cid]
+print(by_doc)</textarea></div>
+<p class="side">Hint: <code>by_doc.setdefault(doc, []).append(cid)</code>, or switch to <code>defaultdict(list)</code>.</p>
+
+<p><strong>b. Two passages that fill a budget exactly.</strong> Find two <em>different</em> passages whose token counts add up to exactly <code>budget</code>. This is Two Sum with a disguise. The code has the bug that Step 4 warned about. Fix it so it prints <code>(1, 2) None</code>:</p>
+<div class="py box" data-py data-expect="(1, 2) None"><textarea>def fit_pair(counts, budget):
+    seen = {}                       # token count -> index
+    for i, c in enumerate(counts):
+        seen[c] = i
+        if budget - c in seen:
+            return (seen[budget - c], i)
+    return None
+print(fit_pair([400, 300, 500, 250], 800), fit_pair([100, 200], 1000))</textarea></div>
+
+<p><strong>c. Dedupe tool calls.</strong> An agent sometimes repeats a call with the arguments in a different order. Keep the first of each distinct call. Replace the key with a hashable, order-independent canonical key so it prints <code>['search', 'fetch', 'search'] 3</code>:</p>
+<div class="py box" data-py data-expect="['search', 'fetch', 'search'] 3"><textarea>calls = [
+    {"name": "search", "args": {"q": "refund policy", "k": 5}},
+    {"name": "fetch",  "args": {"url": "/faq"}},
+    {"name": "search", "args": {"k": 5, "q": "refund policy"}},
+    {"name": "search", "args": {"q": "shipping", "k": 5}},
+]
+seen, kept = set(), []
+for call in calls:
+    key = call["args"]              # TODO: make a hashable, order-independent key
+    if key not in seen:
+        seen.add(key)
+        kept.append(call)
+print([c["name"] for c in kept], len(kept))</textarea></div>
+<p class="side">Hint: <code>d.items()</code> gives <code>(key, value)</code> pairs. Sort them, wrap them in a <code>tuple</code>, and include the name. (This works only when the argument values are themselves hashable. For nested args, use <code>json.dumps(args, sort_keys=True)</code>.)</p>
+
+<h2>9 · Drill: pattern recognition</h2>
+<p>Pick the structure or technique you would reach for first.</p>
+<div class="q" data-answer="1"><p>a. Flag any user ID that appears twice in today's request log.</p>
+<label>running prefix sums</label><label>a plain set</label><label>frequency count buckets</label><label>sort then scan</label>
+<div class="why">"Seen before?" is a set membership check: O(n) for the whole log. Sorting also works, but costs O(n log n).</div></div>
+<div class="q" data-answer="3"><p>b. Return the 3 most common error codes from 1 million eval runs.</p>
+<label>a plain set</label><label>running prefix sums</label><label>value-to-index dict lookup</label><label>Counter plus buckets</label>
+<div class="why">Count, then bucket by frequency for O(n). <code>Counter.most_common(3)</code> (a heap underneath) is also fine in practice.</div></div>
+<div class="q" data-answer="0"><p>c. Group prompts that use the same set of template variables.</p>
+<label>canonical tuple key</label><label>a prompt set</label><label>running prefix products</label><label>two nested loops</label>
+<div class="why">"Group by" means a canonical key: <code>tuple(sorted(vars))</code> → <code>defaultdict(list)</code>.</div></div>
+<div class="q" data-answer="2"><p>d. Find two latency samples whose difference equals exactly 50 ms.</p>
+<label>Counter of values</label><label>running prefix sums</label><label>set of complements</label><label>frequency count buckets</label>
+<div class="why">This is Two Sum with subtraction: for each x, look up <code>x - 50</code> and <code>x + 50</code> among the values seen so far.</div></div>
+<div class="q" data-answer="1"><p>e. Answer many "total tokens in turns i through j" queries on one chat.</p>
+<label>a plain set</label><label>running prefix sums</label><label>Counter of tokens</label><label>canonical tuple key</label>
+<div class="why">Precompute running totals once in O(n). Each query is then <code>pre[j+1] - pre[i]</code>, which is O(1).</div></div>
+<div class="q" data-answer="3"><p>f. For each GPU in a pipeline, the product of every other stage's throughput factor.</p>
+<label>value-to-index dict lookup</label><label>a plain set</label><label>frequency count buckets</label><label>prefix/suffix product arrays</label>
+<div class="why">"Everything except i" is left product × right product, with no division needed.</div></div>
+
+<h2>10 · Your problems this block</h2>
+<p>Solve these in a plain editor with <strong>no autocomplete and no AI</strong>. Follow the 6 steps, cap each attempt at 25 minutes, and add a row to <a href="../log.md">log.md</a> for each one. Re-solve after 1 day and after 1 week.</p>
+<ol>
+<li><a href="https://neetcode.io/problems/duplicate-integer">Contains Duplicate</a></li>
+<li><a href="https://neetcode.io/problems/is-anagram">Valid Anagram</a></li>
+<li><a href="https://neetcode.io/problems/two-integer-sum">Two Sum</a> (redo it from memory)</li>
+<li><a href="https://neetcode.io/problems/anagram-groups">Group Anagrams</a></li>
+<li><a href="https://neetcode.io/problems/top-k-elements-in-list">Top K Frequent Elements</a></li>
+<li><a href="https://neetcode.io/problems/string-encode-and-decode">Encode and Decode Strings</a></li>
+<li><a href="https://neetcode.io/problems/products-of-array-discluding-self">Product of Array Except Self</a></li>
+<li><a href="https://neetcode.io/problems/valid-sudoku">Valid Sudoku</a></li>
+<li><a href="https://neetcode.io/problems/longest-consecutive-sequence">Longest Consecutive Sequence</a></li>
+</ol>
+<p class="side">Encode and Decode is the odd one out. Its trick is a length prefix such as <code>"5#hello"</code>, the same framing that streaming protocols use, not a hash. Longest Consecutive uses a set: only start counting from <code>x</code> when <code>x - 1</code> is not in it.</p>
+
+<h2>11 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. Why does Two Sum check for the complement before storing x?</p>
+<label>Storing first makes the dict lookup slower</label>
+<label>Python dicts cannot hold two equal keys</label>
+<label>Otherwise x could be paired with itself</label>
+<label>The output indices would come out reversed</label>
+<div class="why">With target 8 and x = 4, storing first finds 4 immediately and returns the same index twice.</div></div>
+
+<div class="q" data-answer="0"><p>2. What makes a good grouping key?</p>
+<label>hashable and equal for equivalent items</label>
+<label>unique for every single input item</label>
+<label>a list holding the sorted elements</label>
+<label>the item's position in the input</label>
+<div class="why">It must be hashable (so a tuple, not a list) and must collapse every equivalent item to the same value.</div></div>
+
+<div class="q" data-answer="3"><p>3. Why is the frequency bucket approach O(n) and not O(n log n)?</p>
+<label>Counter sorts its keys while counting</label>
+<label>Python lists sort in linear time</label>
+<label>heapq replaces the sort with pushes</label>
+<label>counts never exceed n, so index</label>
+<div class="why">Every count is between 1 and n, so the count can be a list index. No comparison sort is needed.</div></div>
+
+<div class="q" data-answer="1"><p>4. What does the hash-map version of Two Sum trade?</p>
+<label>Correctness on duplicates for raw speed</label>
+<label>O(n) extra memory for O(n) time</label>
+<label>Readability for a small constant-factor speedup</label>
+<label>Sorted output for an unsorted scan</label>
+<div class="why">The brute force uses O(1) space and O(n²) time. The dict spends O(n) space to remove the inner loop.</div></div>
+
+<div class="q" data-answer="2"><p>5. Which cue points away from hashing toward prefix sums?</p>
+<label>"seen this value before"</label>
+<label>"group equivalent strings together"</label>
+<label>"sum of range i..j"</label>
+<label>"most frequent k items"</label>
+<div class="why">Range sums and "everything except i" call for running totals, not lookups.</div></div>
+
+<h2>Spaced review · from Big-O, cost model and toolkit</h2>
+<div class="q" data-answer="1"><p>What is the worst-case cost of <code>x in some_set</code>, and why?</p>
+<label>O(log n), because sets are kept sorted</label>
+<label>O(n), because many keys can all collide</label>
+<label>O(1), because hashing never has any collisions</label>
+<label>O(n log n), because Python rehashes everything</label>
+<div class="why">The average is O(1). Pathological collisions put many keys in one probe chain, so the worst case is O(n). <a href="https://wiki.python.org/moin/TimeComplexity">[TimeComplexity]</a></div></div>
+<div class="q" data-answer="0"><p>Reading <code>d["missing"]</code> on a <code>defaultdict(list)</code> does what?</p>
+<label>inserts an empty list for it</label>
+<label>raises KeyError just like a dict</label>
+<label>returns None and leaves d unchanged</label>
+<label>returns an empty list, inserting nothing</label>
+<div class="why">The default factory runs and the result is stored. Use <code>.get</code> if you only want to look (<a href="../../python/lessons/0005-python-toolkit.html">0005</a>).</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> the comment block at the top of CPython's <a href="https://github.com/python/cpython/blob/main/Objects/dictobject.c"><code>Objects/dictobject.c</code></a>. It explains how Python's dict hashes, probes and resizes, which is why "O(1) average" holds. Then watch NeetCode's video for any problem in the list above <em>only after</em> you have logged your own attempt.</div>
+<p class="side">Stuck on a problem, or want to know "why does Longest Consecutive stay O(n) with a while loop inside a for loop?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="../index.html">← DSA course</a><a href="../../python/reference/glossary.html">Glossary</a><a href="../reference/patterns.html">Pattern sheet</a><a href="0002-two-pointers.html">Next → 0002 Two pointers</a></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

@@ -1,0 +1,102 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Benchmarks</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">Lesson 0011 · Module 1.11</div>
+<h1>A leaderboard is a shortlist, not a verdict</h1>
+<p class="lede"><a href="0010-model-landscape.html">Lesson 0010</a> mapped the model families. Every launch post compares them on the same few benchmark names. This lesson explains what those names measure, why a model's rank rarely carries over to your tutor, and how to turn leaderboards into a shortlist you then test yourself.</p>
+<div class="box win"><strong>Your win:</strong> read a model launch table, know which rows matter for an Indian school tutor, and know when a two-point gap is just noise.</div>
+
+<h2>1 · The benchmarks you'll keep seeing</h2>
+<p>A <a href="../reference/glossary.html#benchmark">benchmark</a> is a fixed set of questions with a fixed scoring rule. The scores are only comparable because everyone runs the same questions.</p>
+<table>
+<tr><th>Name</th><th>What it is</th></tr>
+<tr><td>MMLU</td><td>Multiple-choice questions across 57 subjects, from school level up to professional. <a href="https://arxiv.org/abs/2009.03300">[Hendrycks 2020]</a></td></tr>
+<tr><td>GPQA</td><td>Graduate-level biology, physics and chemistry questions, written so that skilled non-experts can't find the answer with web search. <a href="https://arxiv.org/abs/2311.12022">[Rein 2023]</a></td></tr>
+<tr><td>HumanEval</td><td>164 small Python functions to write from a docstring, checked by unit tests. <a href="https://arxiv.org/abs/2107.03374">[Chen 2021]</a></td></tr>
+<tr><td>SWE-bench</td><td>Real GitHub issues from Python repos. The model must produce a patch that makes the repo's tests pass. <a href="https://arxiv.org/abs/2310.06770">[Jimenez 2023]</a></td></tr>
+<tr><td>GSM8K</td><td>Grade-school maths word problems that need a few steps of arithmetic. <a href="https://arxiv.org/abs/2110.14168">[Cobbe 2021]</a></td></tr>
+<tr><td>MATH</td><td>Competition maths problems across difficulty levels, with a final answer to match. <a href="https://arxiv.org/abs/2103.03874">[Hendrycks 2021]</a></td></tr>
+<tr><td>AIME</td><td>Questions from the American Invitational Mathematics Examination, a hard high-school contest with integer answers. New papers come out each year, which makes them useful against contamination.</td></tr>
+<tr><td>LMArena</td><td>Formerly Chatbot Arena. People send a prompt to two anonymous models, vote for the better answer, and the votes become an Elo-style rating. <a href="https://arxiv.org/abs/2403.04132">[Chiang 2024]</a> <a href="https://lmarena.ai">[site]</a></td></tr>
+<tr><td>Artificial Analysis</td><td>An independent site that runs many models on a set of benchmarks and also measures price, speed and latency side by side. <a href="https://artificialanalysis.ai">[site]</a></td></tr>
+</table>
+<p>Before you read on, match each one to what it really measures. Each answer also says whether it matters for your tutor.</p>
+<div class="box" data-match='[
+{"b":"MMLU","a":"Broad multiple-choice knowledge","note":"Somewhat relevant: it covers school subjects, but students don&#39;t ask multiple-choice questions in Hinglish."},
+{"b":"GPQA","a":"Expert-level science reasoning","note":"A signal of raw reasoning ceiling. It goes far beyond Class 10 science, so it says little about explaining simply."},
+{"b":"HumanEval","a":"Writing short standalone functions","note":"Irrelevant to tutoring, and largely saturated."},
+{"b":"SWE-bench","a":"Fixing bugs in real repositories","note":"Matters for your coding agent, not for the tutor itself."},
+{"b":"GSM8K","a":"Multi-step school arithmetic","note":"Close to your maths content, but saturated and contaminated, so it no longer separates top models."},
+{"b":"AIME","a":"Hard contest maths with answers","note":"Measures reasoning on hard problems. A tutor needs correct and patient steps, not just the final answer."},
+{"b":"LMArena","a":"Which answer people prefer","note":"Mostly English, and voters reward style and length. Your students and their exams are a different crowd."}]'></div>
+
+<h2>2 · Why rank rarely transfers to your task</h2>
+<ul>
+<li><strong>Different task.</strong> No public benchmark asks "explain photosynthesis to a Class 8 student in Hinglish, in the NCERT style, without giving away the answer". Your success criteria (tone, language, curriculum fit, refusing to just do homework) aren't scored anywhere.</li>
+<li><strong><a href="../reference/glossary.html#contamination">Contamination</a>.</strong> Benchmark questions leak onto the web and into training data, so the model may have memorised answers. When researchers wrote GSM1k, a fresh set in the GSM8K style, some models scored noticeably lower on it than on the original. <a href="https://arxiv.org/abs/2405.00332">[Zhang 2024]</a></li>
+<li><strong><a href="../reference/glossary.html#saturation">Saturation</a>.</strong> Once top models all score near the ceiling (as with GSM8K and HumanEval), the remaining gap is mostly label errors and noise. That's why new, harder benchmarks keep appearing.</li>
+<li><strong>Setup differences.</strong> Scores change with the prompt, few-shot examples, the number of attempts and the scaffolding. Vendors' own tables aren't always run the same way, so read the footnotes.</li>
+<li><strong>Noise.</strong> A benchmark is a sample of questions, so every score has error bars, and launch tables rarely show them. <a href="https://arxiv.org/abs/2411.00640">[Miller 2024]</a></li>
+</ul>
+<p>Try it. Two models whose true accuracies differ by 2 points are each tested on a sample of questions. Change the sample size and see how often the worse model ranks higher.</p>
+<div class="box" data-noise></div>
+<p>With 50 questions, the error bars are around ±11 points, so a 2-point gap means almost nothing. The same holds for your own eval: <strong>20 hand-picked examples can catch big failures, but can't choose between two close models</strong>.</p>
+
+<h2>3 · Shortlist, then test on your own examples</h2>
+<ol>
+<li><strong>Filter on hard constraints first:</strong> price, latency, context window, data residency, Hindi quality. Artificial Analysis is useful for the price and speed columns. (Time-sensitive: rankings change monthly, so check the live sites as of the day you decide.)</li>
+<li><strong>Use benchmarks to cut to 2–4 candidates.</strong> Look at the rows close to your task (maths reasoning, multilingual), and ignore 1–2 point gaps.</li>
+<li><strong>Build your own eval set</strong> from real student messages: English, Hindi and Hinglish, easy and hard, plus the cases that have gone wrong before. Write down what a good answer looks like.</li>
+<li><strong>Run every candidate on the same set with the same prompt</strong>, and grade blind. Make the set large enough that the gaps you care about are bigger than the noise.</li>
+</ol>
+<p class="side">Lesson 0012 turns this into a decision: trading quality against cost and latency.</p>
+
+<h2>4 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. A new model tops MMLU. What does that most directly tell you?</p>
+<label>It explains concepts well to young students</label>
+<label>It handles Hinglish questions better than rivals</label>
+<label>It answers broad multiple-choice knowledge questions well</label>
+<label>It will produce the cheapest tokens per answer</label>
+<div class="why">MMLU is multiple-choice knowledge across subjects. Explanation quality, language and price are separate questions.</div></div>
+
+<div class="q" data-answer="0"><p>2. A model scores much lower on fresh GSM8K-style questions than on GSM8K. What is the likely cause?</p>
+<label>Contamination: it saw the original questions</label>
+<label>Saturation: the new set is far harder</label>
+<label>Temperature: sampling changed between the runs</label>
+<label>Tokenization: the new numbers split differently</label>
+<div class="why">GSM1k was built to match GSM8K's difficulty. A drop suggests memorisation of the public set.</div></div>
+
+<div class="q" data-answer="3"><p>3. Model B beats model A by 1.5 points on a 100-question benchmark. What should you conclude?</p>
+<label>B is clearly better and should be adopted</label>
+<label>A is better because B is likely contaminated</label>
+<label>The benchmark is saturated and should be ignored</label>
+<label>The gap is within noise, so test further</label>
+<div class="why">With 100 questions, error bars are several points wide, much bigger than 1.5.</div></div>
+
+<div class="q" data-answer="1"><p>4. Why is LMArena rank an imperfect guide for your tutor?</p>
+<label>Its votes are cast by the models themselves</label>
+<label>Its voters and prompts differ from your students</label>
+<label>It only measures the speed of each response</label>
+<label>It only covers models with open weights</label>
+<div class="why">Arena reflects what its own crowd prefers on its own prompts. Those are mostly English and general-purpose, and style matters a lot to voters.</div></div>
+
+<div class="q" data-answer="2"><p>5. What is the right role for public leaderboards when picking a model?</p>
+<label>Pick whichever model is ranked first overall</label>
+<label>Ignore them entirely and test every model</label>
+<label>Shortlist a few, then test on your data</label>
+<label>Average all leaderboards into one final score</label>
+<div class="why">Leaderboards are cheap filters. Your own eval on real student messages makes the decision.</div></div>
+
+<h2>Spaced review · from 0002</h2>
+<div class="q" data-answer="1"><p>You compare two models on Hindi answers. Why might their costs differ even at the same per-token price?</p>
+<label>Hindi output is billed at a premium rate</label>
+<label>Their tokenizers split Hindi into different counts</label>
+<label>Hindi answers always need a longer context</label>
+<label>One model translates everything to English first</label>
+<div class="why">Each family trains its own tokenizer, so the same Hindi text can cost very different numbers of tokens.</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Evan Miller (Anthropic), <a href="https://arxiv.org/abs/2411.00640"><em>Adding Error Bars to Evals</em></a>. It's short and practical: how to put confidence intervals on eval scores, and how many questions you need to detect a given gap. For contamination, read <a href="https://arxiv.org/abs/2405.00332">Zhang et al. 2024 (GSM1k)</a>.</div>
+<div class="box"><strong>Real-world task (15 min):</strong> pull 30 real student questions (10 English, 10 Hindi, 10 Hinglish) and write one line on what a good answer must do for each. That's the seed of your eval set for 0012.</div>
+<p class="side">Questions, such as "how do I grade answers without reading them all myself?" or "how big should my eval set be?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0010-model-landscape.html">← 0010 Model landscape</a><a href="../reference/glossary.html">Glossary</a><a href="0012-choosing-a-model.html">Next: 0012 Choosing a model →</a></nav>
+</main><script src="../assets/bench.js"></script><script src="../assets/quiz.js"></script></body></html>

@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Python Glossary</title><link rel="stylesheet" href="../../assets/course.css">
+<style>dt{font-weight:600;margin-top:1rem;font-family:"JetBrains Mono",monospace;font-size:.95rem}dd{margin:0}dd small{color:var(--muted)}</style></head><body><main>
+<div class="kicker">Python · Reference</div><h1>Glossary</h1>
+<p class="lede">The canonical terms for the Python course. Lessons use these words exactly.</p>
+<dl>
+<dt id="object">object</dt><dd>Python's abstraction for data. Every value is one: ints, strings, None, functions, classes. <small>— <a href="../lessons/0001-names-and-objects.html">0001</a></small></dd>
+<dt id="identity">identity</dt><dd>What makes an object itself. It never changes after creation; <code>id(x)</code> returns it and <code>is</code> compares it.</dd>
+<dt id="type">type</dt><dd>What kind of object it is and which operations it supports. <code>type(x)</code> returns it.</dd>
+<dt id="value">value</dt><dd>The data the object holds. Mutable objects can change their value in place; immutable ones can't.</dd>
+<dt id="name">name (variable)</dt><dd>A label bound to an object. Names have no type; objects do.</dd>
+<dt id="binding">binding</dt><dd>Attaching a name to an object, as <code>=</code> does. It never copies.</dd>
+<dt id="alias">alias</dt><dd>Two or more names bound to the same object. A change through one is visible through all.</dd>
+<dt id="mutable">mutable / immutable</dt><dd>Whether an object's value can change in place. Mutable: list, dict, set. Immutable: int, float, str, tuple, None.</dd>
+<dt id="is-vs-eq"><code>is</code> vs <code>==</code></dt><dd><code>is</code> checks for the same object (identity); <code>==</code> checks for an equal value. Use <code>is</code> only for <code>None</code>.</dd>
+<dt id="shallow-copy">shallow copy</dt><dd>A new container holding references to the <em>same</em> inner objects: <code>lst.copy()</code>, <code>list(x)</code>, <code>x[:]</code>, <code>dict(d)</code>, <code>copy.copy(x)</code>. <small>— <a href="../lessons/0002-mutability-and-aliasing.html">0002</a></small></dd>
+<dt id="deep-copy">deep copy</dt><dd><code>copy.deepcopy(x)</code>: recursively copies the inner objects too. Fully independent, but slower.</dd>
+<dt id="call-by-assignment">call by assignment</dt><dd>How Python passes arguments: the parameter is bound to the caller's object. Mutating it is visible to the caller; rebinding it isn't.</dd>
+<dt id="mutable-default">mutable default argument</dt><dd>A default like <code>[]</code> or <code>{}</code> is evaluated once at <code>def</code> time and shared across calls. Usually a bug.</dd>
+<dt id="sentinel">sentinel</dt><dd>A placeholder value, usually <code>None</code>, meaning "not provided"; the real object is created inside the function.</dd>
+<dt id="big-o">Big-O</dt><dd>How an algorithm's time or extra memory grows with input size n, keeping only the fastest-growing term and dropping constants (O(1), O(log n), O(n), O(n log n), O(n²)). <small>— <a href="../lessons/0003-big-o.html">0003</a></small></dd>
+<dt id="amortised">amortised cost</dt><dd>Cost averaged over a sequence of operations: an occasional expensive step (such as a resize copy) spread over many cheap ones, e.g. appending to a doubling array is amortised O(1). <small>— <a href="../lessons/0003-big-o.html">0003</a></small></dd>
+<dt id="recursion-limit">recursion limit</dt><dd>The maximum depth of the Python interpreter stack (default 1000, see sys.getrecursionlimit()); exceeding it raises RecursionError. Each pending call's frame is O(1) space, so depth n costs O(n). <small>— <a href="../lessons/0003-big-o.html">0003</a></small></dd>
+<dt id="hashable">hashable</dt><dd>An object whose hash value never changes during its lifetime and that can be compared with ==. Only hashable objects can be dict keys or set members. Lists and dicts are not hashable; tuples of hashables are. <small>— <a href="../lessons/0004-python-cost-model.html">0004</a></small></dd>
+<dt id="hash-table">hash table</dt><dd>An array indexed by a key's hash, giving O(1) average lookup. It is how CPython implements dict and set, and it degrades to O(n) when keys collide. <small>— <a href="../lessons/0004-python-cost-model.html">0004</a></small></dd>
+<dt id="dynamic-array">dynamic array</dt><dd>A contiguous array that grows by reallocating with spare capacity. CPython lists are dynamic arrays of references, so indexing is O(1) and the front is O(n). <small>— <a href="../lessons/0004-python-cost-model.html">0004</a></small></dd>
+<dt id="stable-sort">stable sort</dt><dd>A sort that keeps equal elements in their original relative order. list.sort() and sorted() are guaranteed stable. <small>— <a href="../lessons/0004-python-cost-model.html">0004</a></small></dd>
+<dt id="heap">heap</dt><dd>A binary tree stored in a plain list where every parent is ≤ its children, so the smallest item is always at index 0; push/pop are O(log n). <small>— <a href="../lessons/0005-python-toolkit.html">0005</a></small></dd>
+<dt id="memoisation">memoisation</dt><dd>Caching a pure function's results keyed by its (hashable) arguments so repeat calls are O(1) lookups; functools.cache and lru_cache do this. <small>— <a href="../lessons/0005-python-toolkit.html">0005</a></small></dd>
+<dt id="floor-division">floor division</dt><dd>The <code>//</code> operator: divides and rounds toward minus infinity, so <code>-7 // 2</code> is <code>-4</code>; <code>%</code> matches it and takes the divisor's sign. <small>— <a href="../lessons/0006-core-types.html">0006</a></small></dd>
+<dt id="truthiness">truthiness</dt><dd>How a value behaves in <code>if</code>: <code>None</code>, <code>False</code>, numeric zero and empty containers are false; everything else is true (unlike JS, <code>[]</code> and <code>{}</code> are false). <small>— <a href="../lessons/0006-core-types.html">0006</a></small></dd>
+<dt id="code-point">code point</dt><dd>One Unicode character number; Python's <code>len(str)</code> counts these, while JS <code>.length</code> counts UTF-16 code units. <small>— <a href="../lessons/0006-core-types.html">0006</a></small></dd>
+<dt id="bytes">bytes</dt><dd>An immutable sequence of single bytes (<code>b"..."</code>); <code>str.encode()</code> and <code>bytes.decode()</code> convert to and from text. <small>— <a href="../lessons/0006-core-types.html">0006</a></small></dd>
+<dt id="unpacking">sequence unpacking</dt><dd>Assigning a sequence's items to several names at once (<code>x, y = t</code>, <code>first, *rest = xs</code>); the counts must match. <small>— <a href="../lessons/0006-core-types.html">0006</a></small></dd>
+<dt id="invariant">invariant</dt><dd>A condition that stays true on every loop iteration; in two pointers, "any answer lies inside [l, r]", which is what makes discarding an index safe. <small>— <a href="../../dsa/lessons/0002-two-pointers.html">DSA 0002</a></small></dd>
+<dt id="canonical-key">canonical key</dt><dd>A hashable value that every equivalent item maps to, used to group them in a dict (e.g. <code>tuple(sorted(word))</code> for anagrams). <small>— <a href="../../dsa/lessons/0001-arrays-and-hashing.html">DSA 01</a></small></dd>
+<dt id="prefix-sum">prefix sum</dt><dd>A running total where <code>pre[i]</code> is the sum of the first i items, so any range sum takes O(1). Prefix/suffix products work the same way. <small>— <a href="../../dsa/lessons/0001-arrays-and-hashing.html">DSA 01</a></small></dd>
+</dl>
+<nav class="foot"><a href="../index.html">← Python course</a><a href="toolkit.html">Toolkit cheat sheet</a></nav>
+</main></body></html>

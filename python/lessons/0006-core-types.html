@@ -1,0 +1,117 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Python Core Types</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python · Lesson 0006 · P3</div>
+<h1>Python's basic types look like JavaScript's, but they count, divide and test truth differently</h1>
+<p class="lede"><a href="0001-names-and-objects.html">Lesson 0001</a> said every value is an object with a type, and <a href="0002-mutability-and-aliasing.html">0002</a> said some of those objects can change while others can't. You have also seen <code>str</code>, <code>list</code> and <code>dict</code> priced in <a href="0004-python-cost-model.html">0004</a>, and <code>''.join</code> in <a href="0005-python-toolkit.html">0005</a>. This lesson goes through the scalar types themselves (numbers, booleans, <code>None</code>, strings, bytes) and the tuple. It covers the five places where your JS instincts will give the wrong answer.</p>
+<div class="box win"><strong>Your win:</strong> you can predict what Python prints for division, truth tests, string length and byte length, and you can unpack a tuple, without falling back on JS rules.</div>
+
+<p class="side"><strong>Syntax note: indentation is syntax.</strong> Python has no braces. A line ending in <code>:</code> (<code>if</code>, <code>for</code>, <code>def</code>) opens a block, and the block is every following line indented more deeply. <em>"Leading whitespace … is used to compute the indentation level of the line, which in turn is used to determine the grouping of statements."</em> <a href="https://docs.python.org/3/reference/lexical_analysis.html#indentation">[lexical analysis]</a> Use 4 spaces. Mixing tabs and spaces can raise <code>TabError</code>. Comments start with <code>#</code>.</p>
+
+<h2>1 · Numbers: <code>int</code> never overflows, <code>float</code> is JS's Number</h2>
+<p>JS has one number type, an IEEE 754 double, which is exact only up to <code>Number.MAX_SAFE_INTEGER</code> (2<sup>53</sup>−1). Python splits it in two. <code>int</code> is arbitrary precision: <em>"Integers have unlimited precision."</em> <a href="https://docs.python.org/3/library/stdtypes.html#numeric-types-int-float-complex">[stdtypes]</a> It behaves like JS's <code>BigInt</code>, but it's the default. <code>float</code> is the same double as JS: <em>"almost all platforms map Python floats to IEEE 754 binary64 'double precision' values"</em>, so <code>0.1 + 0.2</code> has exactly the same rounding error. <a href="https://docs.python.org/3/tutorial/floatingpoint.html">[tutorial: floating point]</a></p>
+<p>Division comes in three operators. <code>/</code> is <em>true division</em> and always returns a float, even for <code>6 / 2</code>. <code>//</code> is <em>floor division</em> (<em>"Also referred to as integer division. For operands of type int, the result has type int."</em>). It rounds toward minus infinity, not toward zero like JS's <code>Math.trunc</code>, so <code>-7 // 2</code> is <code>-4</code>. <code>%</code> matches it, so the result takes the sign of the divisor: <code>-7 % 2</code> is <code>1</code>, where JS gives <code>-1</code>. <a href="https://docs.python.org/3/library/stdtypes.html#numeric-types-int-float-complex">[stdtypes, note 1]</a></p>
+<div class="py box" data-py data-predict><textarea>print(2**64, 0.1 + 0.2 == 0.3)
+print(7 / 2, 7 // 2, -7 // 2, -7 % 2, 6 / 2)</textarea></div>
+<p class="side">JS prints <code>18446744073709552000</code> for <code>2**64</code>, a rounded double. Python prints the exact integer. <code>**</code> is the power operator in both languages.</p>
+<p><strong>Fix it:</strong> split a 1000-token document into 300-token chunks. Print how many <em>full</em> chunks there are and how many tokens are left over, so the output is <code>3 100</code>:</p>
+<div class="py box" data-py data-expect="3 100"><textarea>tokens, size = 1000, 300
+print(tokens / size, tokens % size)</textarea></div>
+
+<h2>2 · <code>bool</code> is an <code>int</code>, <code>None</code> is the only null, and empty means false</h2>
+<p><code>True</code> and <code>False</code> are capitalised, and <em>"Booleans are a subtype of integers"</em>: <code>True</code> is <code>1</code> and <code>False</code> is <code>0</code> in arithmetic. <a href="https://docs.python.org/3/library/stdtypes.html#numeric-types-int-float-complex">[stdtypes]</a> That makes <code>sum(passed)</code> a quick way to count passing eval results.</p>
+<p>JS has two "nothing" values, <code>null</code> and <code>undefined</code>. Python has one, <a href="https://docs.python.org/3/library/stdtypes.html#bltin-null-object"><code>None</code></a>, and there is exactly one <code>None</code> object, so test it with <code>is None</code> (<a href="../reference/glossary.html#identity">identity</a>, from <a href="0001-names-and-objects.html">0001</a>). A missing variable is not <code>undefined</code>, it's a <code>NameError</code>. A missing dict key is a <code>KeyError</code>.</p>
+<p>Truthiness is where JS habits bite. The values <em>"considered false"</em> are <code>None</code>, <code>False</code>, zero of any numeric type, and <em>"empty sequences and collections: '', (), [], {}, set(), range(0)"</em>. <a href="https://docs.python.org/3/library/stdtypes.html#truth">[stdtypes: truth value testing]</a> In JS, <code>[]</code> and <code>{}</code> are truthy. In Python, they are falsy. So <code>if hits:</code> means "if retrieval returned anything", the Pythonic version of <code>if (hits.length)</code>. The strings <code>"0"</code> and <code>"False"</code> are not empty, so they are true.</p>
+<div class="py box" data-py data-predict><textarea>passed = [True, False, True, True]
+print(True + True, sum(passed), isinstance(True, int))
+print(bool([]), bool({}), bool(""), bool(0.0), bool("0"), bool([0]))</textarea></div>
+<p class="side">Trap: <code>if not max_tokens:</code> treats a deliberate <code>0</code> the same as a missing value. When <code>0</code> or <code>""</code> is a legitimate setting, write <code>if max_tokens is None:</code>.</p>
+
+<h2>3 · <code>str</code>: immutable, counted in code points, sliced with <code>[a:b]</code></h2>
+<p><em>"Strings are immutable sequences of Unicode code points."</em> <a href="https://docs.python.org/3/library/stdtypes.html#textseq">[stdtypes]</a> There is no separate char type: <code>s[0]</code> is a one-character string. JS strings are sequences of UTF-16 code units, so an emoji outside the Basic Multilingual Plane counts as 2 in <code>.length</code>. Python counts it as 1. Neither language counts what a reader sees: the Hindi word <code>नमस्ते</code> reads as 3 or 4 letters but contains 6 code points, because vowel signs and the virama (the mark that joins consonants) are separate code points. Slicing by code point can therefore cut a grapheme in half.</p>
+<p>Slicing is <code>s[start:stop:step]</code>, with <code>stop</code> excluded, like JS's <code>slice</code>. Negative indexes count from the end, so <code>s[-1]</code> is the last character (JS needs <code>.at(-1)</code>). Out-of-range slices are clipped rather than raising an error.</p>
+<div class="py box" data-py data-predict><textarea>s = "नमस्ते 👋"
+print(len(s), s[-1], s[:3], s[::-1][0])</textarea></div>
+<p class="side">In JS, <code>"नमस्ते 👋".length</code> is <code>9</code>: 6 + 1 + the emoji's two surrogate halves. <code>[...s].length</code> gives <code>8</code>, the same as Python's <code>len</code>.</p>
+<p><strong>f-strings</strong> are Python's template literals: <code>f"{x}"</code> instead of <code>`${x}`</code>. After a colon you can add a format spec: <code>{cost:.4f}</code> gives 4 decimal places and <code>{n:,}</code> adds thousands separators. <code>{n=}</code> prints the expression and its value, which is handy for debugging. <a href="https://docs.python.org/3/tutorial/inputoutput.html#formatted-string-literals">[tutorial: f-strings]</a></p>
+<div class="py box" data-py data-predict><textarea>tokens = 1234
+cost = tokens * 0.000003
+print(f"{tokens=} cost=${cost:.4f} {tokens:,}")</textarea></div>
+
+<h2>4 · <code>bytes</code> vs <code>str</code>: text vs what goes over the wire</h2>
+<p>A <code>str</code> is abstract code points. Files, sockets, HTTP bodies and audio streams carry bytes. <em>"Bytes objects are immutable sequences of single bytes"</em>, written as <code>b"..."</code>. <a href="https://docs.python.org/3/library/stdtypes.html#bytes-objects">[stdtypes]</a> <code>s.encode("utf-8")</code> turns text into bytes and <code>b.decode("utf-8")</code> turns it back. UTF-8 uses 1 byte for ASCII, 3 for most Devanagari, and 4 for emoji. Python never converts between them implicitly: <code>"a" + b"a"</code> raises <code>TypeError</code>. In JS, the equivalent is <code>TextEncoder</code> and a <code>Uint8Array</code>.</p>
+<p>This matters for LLM work. BPE tokenizers such as OpenAI's <code>tiktoken</code> work on UTF-8 bytes, and its README says that <em>"each token corresponds to about 4 bytes"</em> on average. <a href="https://github.com/openai/tiktoken">[tiktoken]</a> That's 4 <em>bytes</em>, not 4 characters. Hindi takes about three times as many bytes per character as English, so the same message costs noticeably more tokens. API payload limits are also counted in bytes, so estimate from <code>len(s.encode())</code>, not <code>len(s)</code>.</p>
+<div class="py box" data-py data-predict><textarea>s = "नमस्ते 👋"
+b = s.encode("utf-8")
+print(len(s), len(b), b[:3])
+print(b.decode("utf-8") == s)</textarea></div>
+<p><strong>Fix it</strong> so it prints the size of the message in UTF-8 bytes, <code>11</code>, rather than its length in code points:</p>
+<div class="py box" data-py data-expect="11"><textarea>msg = "héllo 👋"
+print(len(msg))</textarea></div>
+
+<h2>5 · Tuples: immutable records, packed and unpacked</h2>
+<p>A tuple is an immutable sequence, written with commas. The parentheses are optional, except for the empty tuple <code>()</code>. A one-element tuple needs a trailing comma: <code>(x,)</code>. Writing <code>t = 3, 4</code> is <em>tuple packing</em>, and <code>x, y = t</code> is <em>sequence unpacking</em>, which <em>"works for any sequence on the right-hand side."</em> <a href="https://docs.python.org/3/tutorial/datastructures.html#tuples-and-sequences">[tutorial: tuples]</a> It's JS's array destructuring <code>const [x, y] = t</code>, except the counts must match or you get a <code>ValueError</code>. A starred name collects the rest. Swapping needs no temp variable, because the right side is packed into a tuple before anything is assigned.</p>
+<p>Use tuples for small fixed records: a <code>(chunk_id, score)</code> hit, or a <code>(role, content)</code> chat turn. They are immutable, so (if their items are hashable) they can be dict keys and safe cached return values, the fix from <a href="0005-python-toolkit.html">0005 §7</a>. A function that "returns two values" is really returning one tuple.</p>
+<div class="py box" data-py data-predict><textarea>hit = "c7", 0.91
+cid, score = hit
+a, b = 1, 2
+a, b = b, a
+first, *rest = ["system", "user", "assistant"]
+print(type(hit).__name__, cid, a, b, first, rest)</textarea></div>
+
+<p class="side"><strong>Covered later:</strong> <code>Decimal</code> and <code>Fraction</code> for exact money arithmetic, <code>round()</code>'s round-half-to-even, <code>complex</code>, string methods (<code>split</code>, <code>strip</code>, <code>replace</code>), <code>bytearray</code>, Unicode normalisation and grapheme clusters, and <code>namedtuple</code>/dataclasses for named records.</p>
+
+<h2>6 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. What does <code>-7 // 2</code> evaluate to in Python?</p>
+<label>-3, rounded toward zero</label>
+<label>-3.5, as a float</label>
+<label>-4, rounded toward -infinity</label>
+<label>A ZeroDivisionError is raised</label>
+<div class="why"><code>//</code> floors, so it rounds toward minus infinity. JS's <code>Math.trunc(-7 / 2)</code> gives -3.</div></div>
+
+<div class="q" data-answer="0"><p>2. A retriever returns an empty list. What does <code>if hits:</code> do?</p>
+<label>Skips the block because empty lists are falsy</label>
+<label>Runs the block because every list is truthy</label>
+<label>Raises an error because lists aren't booleans here</label>
+<label>Runs the block only when hits is None</label>
+<div class="why">Empty containers are false in Python, unlike JS where <code>[]</code> is truthy.</div></div>
+
+<div class="q" data-answer="3"><p>3. Why can <code>len(s)</code> underestimate an API payload's size?</p>
+<label>len skips all whitespace and punctuation characters</label>
+<label>len counts UTF-16 units like JavaScript does</label>
+<label>len rounds down to whole tokens instead</label>
+<label>len counts code points, not encoded bytes</label>
+<div class="why">Non-ASCII code points take 2–4 bytes in UTF-8. Use <code>len(s.encode("utf-8"))</code>.</div></div>
+
+<div class="q" data-answer="1"><p>4. What does <code>sum([True, True, False])</code> return?</p>
+<label>True, because some element is true</label>
+<label>2, because bool is an int</label>
+<label>A TypeError from adding bool values</label>
+<label>False, because one of them is</label>
+<div class="why"><code>True</code> is the int 1 and <code>False</code> is 0, so summing booleans counts the true ones.</div></div>
+
+<div class="q" data-answer="2"><p>5. What does <code>x, y = 1, 2, 3</code> do?</p>
+<label>y becomes (2, 3)</label>
+<label>Silently drops value 3</label>
+<label>Raises a ValueError exception</label>
+<label>y becomes 3 instead</label>
+<div class="why">Unpacking needs matching counts. Use <code>x, *y = …</code> to collect the extras.</div></div>
+
+<h2>Spaced review · from 0001 and 0005</h2>
+<div class="q" data-answer="0"><p>Why test <code>x is None</code> rather than <code>x == None</code>?</p>
+<label>None is a single object, so identity fits</label>
+<label>== None always raises a TypeError in Python</label>
+<label>is compares values more deeply than == does</label>
+<label>None is mutable, so == gives unreliable answers</label>
+<div class="why">There is exactly one <code>None</code>. <code>is</code> checks identity directly, and a class can't override it the way it can override <code>==</code>.</div></div>
+<div class="q" data-answer="3"><p>Why should a <code>@cache</code>-decorated function return a tuple, not a list?</p>
+<label>Tuples use less memory than lists do</label>
+<label>The cache rejects lists as return values</label>
+<label>Tuples are returned faster from cached calls</label>
+<label>Callers can't mutate the shared cached result</label>
+<div class="why">The cache hands every caller the same object. An immutable tuple can't be corrupted by one of them.</div></div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> the <a href="https://docs.python.org/3/library/stdtypes.html">Built-in Types</a> page of the standard library docs. Read "Truth Value Testing", "Numeric Types" (including the footnotes on <code>//</code> and <code>%</code>), "Text Sequence Type" and "Bytes Objects". For why <code>0.1 + 0.2</code> misbehaves in both languages, read the tutorial's <a href="https://docs.python.org/3/tutorial/floatingpoint.html">Floating-Point Arithmetic</a> chapter.</div>
+<p class="side">Questions, such as "why does Python floor instead of truncate?" or "how do I count graphemes rather than code points?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0005-python-toolkit.html">← 0005 Python toolkit</a><a href="../reference/glossary.html">Glossary</a><span>Next: P4 Control flow and comprehensions</span></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

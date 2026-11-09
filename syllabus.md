@@ -29,7 +29,7 @@ Every phase ends with a project, a done bar, and one new resume line.
 
 ## Always-on tracks
 
-These tracks run every week from week 1, beside whichever phase is active. Together they take about 4–5 hours a week.
+These tracks run every week from week 1, beside whichever phase is active. Tracks A–C take about 4–5 hours a week; Track D (maths) adds about 4 more, so the plan now runs about 16–19 hours a week.
 
 ### A. Coding without AI
 
@@ -60,12 +60,30 @@ All 150 problems across 22 weeks works out to about 6–7 a week, or roughly two
 
 **How to run each problem**
 
-1. Restate the problem and write 2–3 examples, including edge cases: empty input, one element, duplicates, negatives.
-2. Say the brute force and its time and space complexity aloud.
-3. Name the pattern, then the optimisation.
-4. Code it by hand in a plain editor. Cap the attempt at 25 minutes; if stuck, read only the approach, close it, and write the code yourself.
-5. Trace your edge cases by hand, then state the final complexity.
-6. Log the problem, pattern, recognition cue and the mistake you made. Re-solve it from scratch after 1 day and again after 1 week.
+1. Restate the problem in your own words and write 2–3 examples, including edge cases: empty input, one element, duplicates, negatives.
+2. Write it as maths: inputs and outputs as sets, the relation or recurrence that links them, and what stays true at every step (the invariant).
+3. Solve a smaller or simpler version first, and look for an analogy to a problem you've already solved.
+4. Say the brute force and its time and space complexity aloud.
+5. Name the pattern, then the optimisation.
+6. Code it by hand in a plain editor. Cap the attempt at 25 minutes; if stuck, read only the approach, close it, and write the code yourself.
+7. Trace your edge cases by hand, then state the final complexity.
+8. Log the problem, pattern, recognition cue and the mistake you made. Re-solve it from scratch after 1 day and again after 1 week.
+
+Steps 1 and 3 come from Spraul's strategies (*Think Like a Programmer*, ch 1); step 2 treats the problem as maths before it becomes code.
+
+**Problem-solving reading: *Think Like a Programmer* (weeks 2–10)**
+
+V. Anton Spraul, *Think Like a Programmer* (No Starch Press, 2012). About 1 hour a week, taken from DSA time rather than added to it. The book's code is C++: read it for the thinking and skim the syntax.
+
+| Week | Chapter | Pairs with |
+| --- | --- | --- |
+| 2 | Ch 1 Strategies for problem solving; ch 2 Pure puzzles | The routine above, used on every problem from now on |
+| 3 | Ch 3 Solving problems with arrays | Arrays & hashing, sliding window |
+| 5–6 | Ch 4 Pointers and dynamic memory | Linked lists; in Python, references and aliasing (Python lesson 0002) |
+| 7–8 | Ch 6 Recursion | Trees; proof by induction from Track D |
+| 8 | Ch 5 Classes | Designing LRU Cache, Min Stack, Trie |
+| 9 | Ch 7 Code reuse | The practical coding round, which starts in week 9 |
+| 10 | Ch 8 Thinking like a programmer | Write your personal problem-solving plan; use it in mock interviews |
 
 **Week 1 groundwork**
 
@@ -228,6 +246,38 @@ Every project gets a README with the same six parts:
 4. Failures: what broke and how you fixed it
 5. Result: the one takeaway
 6. Reproduce: the exact commands to run it
+
+### D. Maths for ML (from the books, about 4 hours a week)
+
+You learn maths properly, from the start, from two books in this order. Read the chapter first, work the exercises by hand, then code the idea in numpy. Lessons in `maths/` sit beside each chapter: they connect it to LLM work and test you on it. They don't replace the reading.
+
+- **MML:** Deisenroth, Faisal and Ong, *Mathematics for Machine Learning* (Cambridge, 2020). Free PDF: https://mml-book.github.io/
+- **AoS:** Larry Wasserman, *All of Statistics* (Springer, 2004)
+
+**Each week:** read (2 h) → exercises by hand (1 h) → numpy implementation (1 h).
+**Done bar per chapter:** explain the main idea aloud in two minutes, and solve three end-of-chapter exercises without looking.
+
+| Weeks | Reading | Key ideas | What it unlocks in this plan |
+| --- | --- | --- | --- |
+| 2 | Foundations check; MML ch 1 | Functions, exponents and logs, Σ and Π notation, sets, basic derivatives | The notation everything after uses |
+| 3–4 | MML ch 2 Linear algebra | Vectors, matrices, linear systems, basis, rank, linear maps | Embeddings and weight matrices |
+| 5 | MML ch 3 Analytic geometry | Norms, inner products, angles, orthogonality, projections | Cosine similarity and vector search (Phase 3, week 6) |
+| 6–7 | MML ch 4 Matrix decompositions | Determinant, eigenvalues, Cholesky, SVD, low-rank approximation | LoRA (13.4), PCA, compression intuition |
+| 8–9 | MML ch 5 Vector calculus | Partial derivatives, gradients, Jacobians, chain rule, backprop, autodiff | How training works; learning rate (13.3) |
+| 10 | AoS ch 1–3 | Probability, random variables, expectation, variance | Sampling and temperature; eval scores as random variables |
+| 11 | MML ch 6 Probability and distributions; entropy, cross-entropy, KL, perplexity (supplement) | Gaussians, Bayes' theorem, conjugacy, change of variables | The LLM training loss; the KL term in RLHF and DPO |
+| 12 | MML ch 7 Continuous optimization | Gradient descent, SGD, momentum, constrained optimization, convexity | Optimizers and schedules in SFT |
+| 13 | AoS ch 4–5 (Light), ch 6–8 | Inequalities, convergence, statistical inference, empirical CDF, **bootstrap** | Confidence intervals on eval scores |
+| 14 | AoS ch 9; MML ch 8 When models meet data | Maximum likelihood, Fisher information; empirical risk, train/val/test | Why next-token training is MLE; leak-free splits |
+| 15 | AoS ch 10 Hypothesis testing | p-values, Wald test, multiple testing | "Is prompt B really better than A?"; A/B tests |
+| 16 | MML ch 9 + AoS ch 13 | Linear and logistic regression, regularization | Classifiers, logits, linear probes |
+| 17 | MML ch 10 PCA | Projection view, maximum variance, PCA via SVD | Visualising and compressing embeddings |
+| 18 | MML ch 11 GMMs + k-means (supplement) | **Clustering:** k-means, Gaussian mixtures, EM | Clustering user queries, topic discovery, eval-set dedupe |
+| 19 | AoS ch 11–12 (Light) | Bayesian inference, decision theory | Reasoning about priors and loss |
+| 20 | MML ch 12 SVMs + AoS ch 22 Classification | Margins, kernels, classifier evaluation | Classical baselines before reaching for an LLM |
+| 21–22 | Capstone + revision | A two-layer net in numpy with hand-written backprop, then the same in PyTorch | Ties MML ch 5–7 together; ready for L13 |
+
+Until week 13, use the bootstrap in Phase 2 evals as a recipe; week 13 is where you learn why it works. **Supplement** marks topics neither book covers well; use the source listed in `RESOURCES.md`. AoS ch 14–21 and 23–24 come after the switch.
 
 ## Phase 0 — Software engineering fundamentals (L0)
 
@@ -1089,6 +1139,8 @@ For each, work through requirements → baseline → architecture → bottleneck
 These tracks build long-term depth rather than get you hired in the next five months. Pick them up, in this order, once you're settled in the new role. One exception: fine-tuning *concepts* are asked often in interviews (the roadmap rates L13 7/10 for interviews and 3/10 for daily work), so learn the items marked **Before interviews** in Phase 4's weeks.
 
 ### L13 · Fine-tuning
+
+Maths prerequisites: Track D weeks 6–9 (SVD, gradients) and 11–12 (cross-entropy, KL, optimization).
 
 **13.1 Should you fine-tune? — Before interviews**
 

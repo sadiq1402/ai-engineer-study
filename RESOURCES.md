@@ -9,6 +9,14 @@
 - **Hoffmann et al., "Training Compute-Optimal LLMs" (Chinchilla, 2022)** — https://arxiv.org/abs/2203.15556 — Data and parameters should scale together.
 - **Ouyang et al., "Training language models to follow instructions" (InstructGPT, 2022)** — https://arxiv.org/abs/2203.02155 — How post-training turns a text predictor into an assistant.
 
+## Maths (Track D): primary books
+- **Deisenroth, Faisal and Ong, *Mathematics for Machine Learning* (Cambridge, 2020)**: https://mml-book.github.io/. Primary source for linear algebra, geometry, decompositions, vector calculus, probability, optimization, regression, PCA, GMMs, SVMs. Learner owns it.
+- **Wasserman, *All of Statistics* (Springer, 2004)**: primary source for probability, inference, the bootstrap, MLE, hypothesis testing, Bayesian inference, classification. Learner owns it.
+- Supplements (only where the books are thin): entropy, cross-entropy and KL: Bishop, *Pattern Recognition and Machine Learning* §1.6 "Information Theory". k-means: James et al., *An Introduction to Statistical Learning* ch 12, https://www.statlearning.com/. Visual intuition: 3Blue1Brown, *Essence of Linear Algebra* and *Essence of Calculus* playlists.
+
+## Problem solving (Track B)
+- **V. Anton Spraul, *Think Like a Programmer* (No Starch Press, 2012)**: strategies for attacking unfamiliar problems (restate, reduce, analogy, plan). Read weeks 2–10 alongside DSA; code is C++, read for the thinking. Learner owns it.
+
 ## Communities (wisdom)
 - **r/LocalLLaMA** — https://www.reddit.com/r/LocalLLaMA/ — Hands-on practitioners running and probing models.
 - **Hugging Face forums & Discord** — https://discuss.huggingface.co/ — Engineering questions on models and tooling.

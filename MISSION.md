@@ -4,12 +4,13 @@
 Switch jobs into GenAI / AI Engineer roles within ~22 weeks (plan starts Mon 2 Nov 2026; applications from week 9). The full plan is in `syllabus.md` (phases 0–6, always-on DSA/coding/write-up tracks, system design, interview prep). Learning must hold up in interviews: explain aloud, design under pressure, debug production scenarios.
 
 ## Success looks like
+- I can follow the maths behind fine-tuning, embeddings and clustering: SVD and low-rank updates, gradients and backprop, cross-entropy and KL, MLE, k-means and GMMs.
 - I can explain *mechanistically* why an LLM behaves the way it does (hallucination, randomness, prompt sensitivity).
 - I can make sound engineering decisions: model choice, sampling settings, context design, when to use retrieval or tools.
 - Examples come from GenAI job work (RAG, agents, evals, voice agents, LLM APIs, production debugging), not one specific product.
 
 ## Style
-Practitioner depth: intuition, hands-on demos and code-level thinking. Light math only where it pays off.
+Practitioner depth: intuition, hands-on demos and code-level thinking for engineering topics. Maths is learned properly from the beginning, from *Mathematics for Machine Learning* and *All of Statistics* (syllabus Track D); lessons follow the books' chapters.
 
 ## Curriculum spine (from the learner) — Module 1: LLM foundations
 - [x] 1.1 What an LLM is → lesson 0001

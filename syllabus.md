@@ -4,7 +4,7 @@ Oct 30, 2026 · @Md Sadiq Hasan Ansari
 
 ## How to use this syllabus
 
-Every topic you need is listed here, in the order to study it, so you don't need to open the roadmap site. The plan takes about 22 weeks, starting Monday 2 Nov 2026: about 16 hours a week until week 8, then 18–20 hours a week once the from-scratch track starts. Start applying in week 9. The main goal is the job switch at week 22; the from-scratch track sets you on the longer path toward research-grade depth.
+Every topic you need is listed here, in the order to study it, so you don't need to open the roadmap site. The plan takes about 22 weeks, starting Tuesday 10 Nov 2026 and ending Monday 12 Apr 2027 (weeks run Tuesday to Monday): about 16 hours a week until week 8, then 18–20 hours a week once the from-scratch track starts. Start applying in week 9 (from 5 Jan 2027). The main goal is the job switch at week 22; the from-scratch track sets you on the longer path toward research-grade depth.
 
 | Phase | Weeks | Focus | Roadmap level |
 | --- | --- | --- | --- |

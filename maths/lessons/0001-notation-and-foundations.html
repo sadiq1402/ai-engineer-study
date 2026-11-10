@@ -39,7 +39,7 @@
 <p class="side">Try it now, before reading on: close the book and say the three nouns and what each one becomes, out loud. If you can't, skim §1.1 again. That is the core of the done bar.</p>
 
 <h2>3 · Functions: a mapping with a type signature</h2>
-<p>A <strong>function</strong> <em>f</em>: <em>A</em> → <em>B</em> takes each element of a set <em>A</em> to exactly one element of a set <em>B</em>. <em>A</em> is the <strong>domain</strong> (what you may put in). <em>B</em> is the <strong>codomain</strong> (where outputs live). The set of outputs that actually occur is the <strong>image</strong> or range, which can be smaller than the codomain. If you write TypeScript, you already think this way: <code>(text: string) =&gt; number[]</code> names a domain and a codomain.</p>
+<p>A <strong>function</strong> <em>f</em>: <em>A</em> → <em>B</em> takes each element of a set <em>A</em> to exactly one element of a set <em>B</em>. <em>A</em> is the <strong>domain</strong> (what you may put in). <em>B</em> is the <strong>codomain</strong> (where outputs live). The set of outputs that actually occur is the <strong>image</strong> or range, which can be smaller than the codomain. Python's <code>len</code> is a function in this sense. Its domain is strings (and other collections), its codomain is whole numbers, and <code>len("cat")</code> gives <code>3</code>.</p>
 <p><strong>Composition</strong> chains functions: (<em>g</em> ∘ <em>f</em>)(<em>x</em>) = <em>g</em>(<em>f</em>(<em>x</em>)). Read it right to left: apply <em>f</em> first. It only makes sense when <em>f</em>'s codomain fits inside <em>g</em>'s domain. Order matters, so <em>g</em> ∘ <em>f</em> and <em>f</em> ∘ <em>g</em> are usually different.</p>
 <p><strong>Worked example.</strong> A chat model is a composition. A tokenizer maps text to token IDs. An embedding lookup maps IDs to vectors. The layers map vectors to one score (a logit) per vocabulary entry. Softmax maps those scores to probabilities. Written as maths: model = softmax ∘ layers ∘ embed ∘ tokenize. Each arrow's output type must be the next one's input type, exactly as in a typed pipeline.</p>
 <p>A smaller one: <code>to_ms</code> maps seconds to milliseconds, ℝ → ℝ. <code>over_budget</code> maps milliseconds to {True, False}. Their composition flags slow requests. Predict both lines:</p>
@@ -123,7 +123,7 @@ print(round(p, 2), round(math.exp(log_p), 2))</textarea></div>
 <p><strong>Self-check.</strong> Compute Σ<sub><em>i</em>=1</sub><sup>3</sup> <em>i</em><sup>2</sup> and Π<sub><em>i</em>=1</sub><sup>4</sup> <em>i</em> by hand. (Answers: 1 + 4 + 9 = 14. 1 · 2 · 3 · 4 = 24, which is 4!.)</p>
 
 <h2>6 · Sets: the vocabulary of every definition</h2>
-<p>A <strong>set</strong> is a collection with no order and no duplicates, the same idea as a Python <code>set</code> or a JS <code>Set</code>. MML states almost every definition in set language, so you need these symbols on sight:</p>
+<p>A <strong>set</strong> is a collection with no order and no duplicates, the same idea as a Python <code>set</code>. MML states almost every definition in set language, so you need these symbols on sight:</p>
 <table>
 <tr><th>Symbol</th><th>Reads as</th><th>Python</th></tr>
 <tr><td><em>x</em> ∈ <em>A</em>, <em>x</em> ∉ <em>A</em></td><td><em>x</em> is (is not) in <em>A</em></td><td><code>x in A</code>, <code>x not in A</code></td></tr>

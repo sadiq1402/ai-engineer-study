@@ -4,7 +4,7 @@ Oct 30, 2026 · @Md Sadiq Hasan Ansari
 
 ## How to use this syllabus
 
-Every topic you need is listed here, in the order to study it, so you don't need to open the roadmap site. The plan takes about 22 weeks at 12–15 hours a week, starting Monday 2 Nov 2026. Start applying in week 9.
+Every topic you need is listed here, in the order to study it, so you don't need to open the roadmap site. The plan takes about 22 weeks, starting Monday 2 Nov 2026: about 16 hours a week until week 8, then 18–20 hours a week once the from-scratch track starts. Start applying in week 9. The main goal is the job switch at week 22; the from-scratch track sets you on the longer path toward research-grade depth.
 
 | Phase | Weeks | Focus | Roadmap level |
 | --- | --- | --- | --- |
@@ -17,6 +17,8 @@ Every topic you need is listed here, in the order to study it, so you don't need
 | 6 | 3–22, threaded | LLMOps and managed platforms | L10, L11 |
 | Design | 9–17, weekly | AI system design | L9 |
 | Interview | 9 onward | Interview prep | L15 |
+| Maths | 2–22 | MML, All of Statistics, Hands-On ML (Track D) | extra |
+| From scratch | 9–22 | Karpathy's *Zero to Hero*: autograd to GPT (Track E) | extra |
 | Later | After switch | Fine-tuning, inference, CUDA, open source | L13 + extra |
 
 **How each topic is marked**
@@ -27,9 +29,19 @@ Every topic you need is listed here, in the order to study it, so you don't need
 
 Every phase ends with a project, a done bar, and one new resume line.
 
+**How every topic is taught**
+
+The bar is high on purpose: learn the way a future research engineer would.
+
+1. **Build it before you import it.** Write gradient descent before using an optimizer, backprop before `loss.backward()`, and a tokenizer before `tiktoken`.
+2. **Maths, then code, then check one against the other.** For example, derive a gradient by hand, then confirm it numerically.
+3. **Teach it back.** End each topic by explaining it to a beginner, aloud or in writing, with no notes.
+4. **Read the original paper** for the big ideas.
+5. **Done means rebuilt.** You can rebuild it from a blank file, not just follow along.
+
 ## Always-on tracks
 
-These tracks run every week from week 1, beside whichever phase is active. Tracks A–C take about 4–5 hours a week; Track D (maths) adds about 4 more, so the plan now runs about 16–19 hours a week.
+These tracks run beside whichever phase is active. Tracks A–C take about 4–5 hours a week, Track D (maths) about 4, and Track E (from scratch) about 4–5 from week 9.
 
 ### A. Coding without AI
 
@@ -269,17 +281,43 @@ You learn maths properly, from the start, from two theory books, then apply it w
 | 10 | AoS ch 1–3 | Probability, random variables, expectation, variance | Sampling and temperature; eval scores as random variables |
 | 11 | MML ch 6 Probability and distributions; entropy, cross-entropy, KL, perplexity (supplement) | Gaussians, Bayes' theorem, conjugacy, change of variables | The LLM training loss; the KL term in RLHF and DPO |
 | 12 | MML ch 7 Continuous optimization | Gradient descent, SGD, momentum, constrained optimization, convexity | Optimizers and schedules in SFT |
-| 13 | AoS ch 4–5 (Light), ch 6–8 | Inequalities, convergence, statistical inference, empirical CDF, **bootstrap** | Confidence intervals on eval scores |
+| 13 | AoS ch 6–8 | Statistical inference, empirical CDF, **bootstrap** | Confidence intervals on eval scores |
 | 14 | AoS ch 9; MML ch 8 When models meet data; HOML ch 1–2 | Maximum likelihood, Fisher information; empirical risk, train/val/test; an end-to-end project with pandas and Scikit-Learn pipelines | Why next-token training is MLE; leak-free splits |
 | 15 | AoS ch 10 Hypothesis testing | p-values, Wald test, multiple testing | "Is prompt B really better than A?"; A/B tests |
 | 16 | MML ch 9 + AoS ch 13; HOML ch 4 Training models | Linear and logistic regression, softmax regression, regularization, gradient descent in practice | Classifiers, logits, linear probes |
 | 17 | MML ch 10 PCA; HOML ch 8 Dimensionality reduction | Projection view, maximum variance, PCA via SVD | Visualising and compressing embeddings |
 | 18 | MML ch 11 GMMs; HOML ch 9 Unsupervised learning | **Clustering:** k-means, DBSCAN, Gaussian mixtures, EM | Clustering user queries, topic discovery, eval-set dedupe |
-| 19 | AoS ch 11–12 (Light); HOML ch 6–7 (Light) | Bayesian inference, decision theory; decision trees, random forests, boosting | Reasoning about priors and loss; strong baselines on tabular data |
+| 19 | HOML ch 6–7 (Light) | Decision trees, random forests, boosting | Strong baselines on tabular data |
 | 20 | MML ch 12 SVMs + AoS ch 22 Classification; HOML ch 3 (rest) and ch 5 | Margins, kernels, multiclass, classifier evaluation | Classical baselines before reaching for an LLM |
-| 21–22 | Capstone + revision; HOML's intro-to-neural-networks and training-deep-networks chapters | A two-layer net in numpy with hand-written backprop, then the same in PyTorch | Ties MML ch 5–7 together; ready for L13 |
+| 21–22 | Revision of weeks 2–20 | Re-derive the key results from memory: SVD, the chain rule, cross-entropy, MLE, the bootstrap | Ready for interviews and L13; the neural-network capstone lives in Track E |
 
-Until week 13, use the bootstrap in Phase 2 evals as a recipe; week 13 is where you learn why it works. **Supplement** marks topics the books cover thinly; use the source listed in `RESOURCES.md`. AoS ch 14–21 and 23–24, and HOML's later deep-learning chapters, come after the switch.
+Until week 13, use the bootstrap in Phase 2 evals as a recipe; week 13 is where you learn why it works. **Supplement** marks topics the books cover thinly; use the source listed in `RESOURCES.md`. AoS ch 4–5, 11–12, 14–21 and 23–24 come after the switch. HOML's neural-network chapters are optional reference only, because Track E builds the same things from scratch.
+
+### E. From scratch: Karpathy's *Neural Networks: Zero to Hero* (weeks 9–22, about 4–5 hours a week)
+
+Build every piece of a language model yourself, from an autograd engine to a GPT, following Andrej Karpathy's free course (https://karpathy.ai/zero-to-hero.html). Each build starts right after the maths it needs.
+
+**Each build:** watch the video and code along (first pass) → close it and rebuild from a blank file (second pass) → explain it to a beginner in a short write-up → read the paper listed.
+**Done bar per build:** your blank-file rebuild runs and matches the video's results, and your write-up explains every line that matters.
+
+| Weeks | Build | Needs first | Paper |
+| --- | --- | --- | --- |
+| 9–10 | micrograd: a scalar autograd engine and a small neural net | MML ch 5 (gradients, chain rule) | Rumelhart, Hinton & Williams 1986 (backprop) |
+| 11–12 | makemore 1: a bigram character model; counting vs training; negative log-likelihood | AoS ch 1–3, MML ch 6 (cross-entropy) | |
+| 13–14 | makemore 2: an MLP language model; embeddings, train/val/test, learning-rate search | MML ch 7 (optimization) | Bengio et al. 2003 |
+| 15–16 | makemore 3–4: activations and gradients, initialisation, BatchNorm; backprop through the whole net by hand | Weeks 9–14 | Ioffe & Szegedy 2015 (BatchNorm) |
+| 17 | makemore 5 (Light): a WaveNet-style hierarchy; reading PyTorch layers | | van den Oord et al. 2016 |
+| 18–19 | Let's build GPT: self-attention, multi-head attention, a transformer trained on your own text | Linear algebra, softmax, all builds above | Vaswani et al. 2017 |
+| 20 | The tokenizer video: byte-pair encoding from scratch | LLM lesson 1.2 | Sennrich et al. 2016; Radford et al. 2019 (GPT-2) |
+| 21–22 | **Capstone:** train a small GPT on a dataset you care about, with your own tokenizer, a loss curve, samples, and a README in the Track C format | Everything above | |
+
+- [ ] micrograd rebuilt from a blank file
+- [ ] makemore 1–4 rebuilt from blank files
+- [ ] GPT rebuilt from a blank file
+- [ ] BPE tokenizer rebuilt from a blank file
+- [ ] Capstone shipped as a public repo with a write-up
+
+**Resume line to earn:** "Built a GPT-style language model from scratch (autograd, tokenizer, transformer) and trained it on \[dataset\]."
 
 ## Phase 0 — Software engineering fundamentals (L0)
 
@@ -846,6 +884,8 @@ The claim-status agent is a good candidate.
 
 ### Vision and other modalities — Light
 
+Trimmed to one read-through; the time goes to Track E.
+
 - [ ] 12.1 Native multimodal vs bolted-on pipelines; text as the interlingua
 - [ ] 12.2 How images become tokens: patches, tiling, resolution cost, what downscaling destroys
 - [ ] 12.3 Vision failures: counting, spatial reasoning, dense tables, fabricated detail
@@ -943,6 +983,8 @@ The claim-status agent is a good candidate.
 - [ ] Runbooks; re-running evals on provider model changes; blameless reviews
 
 ### L11 · Managed AI platforms — Light
+
+Trimmed to one read-through; the time goes to Track E.
 
 The roadmap notes this is often a hard filter at enterprises and IT-services firms, but matters much less at startups. Your Bedrock experience already covers most of it.
 
@@ -1199,7 +1241,7 @@ Maths prerequisites: Track D weeks 6–9 (SVD, gradients) and 11–12 (cross-ent
 
 ### Beyond the roadmap: deep inference
 
-- [ ] HOML's NLP and transformer chapters first, then build a transformer and KV cache from scratch (nanoGPT); derive backprop by hand
+- [ ] Reproduce GPT-2 (124M) with Karpathy's video and nanoGPT; add a KV cache to your Track E GPT
 - [ ] Serving internals: PagedAttention, continuous batching, prefix caching (vLLM, SGLang)
 - [ ] Quantization: AWQ, GPTQ, GGUF; measuring quality loss
 - [ ] Speculative decoding

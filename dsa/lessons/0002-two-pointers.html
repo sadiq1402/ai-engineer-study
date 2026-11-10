@@ -28,7 +28,7 @@
 <p><strong>4 · Brute force aloud.</strong> "Check every pair with two nested loops: O(n²) time, O(1) space." The 0001 dict solution is O(n) time but O(n) space, which breaks the constant-space rule.</p>
 <p><strong>5 · Pattern, then optimisation.</strong> "Sorted plus pair-sum means two pointers. The invariant from section 2 lets me drop one index per step."</p>
 <p><strong>6 · Code it.</strong></p>
-<p class="side"><strong>Syntax notes.</strong> <code>l, r = 0, len(nums) - 1</code> assigns both at once (like JS destructuring <code>[l, r] = [0, n-1]</code>). <code>enumerate(nums)</code> yields <code>(index, value)</code> pairs, like <code>nums.entries()</code>.</p>
+<p class="side"><strong>Syntax notes.</strong> <code>l, r = 0, len(nums) - 1</code> assigns both at once: <code>l</code> gets <code>0</code> and <code>r</code> gets <code>len(nums) - 1</code>. <code>enumerate(nums)</code> gives <code>(index, value)</code> pairs, so for <code>[7, 9]</code> it gives <code>(0, 7)</code> then <code>(1, 9)</code>.</p>
 <div class="py box" data-py><textarea>def two_sum_sorted(nums, target):      # O(n) time, O(1) space
     l, r = 0, len(nums) - 1
     while l &lt; r:
@@ -79,7 +79,7 @@ print(l, r)</textarea></div>
 
 <h2>6 · Fix and complete</h2>
 <p><strong>Fix it.</strong> A voice agent transcribes a caller's phrase, and you want to flag palindromes, ignoring case, spaces and punctuation. Make the starter skip non-alphanumeric characters (<code>ch.isalnum()</code>) and compare case-insensitively (<code>ch.lower()</code>) without building a cleaned copy (O(1) space):</p>
-<p class="side"><strong>Syntax notes.</strong> <code>continue</code> jumps to the next loop iteration, as in JS. <code>not x</code> is <code>!x</code>.</p>
+<p class="side"><strong>Syntax notes.</strong> <code>continue</code> skips the rest of the loop body and starts the next pass. <code>not x</code> flips a true/false value: <code>not True</code> is <code>False</code>.</p>
 <div class="py box" data-py data-expect="True&#10;False"><textarea>def is_palindrome(s):
     l, r = 0, len(s) - 1
     while l &lt; r:

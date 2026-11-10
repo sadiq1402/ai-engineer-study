@@ -17,7 +17,7 @@ req = history.copy()
 req[0]["content"] = "HELLO"
 req.append({"role": "assistant", "content": "yo"})
 print(len(history), history[0]["content"])</textarea></div>
-<p class="side">The new list is independent, so the append didn't leak. But <code>req[0]</code> and <code>history[0]</code> are still <em>the same dict</em>, so editing it did leak. JS has the same behaviour with <code>[...arr]</code>; Python's <code>deepcopy</code> plays the role of <code>structuredClone</code>.</p>
+<p class="side">The new list is independent, so the append didn't leak. But <code>req[0]</code> and <code>history[0]</code> are still <em>the same dict</em>, so editing it did leak. This is a <em>shallow</em> copy: a new outer list that holds the same inner objects. <code>copy.deepcopy</code> copies the inner objects too.</p>
 <p><strong>Fix it</strong> so the original stays untouched and this prints <code>1 hi</code>:</p>
 <div class="py box" data-py data-expect="1 hi"><textarea>import copy
 history = [{"role": "user", "content": "hi"}]
@@ -25,7 +25,7 @@ req = history.copy()        # change this line
 req[0]["content"] = "HELLO"
 req.append({"role": "assistant", "content": "yo"})
 print(len(history), history[0]["content"])</textarea></div>
-<p class="side">Deep copies cost time and memory on big structures. In practice, prefer building <em>new</em> dicts (<code>{**msg, "content": new}</code>, Python's version of JS object spread) over deep-copying everything.</p>
+<p class="side">Deep copies cost time and memory on big structures. In practice, prefer building <em>new</em> dicts (<code>{**msg, "content": new}</code> makes a new dict with every key from <code>msg</code>, then sets <code>"content"</code> to <code>new</code>) over deep-copying everything.</p>
 
 <h2>2 · Function arguments: "call by assignment"</h2>
 <p>Is Python pass-by-value or pass-by-reference? Neither. The official FAQ says arguments are passed <em>"by assignment"</em>: calling <code>f(m)</code> binds the parameter name to the same object, exactly like <code>msgs = m</code>. <a href="https://docs.python.org/3/faq/programming.html#how-do-i-write-a-function-with-output-parameters-call-by-reference">[FAQ]</a> That gives two cases:</p>
@@ -43,7 +43,7 @@ reset(m)
 print(m)</textarea></div>
 
 <h2>3 · The mutable default argument</h2>
-<p>This is the most famous Python trap. The tutorial warns: <em>"The default value is evaluated only once."</em> <a href="https://docs.python.org/3/tutorial/controlflow.html#default-argument-values">[tutorial]</a> The default object is created once, when the <code>def</code> line runs, and every call that relies on it shares it. <a href="https://docs.python.org/3/faq/programming.html#why-are-default-values-shared-between-objects">[FAQ]</a> JS creates a fresh default on every call, so your instincts point the wrong way here.</p>
+<p>This is the most famous Python trap. The tutorial warns: <em>"The default value is evaluated only once."</em> <a href="https://docs.python.org/3/tutorial/controlflow.html#default-argument-values">[tutorial]</a> The default object is created once, when the <code>def</code> line runs, and every call that relies on it shares it. <a href="https://docs.python.org/3/faq/programming.html#why-are-default-values-shared-between-objects">[FAQ]</a> Most people expect a fresh empty list on every call, which is why this trap catches so many.</p>
 <div class="py box" data-py data-predict><textarea>def build(msg, history=[]):
     history.append(msg)
     return history
@@ -112,8 +112,8 @@ print(b, y)</textarea></div>
 <label>a == b, the equality check</label>
 <label>id(a) == type(b), comparing their addresses</label>
 <label>a is b, the identity check</label>
-<label>a === b, the strict check</label>
-<div class="why"><code>is</code> compares identity. <code>==</code> compares values, and Python has no <code>===</code>.</div></div>
+<label>a = b, the assignment</label>
+<div class="why"><code>is</code> compares identity. <code>==</code> compares values. A single <code>=</code> assigns, so it can't compare anything.</div></div>
 
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> rewatch the second half of Ned Batchelder's <a href="https://nedbatchelder.com/text/names.html"><em>Facts and myths about Python names and values</em></a> (function arguments and mutable defaults), then read the short <a href="https://docs.python.org/3/library/copy.html"><code>copy</code> module docs</a>.</div>

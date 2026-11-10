@@ -2,12 +2,12 @@
 <title>Big-O, Time and Space</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
 <div class="kicker">Python · Lesson 0003 · C1</div>
 <h1>Cost is a growth rate, and memory counts too</h1>
-<p class="lede"><a href="0001-names-and-objects.html">0001</a> and <a href="0002-mutability-and-aliasing.html">0002</a> covered <em>what</em> your objects are. Before more syntax, this short detour covers <em>how much</em> code costs as its input grows from 10 chunks in a demo to 100,000 in production. You know Big-O from JS. This lesson sharpens it and adds the two parts people skip: amortised cost and stack space.</p>
+<p class="lede"><a href="0001-names-and-objects.html">0001</a> and <a href="0002-mutability-and-aliasing.html">0002</a> covered <em>what</em> your objects are. Before more syntax, this short detour covers <em>how much</em> code costs as its input grows from 10 chunks in a demo to 100,000 in production. This lesson explains Big-O from scratch and adds the two parts people skip: amortised cost and stack space.</p>
 <div class="box win"><strong>Your win:</strong> look at a loop over RAG chunks or chat turns and state its time <em>and</em> space complexity, explain why an occasional slow append still counts as "O(1)", and rewrite a recursion that would crash with <code>RecursionError</code>.</div>
 
 <h2>1 · Big-O measures growth, not speed</h2>
 <p><a href="../reference/glossary.html#big-o">Big-O</a> describes how the number of steps (time) or the extra memory (space) grows as the input size <em>n</em> grows. It keeps only the fastest-growing term and drops constants, so <code>3n + 20</code> is O(n) and <code>n²/2 + n</code> is O(n²). A 3× constant still matters for latency, but when n doubles, O(n) work doubles and O(n²) work quadruples, whatever the constants are.</p>
-<p class="side"><strong>Syntax notes.</strong> <code>def f(x):</code> defines a function (like <code>function f(x) {}</code>), and the indented block is its body. <code>for a in chunks:</code> works like JS <code>for (const a of chunks)</code>. <code>["c"] * 10</code> makes a list of ten <code>"c"</code>s.</p>
+<p class="side"><strong>Syntax notes.</strong> <code>def f(x):</code> defines a function named <code>f</code> that takes one input, <code>x</code>. The indented block under it is its body. <code>for a in chunks:</code> runs its indented block once for each item in <code>chunks</code>, with <code>a</code> naming the current item. <code>["c"] * 10</code> makes a list of ten <code>"c"</code>s.</p>
 <div class="py box" data-py data-predict><textarea>def compare_all(chunks):
     steps = 0
     for a in chunks:
@@ -26,7 +26,7 @@ print(compare_all(["c"] * 10), compare_all(["c"] * 20))</textarea></div>
 <p>Drag n and watch the gap open up. Turn on the log scale to see the slow-growing curves at all.</p>
 <div class="growth box" data-growth-chart data-max="1000" data-n="100"></div>
 <p>Where does log n come from? Halving. Predict how many halvings take a million down to 1:</p>
-<p class="side"><strong>Syntax notes.</strong> <code>while cond:</code> is JS <code>while (cond)</code>. <code>//</code> is integer (floor) division. <code>1_000_000</code> is just 1000000 written with separators.</p>
+<p class="side"><strong>Syntax notes.</strong> <code>while cond:</code> repeats its indented block as long as <code>cond</code> is true. <code>//</code> is integer (floor) division. <code>1_000_000</code> is just 1000000 written with separators.</p>
 <div class="py box" data-py data-predict><textarea>n = 1_000_000
 halvings = 0
 while n &gt; 1:
@@ -39,7 +39,7 @@ print(halvings)</textarea></div>
 <p>Space complexity counts the <em>extra</em> memory an algorithm allocates, not the input itself. Finding the max score is O(1) space. Building a deduplicated copy is O(n) space. Algorithms often trade one for the other: a set spends O(n) memory to buy O(1) lookups.</p>
 <p>One function can also have several costs. Searching a list with <code>x in items</code> is best case O(1) (it's first), worst case O(n) (it's missing), and average O(n). Python's own complexity table states which case it means: dict times <em>"are average-case times"</em>, and <em>"In the worst case, when every key hashes to the same value"</em>, they degrade. <a href="https://docs.python.org/3/builtins/time-complexity.html">[Time complexity of built-in types]</a> Unless someone says otherwise, "O(…)" usually means the worst case, or the average case for hash tables.</p>
 <p>Here's the classic AI-code version: deduplicating retrieved chunks. Run it (timings vary per machine, so there's nothing to predict):</p>
-<p class="side"><strong>Syntax notes.</strong> <code>import time</code> loads a standard module, like a JS import. <code>f"chunk-{i}"</code> is an f-string, Python's template literal. <code>[expr for i in range(n)]</code> is a list comprehension, like <code>Array.from({length: n}, (_, i) =&gt; expr)</code>. <code>set()</code> is an empty hash set, like <code>new Set()</code>.</p>
+<p class="side"><strong>Syntax notes.</strong> <code>import time</code> loads <code>time</code>, a module that ships with Python. <code>f"chunk-{i}"</code> is an f-string: Python puts the value of <code>i</code> where <code>{i}</code> sits, giving <code>"chunk-0"</code>, <code>"chunk-1"</code> and so on. <code>[expr for i in range(n)]</code> is a list comprehension. It builds a list by working out <code>expr</code> once for each <code>i</code> from 0 to n − 1. <code>set()</code> makes an empty set, a collection that answers "have I seen this?" quickly.</p>
 <div class="py box" data-py><textarea>import time
 chunks = [f"chunk-{i % 1500}" for i in range(3000)]
 
@@ -61,7 +61,7 @@ print(f"list: {t_list*1000:.1f} ms   set: {t_set*1000:.2f} ms")</textarea></div>
 <p class="side"><code>c not in unique</code> scans the list, so the first loop is O(n²). The set lookup hashes, so the second is O(n) on average. Lesson 0004 opens up the hash table to show why.</p>
 
 <h2>2 · Amortised cost: the occasional expensive step</h2>
-<p>A JS array <code>push</code> feels O(1), but the engine stores elements in a fixed-size buffer. When the buffer is full, it allocates a bigger one and copies everything across, which is an O(n) step. It stays cheap on average because the buffer grows <em>geometrically</em>, so resizes get rarer as the array grows. Simulate a buffer that doubles when full and count every element copy over 1000 appends:</p>
+<p>Adding an item to the end of a list feels O(1), but the list keeps its items in a fixed-size block of memory. When the block is full, Python allocates a bigger one and copies everything across, which is an O(n) step. It stays cheap on average because the block grows <em>geometrically</em>, so resizes get rarer as the list grows. Simulate a buffer that doubles when full and count every element copy over 1000 appends:</p>
 <div class="py box" data-py data-predict><textarea>capacity, size, copies = 1, 0, 0
 for _ in range(1000):          # 1000 appends
     if size == capacity:       # full: allocate double, copy everything
@@ -73,8 +73,8 @@ print(copies, capacity)</textarea></div>
 <p class="side">Amortised is not the same as average case. Average case is about likely <em>inputs</em>. Amortised is a guarantee over a <em>sequence</em> of operations, with no luck involved. It still matters for latency: one unlucky append in a hot path really does pay the full copy. Growing by a fixed +10 instead of ×2 would make the copies add up to O(n²). <strong>Preview of 0004:</strong> Python's <code>list</code> is exactly this kind of over-allocating dynamic array. That lesson measures its actual growth pattern.</p>
 
 <h2>3 · Recursion depth is space</h2>
-<p>Every call that hasn't returned yet keeps a stack frame alive, holding its local variables and where to return to. A recursion that goes n levels deep therefore uses O(n) space even if it never builds a list. Python caps the depth: <code>sys.getrecursionlimit()</code> returns <em>"the maximum depth of the Python interpreter stack. This limit prevents infinite recursion from causing an overflow of the C stack and crashing Python."</em> <a href="https://docs.python.org/3/library/sys.html#sys.getrecursionlimit">[sys]</a> Going past it raises <a href="https://docs.python.org/3/library/exceptions.html#RecursionError"><code>RecursionError</code></a>. Unlike some JS engines in strict mode, CPython never does tail-call optimisation, so <code>return f(n-1)</code> still costs a frame.</p>
-<p class="side"><strong>Syntax notes.</strong> <code>if</code>/<code>else</code> work like JS without braces or parentheses. <code>try:</code>/<code>except RecursionError:</code> is <code>try</code>/<code>catch</code> filtered by exception type.</p>
+<p>Every call that hasn't returned yet keeps a stack frame alive, holding its local variables and where to return to. A recursion that goes n levels deep therefore uses O(n) space even if it never builds a list. Python caps the depth: <code>sys.getrecursionlimit()</code> returns <em>"the maximum depth of the Python interpreter stack. This limit prevents infinite recursion from causing an overflow of the C stack and crashing Python."</em> <a href="https://docs.python.org/3/library/sys.html#sys.getrecursionlimit">[sys]</a> Going past it raises <a href="https://docs.python.org/3/library/exceptions.html#RecursionError"><code>RecursionError</code></a>. Even when the recursive call is the very last thing a function does, as in <code>return f(n-1)</code>, CPython still keeps a frame for each call.</p>
+<p class="side"><strong>Syntax notes.</strong> <code>if cond:</code> runs its indented block only when <code>cond</code> is true, and <code>else:</code> runs otherwise. <code>try:</code> runs a block, and if that block raises a <code>RecursionError</code>, Python jumps to the <code>except RecursionError:</code> block instead of crashing.</p>
 <div class="py box" data-py data-predict><textarea>import sys
 
 def depth(n):

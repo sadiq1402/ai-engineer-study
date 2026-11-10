@@ -5,7 +5,7 @@
 <p class="lede"><a href="0004-python-cost-model.html">Lesson 0004</a> priced the built-ins: list append is cheap, <code>pop(0)</code> is not, dict and set lookups are O(1) on average. The standard library ships a small set of tools built on those costs. Each one makes a single job cheap. This lesson covers eight of them, one short section each. Keep the <a href="../reference/toolkit.html">toolkit cheat sheet</a> open beside it.</p>
 <div class="box win"><strong>Your win:</strong> for common AI-backend jobs (token counts, chunk grouping, chat windows, top-k retrieval, caching embeddings, building prompts) you can name the right standard-library tool and its cost without looking it up.</div>
 
-<p class="side"><strong>Syntax note:</strong> <code>from collections import Counter</code> imports one name from a module, like <code>import { Counter } from "collections"</code> in JS. <code>for x in xs:</code> is JS's <code>for (const x of xs)</code>, and <code>for a, b in pairs:</code> unpacks each pair like <code>for (const [a, b] of pairs)</code>.</p>
+<p class="side"><strong>Syntax note:</strong> <code>from collections import Counter</code> takes one name, <code>Counter</code>, from the module <code>collections</code>, so you can use it directly. <code>for x in xs:</code> runs the indented lines below it once for each item in <code>xs</code>, with <code>x</code> holding the current item. <code>for a, b in pairs:</code> does the same over a list of pairs, and splits each pair into <code>a</code> and <code>b</code>.</p>
 
 <h2>1 · <code>Counter</code>: counting things</h2>
 <p><code>Counter</code> is a dict subclass for counting hashable items. It maps each item to its count, so building one from <em>n</em> items is O(n). A missing key reads as <code>0</code> instead of raising <code>KeyError</code>. <code>most_common(k)</code> returns the top k, and <em>"Elements with equal counts are ordered in the order first encountered."</em> <a href="https://docs.python.org/3/library/collections.html#collections.Counter">[collections]</a> Use it for token or word frequencies when you build a vocabulary or check what is filling a prompt.</p>
@@ -35,7 +35,7 @@ print(list(window))</textarea></div>
 
 <h2>4 · <code>heapq</code>: top-k and priority queues</h2>
 <p>A <a href="../reference/glossary.html#heap">heap</a> is a binary tree stored in a plain list. In a min-heap, <em>"its smallest element is always the root, heap[0]"</em>, so peeking is O(1). <code>heappush</code> and <code>heappop</code> are O(log n). <a href="https://docs.python.org/3/library/heapq.html">[heapq]</a> <code>heapq</code> is a min-heap. To get a max-heap, push negated scores. (Python 3.14 added <code>heappush_max</code> and related functions, but the browser runner here uses an older Python.) For top-k retrieval, <code>heapq.nlargest(k, hits, key=…)</code> is O(n log k). The docs say these functions <em>"perform best for smaller values of n. For larger values, it is more efficient to use the sorted() function."</em></p>
-<p class="side"><strong>Syntax note:</strong> <code>lambda h: h[1]</code> is an anonymous one-expression function, the same as JS's <code>h =&gt; h[1]</code>. The body must be a single expression.</p>
+<p class="side"><strong>Syntax note:</strong> <code>lambda h: h[1]</code> is a small function with no name. It takes <code>h</code> and returns <code>h[1]</code>, the second item. It does the same job as <code>def second(h): return h[1]</code>. The body must be a single expression.</p>
 <div class="py box" data-py data-predict><textarea>import heapq
 hits = [("c1", 0.42), ("c2", 0.91), ("c3", 0.17), ("c4", 0.88)]
 top = heapq.nlargest(2, hits, key=lambda h: h[1])
@@ -45,7 +45,7 @@ h = []
 for s in [5, 1, 4]:
     heapq.heappush(h, -s)   # negate: min-heap acts as max-heap
 print(-heapq.heappop(h), -h[0])</textarea></div>
-<p class="side"><code>[cid for cid, score in top]</code> is a list comprehension, Python's version of <code>top.map(([cid]) =&gt; cid)</code>. P3 covers it properly.</p>
+<p class="side"><code>[cid for cid, score in top]</code> is a list comprehension. It builds a new list from the <code>cid</code> of each pair in <code>top</code>. P4 covers it properly.</p>
 
 <h2>5 · <code>bisect</code>: binary search on a sorted list</h2>
 <p><code>bisect_left(a, x)</code> finds where <code>x</code> would go in the sorted list <code>a</code> in O(log n). <code>insort</code> keeps the list sorted as you add to it, but the docs warn that <em>"the O(log n) search is dominated by the slow O(n) insertion step"</em>, because the list still has to shift. <a href="https://docs.python.org/3/library/bisect.html">[bisect]</a> Use it to find a threshold bucket, for example the smallest context-window tier that fits a prompt.</p>
@@ -56,7 +56,7 @@ bisect.insort(tiers, 16000)
 print(tiers)</textarea></div>
 
 <h2>6 · <code>sorted(key=…)</code>: stable, multi-key sorting</h2>
-<p><code>sorted()</code> returns a new list. <code>list.sort()</code> sorts in place. Both run in O(n log n) and are <a href="../reference/glossary.html#stable-sort">stable</a>: <em>"when multiple records have the same key, their original order is preserved."</em> <a href="https://docs.python.org/3/howto/sorting.html">[Sorting HOWTO]</a> Python has no comparator like JS's <code>(a, b) =&gt; …</code>. You pass a <code>key</code> function instead, and to sort on several fields, the key returns a tuple. Tuples compare field by field, and you can negate a number to reverse just that field.</p>
+<p><code>sorted()</code> returns a new list. <code>list.sort()</code> sorts in place. Both run in O(n log n) and are <a href="../reference/glossary.html#stable-sort">stable</a>: <em>"when multiple records have the same key, their original order is preserved."</em> <a href="https://docs.python.org/3/howto/sorting.html">[Sorting HOWTO]</a> You don't tell Python how to compare two items. You pass a <code>key</code> function instead: Python calls it once on each item and sorts by the results. To sort on several fields, the key returns a tuple. Tuples compare field by field, and you can negate a number to reverse just that field.</p>
 <p><strong>Fix it:</strong> rank by score, highest first, and break ties by id ascending, so it prints <code>[('d1', 0.9), ('d2', 0.8), ('d3', 0.8)]</code>:</p>
 <div class="py box" data-py data-expect="[('d1', 0.9), ('d2', 0.8), ('d3', 0.8)]"><textarea>hits = [("d3", 0.8), ("d1", 0.9), ("d2", 0.8)]
 print(sorted(hits, key=lambda h: h[1]))</textarea></div>
@@ -98,7 +98,7 @@ t_global = time.perf_counter() - t
 t = time.perf_counter(); j = "".join(parts); t_join = time.perf_counter() - t
 print(a == g == j)
 print(f"local += {t_local*1000:.1f} ms | global += {t_global*1000:.1f} ms | join {t_join*1000:.2f} ms")</textarea></div>
-<p class="side">Rule: when you assemble a prompt from many pieces, append them to a list and <code>"\n".join(pieces)</code> once at the end. It's linear on every Python, with no dependence on the optimisation. (<code>f"…"</code> is an f-string, Python's template literal.)</p>
+<p class="side">Rule: when you assemble a prompt from many pieces, append them to a list and <code>"\n".join(pieces)</code> once at the end. It's linear on every Python, with no dependence on the optimisation. (<code>f"…"</code> is an f-string: text that fills in the values of the names written inside its braces.)</p>
 
 <h2>9 · Drill: which tool?</h2>
 <p>The jobs below are mixed on purpose. For each one, name the tool <em>and</em> the cost that makes it the right choice.</p>
@@ -146,7 +146,7 @@ print(f"local += {t_local*1000:.1f} ms | global += {t_global*1000:.1f} ms | join
 <div class="q" data-answer="1"><p>4. How do you sort hits by score descending, then id ascending?</p>
 <label>sort twice, both times with reverse=True</label>
 <label>key returns the tuple (-score, id)</label>
-<label>pass a two-argument comparator like JS's</label>
+<label>pass a function that compares two hits at a time</label>
 <label>sort by id, then reverse it</label>
 <div class="why">Tuples compare field by field. Negating the score reverses only that field.</div></div>
 

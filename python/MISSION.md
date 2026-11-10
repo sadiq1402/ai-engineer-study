@@ -4,7 +4,7 @@
 Part of becoming an AI engineer (see ../MISSION.md). Nearly all AI tooling (model SDKs, RAG pipelines, evals, notebooks, PyTorch, FastAPI — which my own tutor product's backend uses) is Python. I want to understand how Python *really* works, not just copy snippets.
 
 ## Starting point
-Strong JS/TS (React 19, TypeScript). Never written Python. Map new ideas onto JS where it helps, and flag where the JS intuition is wrong.
+Treat as a beginner: never written Python, and don't assume any other programming language. Explain every idea directly in Python terms, with everyday analogies where they help.
 
 ## Depth
 "How Python really works": fundamentals plus the execution model and data model. Every lesson ties back to AI-engineering code.
@@ -18,7 +18,7 @@ Strong JS/TS (React 19, TypeScript). Never written Python. Map new ideas onto JS
 - [x] C3 Toolkit: Counter, defaultdict, deque, heapq, bisect, sorted(key=...), functools.cache, ''.join → lesson 0005
 
 ### Language core (continues)
-- [x] P3 Core types and syntax (numbers, str, bytes, None, truthiness; indentation; vs JS)
+- [x] P3 Core types and syntax (numbers, str, bytes, None, truthiness; indentation)
 - [x] P4 Control flow and comprehensions → lesson 0007
 - [ ] P5 Functions: arguments, *args/**kwargs, keyword-only, defaults evaluated once
 - [ ] P6 Scope: LEGB, closures, `global`/`nonlocal`
@@ -29,5 +29,5 @@ Strong JS/TS (React 19, TypeScript). Never written Python. Map new ideas onto JS
 - [x] P11 Modules, packages, imports, virtual environments, pip/uv
 - [x] P12 Type hints and Pydantic (structured LLM output)
 - [x] P13 Decorators
-- [x] P14 Async: event loop, `async`/`await` vs JS promises (concurrent API calls)
+- [x] P14 Async: event loop, `async`/`await` (concurrent API calls)
 - [x] P15 The interpreter: bytecode, reference counting, the GIL, free-threading

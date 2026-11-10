@@ -3,19 +3,19 @@
 <div class="kicker">Python · Lesson 0001 · P1</div>
 <h1>Names are labels, not boxes</h1>
 <p class="lede">Before syntax, loops or classes, learn the one model the rest of Python sits on: every value is an object, and a variable is just a name stuck onto one. Get this right and a whole class of AI-pipeline bugs, like a chat history that "changes by itself", becomes obvious.</p>
-<div class="box win"><strong>Your win:</strong> read a few lines of Python and predict exactly what they print, including the cases where your JavaScript instincts would get it wrong.</div>
+<div class="box win"><strong>Your win:</strong> read a few lines of Python and predict exactly what they print, including the cases that surprise most beginners.</div>
 
-<div class="box"><strong>Just enough syntax for today</strong> (from a JS point of view)
-<pre class="mono" style="margin:.5rem 0 0">x = 10            # no let/const/var; assignment creates the name
-items = [1, 2]    # list ≈ JS array
-items.append(3)   # ≈ items.push(3)
-user = {"name": "Asha"}   # dict ≈ JS object/Map; keys are quoted
-print(x, items)   # ≈ console.log; prints: 10 [1, 2, 3]
-# comments use a hash; there are no semicolons</pre></div>
+<div class="box"><strong>Just enough syntax for today</strong>
+<pre class="mono" style="margin:.5rem 0 0">x = 10            # assignment: the name x now refers to 10
+items = [1, 2]    # a list: an ordered collection of values
+items.append(3)   # add 3 to the end of the list
+user = {"name": "Asha"}   # a dict: looks up a value by its key
+print(x, items)   # show values on screen; prints: 10 [1, 2, 3]
+# anything after a hash is a comment, and Python ignores it</pre></div>
 
 <h2>1 · Everything is an object</h2>
 <p>The language reference opens its data model chapter with: <em>"Objects are Python's abstraction for data. All data in a Python program is represented by objects."</em> Each object has three things: <a href="../reference/glossary.html#identity">an identity</a>, <a href="../reference/glossary.html#type">a type</a> and <a href="../reference/glossary.html#value">a value</a>. Its identity never changes once it's created, and you can think of it as the object's address in memory. <a href="https://docs.python.org/3/reference/datamodel.html">[Python data model]</a></p>
-<p>Unlike JS, Python has no primitive/object split. <code>42</code>, <code>"hi"</code>, <code>None</code>, functions, even classes are all full objects. Run this:</p>
+<p>In Python, every value is a full object. <code>42</code>, <code>"hi"</code>, <code>None</code>, functions, even classes are all full objects. Run this:</p>
 <div class="py box" data-py><textarea>x = 42
 print(type(x), type("hi"), type(None), type(print))
 print(id(x))   # the identity, as an integer
@@ -47,10 +47,10 @@ print(a)</textarea></div>
 y = x
 y = y + 1
 print(x, y)</textarea></div>
-<p class="side">The JS behaviour here is the same: <code>const b = a</code> on an array also aliases. The difference is that Python applies this one rule to <em>every</em> value, ints included. The int case only looks like a copy because ints are immutable.</p>
+<p class="side">Both examples follow the same rule: <code>y = x</code> sticks a second name on the same object. Python applies this rule to <em>every</em> value, ints included. The int case only looks like a copy because ints are immutable, so <code>y + 1</code> builds a new object and moves only the name <code>y</code> to it.</p>
 
 <h2>3 · <code>==</code> asks "same value?"; <code>is</code> asks "same object?"</h2>
-<p>The <code>is</code> operator compares identity. <a href="https://docs.python.org/3/reference/datamodel.html">[data model]</a> <code>==</code> compares values and can be customised per type (more on that in P8). This is the opposite of JS's <code>===</code> on objects, which only checks identity.</p>
+<p>The <code>is</code> operator compares identity. <a href="https://docs.python.org/3/reference/datamodel.html">[data model]</a> <code>==</code> compares values and can be customised per type (more on that in P8). Two lists can hold the same items and still be two separate objects.</p>
 <div class="py box" data-py data-predict><textarea>a = [1, 2]
 b = [1, 2]
 print(a == b)
@@ -87,7 +87,7 @@ print(len(history))</textarea></div>
 
 <div class="q" data-answer="3"><p>3. Which comparison should you write to check for a missing value?</p>
 <label>value == None in every case</label>
-<label>value === None just like JavaScript</label>
+<label>value = None to test it</label>
 <label>id(value) == 0 for missing values</label>
 <label>value is None, an identity check</label>
 <div class="why">None is a singleton, so identity is the right test, and it's the idiomatic one.</div></div>

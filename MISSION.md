@@ -4,6 +4,7 @@
 Switch jobs into GenAI / AI Engineer roles within ~22 weeks (plan starts Mon 2 Nov 2026; applications from week 9). The full plan is in `syllabus.md` (phases 0–6, always-on DSA/coding/write-up tracks, system design, interview prep). Learning must hold up in interviews: explain aloud, design under pressure, debug production scenarios.
 
 ## Success looks like
+- I can build a GPT from a blank file (autograd, tokenizer, transformer, training loop) and explain every part to a beginner. The long-term bar is research-engineer depth; the job switch at week 22 stays the main goal.
 - I can follow the maths behind fine-tuning, embeddings and clustering: SVD and low-rank updates, gradients and backprop, cross-entropy and KL, MLE, k-means and GMMs.
 - I can explain *mechanistically* why an LLM behaves the way it does (hallucination, randomness, prompt sensitivity).
 - I can make sound engineering decisions: model choice, sampling settings, context design, when to use retrieval or tools.

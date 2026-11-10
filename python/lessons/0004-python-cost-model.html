@@ -9,7 +9,7 @@
 
 <h2>1 · A list is a dynamic array of references</h2>
 <p>The design FAQ says: <em>"CPython's lists are really variable-length arrays, not Lisp-style linked lists. The implementation uses a contiguous array of references to other objects."</em> <a href="https://docs.python.org/3/faq/design.html#how-are-lists-implemented-in-cpython">[FAQ]</a> So <code>l[i]</code> is O(1): it's address arithmetic. The slots hold references (0001's labels), not the objects themselves, so every slot is the same size.</p>
-<p><strong>Why <code>append</code> is O(1) amortised.</strong> When the array fills up, CPython allocates a bigger one and copies the references over, which is O(n). But it <em>over-allocates</em>: <em>"when the array must be grown, some extra space is allocated so the next few times don't require an actual resize."</em> The source comment in <a href="https://github.com/python/cpython/blob/main/Objects/listobject.c">listobject.c</a> says the over-allocation is <em>"proportional to the list size … enough to give linear-time amortized behavior over a long sequence of appends()"</em>. Spare room grows with the list, so expensive copies get rarer as it gets bigger. Averaged over many appends, each one costs O(1). That is <a href="../reference/glossary.html#amortised">amortised</a> cost. <code>pop()</code> from the end just shrinks the length, so it's O(1) too. JS arrays in V8 use the same trick.</p>
+<p><strong>Why <code>append</code> is O(1) amortised.</strong> When the array fills up, CPython allocates a bigger one and copies the references over, which is O(n). But it <em>over-allocates</em>: <em>"when the array must be grown, some extra space is allocated so the next few times don't require an actual resize."</em> The source comment in <a href="https://github.com/python/cpython/blob/main/Objects/listobject.c">listobject.c</a> says the over-allocation is <em>"proportional to the list size … enough to give linear-time amortized behavior over a long sequence of appends()"</em>. Spare room grows with the list, so expensive copies get rarer as it gets bigger. Averaged over many appends, each one costs O(1). That is <a href="../reference/glossary.html#amortised">amortised</a> cost. <code>pop()</code> from the end just shrinks the length, so it's O(1) too.</p>
 <p>Watch the allocation jump in steps, not on every append. (Exact byte counts vary by Python version, so just run this one.)</p>
 <div class="py box" data-py><textarea>import sys
 lst = []
@@ -20,10 +20,10 @@ for i in range(40):
     if size != last:
         print("len", len(lst), "->", size, "bytes")
         last = size</textarea></div>
-<p class="side">Syntax notes: <code>import sys</code> loads a standard module, like a JS import. <code>for i in range(40):</code> loops i = 0…39, and the indented block is the body. Indentation replaces braces.</p>
+<p class="side">Syntax notes: <code>import sys</code> loads <code>sys</code>, a module that ships with Python. <code>for i in range(40):</code> loops i = 0…39, and the indented block is the body. Python uses indentation to mark which lines belong to the loop.</p>
 
 <h2>2 · The front of a list is expensive</h2>
-<p><code>insert(0, x)</code> and <code>pop(0)</code> must shift every other reference one slot, so they're O(n). The docs give the general cost as O(n − k) for index k: <em>"The worst case is index 0, where the whole rest of the list has to be moved."</em> <code>x in lst</code> is also O(n), because a list has no index by value. It compares items one by one, like JS <code>arr.includes(x)</code>.</p>
+<p><code>insert(0, x)</code> and <code>pop(0)</code> must shift every other reference one slot, so they're O(n). The docs give the general cost as O(n − k) for index k: <em>"The worst case is index 0, where the whole rest of the list has to be moved."</em> <code>x in lst</code> is also O(n), because a list has no index by value. It compares items one by one, from the start, until it finds a match or runs out.</p>
 <div class="py box" data-py data-predict><textarea>q = ["a", "b", "c"]
 q.append("d")
 first = q.pop(0)
@@ -41,7 +41,7 @@ try:
     seen.add(["c3"])
 except TypeError:
     print("TypeError")</textarea></div>
-<p class="side">Syntax notes: <code>{"c1", "c2"}</code> is a set literal, but <code>{}</code> on its own is an empty <em>dict</em>, so write <code>set()</code> for an empty set. <code>try/except</code> is Python's <code>try/catch</code>. JS <code>Set</code> and <code>Map</code> accept arrays as keys but compare them by identity. Python compares keys by value, which is why it needs the hash to stay fixed.</p>
+<p class="side">Syntax notes: <code>{"c1", "c2"}</code> is a set literal, but <code>{}</code> on its own is an empty <em>dict</em>, so write <code>set()</code> for an empty set. <code>try:</code> runs a block, and if it raises a <code>TypeError</code>, Python runs the <code>except TypeError:</code> block instead of crashing. A set compares items by value, so it files each item under a hash of its value. A list can change after it goes in, which would break its hash, so Python refuses it.</p>
 
 <h2>4 · List vs set: your question, answered</h2>
 <table>
@@ -67,7 +67,7 @@ for _ in range(200):
 t2 = time.perf_counter()
 print(f"list: {(t1-t0)*1000:.1f} ms")
 print(f"set:  {(t2-t1)*1000:.3f} ms")</textarea></div>
-<p class="side">Syntax note: <code>f"…{expr:.1f}…"</code> is an f-string, Python's template literal. Locally the list took about 200 ms and the set about 0.02 ms, roughly 10,000× faster. Double <code>n</code> and only the list time doubles.</p>
+<p class="side">Syntax note: <code>f"…{expr:.1f}…"</code> is an f-string. Python puts the value of <code>expr</code> in place of the braces, and <code>:.1f</code> rounds it to one decimal place. Locally the list took about 200 ms and the set about 0.02 ms, roughly 10,000× faster. Double <code>n</code> and only the list time doubles.</p>
 <p><strong>Fix it</strong>: this chunk de-duplicator keeps first-seen order but does an O(n) scan for every chunk, which makes it O(n²) overall. Make <code>seen</code> a set so it prints <code>['c3', 'c1', 'c2'] set</code>.</p>
 <div class="py box" data-py data-expect="['c3', 'c1', 'c2'] set"><textarea>ids = ["c3", "c1", "c3", "c2", "c1"]
 seen = []
@@ -86,7 +86,7 @@ print(counts["the"], counts["cat"])</textarea></div>
 
 <h2>5 · Sorting: O(n log n), and it's stable</h2>
 <p>The docs list <code>l.sort()</code> as O(n log n), with a note: <em>"This is the worst case scenario. Sorting is adaptive and input that is already sorted or reverse-sorted takes only O(n) comparisons."</em> The algorithm is Timsort, a merge sort that finds runs already in order. In current CPython it merges those runs using the <em>"powersort" merge strategy</em> (Munro and Wild). <a href="https://github.com/python/cpython/blob/main/Objects/listsort.txt">[listsort.txt]</a> The sort is also <a href="../reference/glossary.html#stable-sort">stable</a>: <em>"The sort() method is guaranteed to be stable"</em>, so ties keep their original order. <a href="https://docs.python.org/3/library/stdtypes.html#list.sort">[docs]</a></p>
-<p><code>lst.sort()</code> sorts in place and returns <code>None</code>. <code>sorted(x)</code> works on any iterable and returns a <em>new</em> list. That's the same split as JS's mutating <code>arr.sort()</code> and the newer <code>arr.toSorted()</code>. The FAQ says <code>sort()</code> returns <code>None</code> on purpose, so you can't mistake it for a copy. <a href="https://docs.python.org/3/faq/design.html#why-doesn-t-list-sort-return-the-sorted-list">[FAQ]</a></p>
+<p><code>lst.sort()</code> sorts in place and returns <code>None</code>. <code>sorted(x)</code> works on any iterable and returns a <em>new</em> list. So <code>lst.sort()</code> changes your list, and <code>sorted(lst)</code> leaves it alone. The FAQ says <code>sort()</code> returns <code>None</code> on purpose, so you can't mistake it for a copy. <a href="https://docs.python.org/3/faq/design.html#why-doesn-t-list-sort-return-the-sorted-list">[FAQ]</a></p>
 <div class="py box" data-py data-predict><textarea>scores = [0.2, 0.9, 0.5]
 top = sorted(scores, reverse=True)
 r = scores.sort()

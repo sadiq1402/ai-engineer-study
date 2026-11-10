@@ -16,7 +16,7 @@
 "Hindi":"छात्र ने शिक्षक से प्रकाश संश्लेषण को सरल भाषा में समझाने को कहा।",
 "Hinglish":"Bhai yeh photosynthesis wala chapter samajh nahi aa raha, simple mein batao na",
 "Numbers":"12345 + 678 = 13023, and 3.14159 × 1000000",
-"Code":"const total = items.reduce((sum, x) => sum + x.price, 0);",
+"Code":"total = sum(item.price for item in items if item.in_stock)",
 "Emoji":"Great job!! 🎉🔥👩🏽‍🔬",
 "Spelling":"How many r letters are in strawberry?"}'></div>
 <p class="side">If the box stays empty, the tokenizer library didn't load from the CDN. Check your connection, or use <a href="https://tiktokenizer.vercel.app/">Tiktokenizer</a>.</p>
@@ -29,7 +29,7 @@
 <tr><td>Hinglish (code-mixed)</td><td>Romanized Hindi words aren't in the vocabulary, so they split into fragments.</td><td>Cheaper than Devanagari but worse than English. Measure on real student messages, not guesses.</td></tr>
 <tr><td>Numbers</td><td>Digits are grouped in chunks (often up to 3), and the chunks don't line up with place value.</td><td>Arithmetic and digit-level tasks are brittle. Use a tool (code or a calculator) for maths.</td></tr>
 <tr><td>Spelling</td><td><code>strawberry</code> is one or two tokens. The model never sees the letters.</td><td>Counting letters, reversing strings and rhyme checks fail for this reason, not because the model is "dumb".</td></tr>
-<tr><td>Code</td><td>Common syntax merges well, while whitespace and rare identifiers split.</td><td>Indentation style and minification change cost.</td></tr>
+<tr><td>Code</td><td>Common syntax merges well, while whitespace and rare identifiers split.</td><td>Indentation style and naming change the cost.</td></tr>
 <tr><td>Emoji</td><td>Several bytes each. Composite emoji (skin tone, ZWJ) can be many tokens.</td><td>Small, but it adds up in chat logs.</td></tr>
 </table>
 

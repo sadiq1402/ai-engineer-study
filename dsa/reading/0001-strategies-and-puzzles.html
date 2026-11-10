@@ -8,7 +8,7 @@
 <h2>1 · What the book is for</h2>
 <p>Most DSA material teaches solutions. Spraul teaches what to do in the minutes before you have one. That's the gap that makes people stare at a blank editor in an interview even when they know every data structure involved. The book's answer is a small set of habits you apply on purpose until they become automatic.</p>
 <p>The code in the book is C++. Read it for the thinking and skim the syntax. When an example uses arrays, pointers or <code>cin</code>, ask "what is this loop deciding, and why in this order?" and skip the details of how C++ spells it. You'll write every answer in Python anyway.</p>
-<p class="side">JS contrast: C++ looks closer to TypeScript than Python does (braces, semicolons, typed declarations like <code>int x = 0;</code>). That makes it easy to follow. Don't copy its habits into Python: you won't need manual index juggling where <code>for x in xs</code> or <code>enumerate</code> does the job.</p>
+<p class="side">C++ looks different from Python. It wraps blocks in curly braces <code>{ }</code> where Python uses indentation, ends each line with a semicolon, and names a variable's type when it creates it: <code>int x = 0;</code> means "x is a whole number, starting at 0". C++ loops often count positions by hand. In Python, write <code>for x in xs</code>, or <code>enumerate</code> when you need the position too.</p>
 
 <h2>2 · Chapter 1: the strategies, mapped to DSA</h2>
 <p>Read chapter 1 first. The table below summarises each strategy in plain words; the book has the full argument and examples. The right-hand column is the part to keep: where each strategy appears when you sit down with a NeetCode problem.</p>
@@ -31,7 +31,7 @@
 <div class="box mono">*****<br>**.**<br>*.*.*<br>**.**<br>*****</div>
 <p>Staring at that picture doesn't give you the code. So reduce it.</p>
 <p><strong>Version 1: one row.</strong> Drop everything except width. <strong>Version 2: a full square.</strong> Add height: repeat the row n times. <strong>Version 3: a hollow frame.</strong> Now each cell needs a decision, so the row has to be built cell by cell. That forces the key restatement: <em>a cell (r, c) gets ink when some condition on r and c is true</em>.</p>
-<p class="side"><strong>Syntax notes.</strong> <code>"*" * n</code> repeats a string, like JS <code>"*".repeat(n)</code>. <code>"*" if on else "."</code> is Python's ternary, JS <code>on ? "*" : "."</code>. <code>row += ...</code> builds a string; for long strings prefer <code>"".join(parts)</code>.</p>
+<p class="side"><strong>Syntax notes.</strong> <code>"*" * n</code> repeats a string, so <code>"*" * 3</code> is <code>"***"</code>. <code>"*" if on else "."</code> picks one of two values in a single line: <code>"*"</code> when <code>on</code> is true, <code>"."</code> otherwise. <code>row += ...</code> builds a string; for long strings prefer <code>"".join(parts)</code>.</p>
 <div class="py box" data-py><textarea>n = 4
 
 print("v1: one row")
@@ -105,7 +105,7 @@ box_with_x(5)</textarea></div>
 print(longest_brute([10, 5, 12, 3, 11, 4, 2]), longest_brute([]), longest_brute([1, 2, 2, 3]))</textarea></div>
 <p><strong>5 · Pattern, then optimisation.</strong> The cue is "exists?" asked over and over, which is arrays &amp; hashing. Put the values in a set and each <code>in</code> drops to O(1). That's O(n²), still too slow: on <code>1, 2, …, n</code> the walk from 1 is n long, the walk from 2 is n − 1, and so on. The brute force recounts the same run from every value inside it. The fix comes straight from step 2: <strong>only start counting at a start</strong>, where x − 1 ∉ S. Every value is then walked over once, inside its own run's count.</p>
 <p><strong>6 · Code it.</strong></p>
-<p class="side"><strong>Syntax notes.</strong> <code>set(nums)</code> is JS <code>new Set(nums)</code>, and <code>x in s</code> is <code>s.has(x)</code>. <code>continue</code> skips to the next iteration, as in JS.</p>
+<p class="side"><strong>Syntax notes.</strong> <code>set(nums)</code> builds a set from the list and drops duplicates. <code>x in s</code> is <code>True</code> when <code>x</code> is in the set. <code>continue</code> skips the rest of the loop body and starts the next pass.</p>
 <div class="py box" data-py><textarea>def longest_consecutive(nums):         # O(n) time, O(n) space
     s = set(nums)
     best = 0

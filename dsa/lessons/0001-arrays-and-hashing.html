@@ -3,7 +3,7 @@
 <div class="kicker">DSA · Pattern 01 · Arrays &amp; hashing</div>
 <h1>When the question is "have I seen this before?", trade memory for an O(1) lookup</h1>
 <p class="lede"><a href="../../python/lessons/0003-big-o.html">Big-O</a> taught you to price an algorithm. <a href="../../python/lessons/0004-python-cost-model.html">The cost model</a> showed that <code>x in some_set</code> and <code>d[k]</code> are O(1) on average because they use a <a href="../../python/reference/glossary.html#hash-table">hash table</a>, while <code>x in some_list</code> is O(n). <a href="../../python/lessons/0005-python-toolkit.html">The toolkit</a> gave you <code>Counter</code> and <code>defaultdict</code>. This first pattern combines all three. A nested loop that compares every pair costs O(n²). Most arrays &amp; hashing problems replace it with one pass that remembers what it has seen in a dict or set: O(n) time for O(n) extra space. Keep the <a href="../reference/patterns.html">pattern cheat sheet</a> open.</p>
-<div class="box win"><strong>Your win:</strong> you can spot the four cues that call for a hash map or set, solve Two Sum with the 6-step method, and then work the nine NeetCode problems in this block on your own.</div>
+<div class="box win"><strong>Your win:</strong> you can spot the four cues that call for a hash map or set, solve Two Sum with the 8-step method, and then work the nine NeetCode problems in this block on your own.</div>
 
 <p class="side"><strong>Syntax note:</strong> <code>for i, x in enumerate(xs):</code> gives index and value together, like JS's <code>for (const [i, x] of xs.entries())</code>. <code>range(n - 1, -1, -1)</code> counts down from <code>n-1</code> to <code>0</code>.</p>
 
@@ -62,9 +62,11 @@ print(out)</textarea></div>
 <tr><td>"everything except i", "range sum"</td><td>prefix / suffix arrays</td></tr>
 </table>
 
-<h2>7 · Worked problem: Two Sum, using the 6-step method</h2>
+<h2>7 · Worked problem: Two Sum, using the 8-step method</h2>
 <p><strong>Step 1: restate it.</strong> Given <code>nums</code> and <code>target</code>, return the indices of two <em>different</em> elements that add up to <code>target</code>. Examples: <code>[3,4,5,6], 11 → [2,3]</code>. Duplicates: <code>[3,3], 6 → [0,1]</code>. Negatives: <code>[-1,7,2], 1 → [0,2]</code>. Too short: <code>[5], 10 → []</code>.</p>
-<p><strong>Step 2: brute force.</strong> Try every pair <code>i &lt; j</code>. That is n(n−1)/2 checks, so O(n²) time and O(1) space. How many checks does it do before it finds the answer?</p>
+<p><strong>Step 2: write it as maths.</strong> Input: numbers a<sub>0</sub> … a<sub>n−1</sub> and a target T. Output: indices i ≠ j with a<sub>i</sub> + a<sub>j</sub> = T. Move one term across: a<sub>i</sub> = T − a<sub>j</sub>. So at position j the whole problem is one question: <em>is T − a<sub>j</sub> in the set S<sub>j</sub> = {a<sub>i</sub> : i &lt; j}?</em> The invariant: just before step j, <code>seen</code> holds exactly the values a<sub>0</sub> … a<sub>j−1</sub>, each mapped to its index.</p>
+<p><strong>Step 3: a simpler version and an analogy.</strong> Simpler: drop the indices and ask only "does any pair sum to T?" for three numbers, by hand. Analogy: Contains Duplicate (section 1) asks "is a<sub>j</sub> in S<sub>j</sub>?". Two Sum asks "is T − a<sub>j</sub> in S<sub>j</sub>?". It's the same set lookup with a shifted key, which is why the same tool works.</p>
+<p><strong>Step 4: brute force.</strong> Try every pair <code>i &lt; j</code>. That is n(n−1)/2 checks, so O(n²) time and O(1) space. How many checks does it do before it finds the answer?</p>
 <div class="py box" data-py data-predict><textarea>def two_sum_brute(nums, target):
     checks = 0
     for i in range(len(nums)):
@@ -75,8 +77,8 @@ print(out)</textarea></div>
     return None, checks
 print(two_sum_brute([3, 4, 5, 6], 11))</textarea></div>
 <p class="side"><strong>Syntax note:</strong> <code>return a, b</code> returns a tuple, which prints in parentheses.</p>
-<p><strong>Step 3: name the pattern.</strong> The cue is "pair summing to target". For each <code>x</code>, the inner loop is really asking one question: <em>have I seen <code>target - x</code>?</em> That is a lookup, so a dict that maps value → index replaces the inner loop.</p>
-<p><strong>Step 4: code it.</strong> Check for the complement <em>before</em> storing <code>x</code>. If you store first, <code>x</code> can pair with itself.</p>
+<p><strong>Step 5: name the pattern.</strong> The cue is "pair summing to target". For each <code>x</code>, the inner loop is really asking one question: <em>have I seen <code>target - x</code>?</em> That is a lookup, so a dict that maps value → index replaces the inner loop.</p>
+<p><strong>Step 6: code it.</strong> Check for the complement <em>before</em> storing <code>x</code>. If you store first, <code>x</code> can pair with itself.</p>
 <div class="py box" data-py data-predict><textarea>def two_sum(nums, target):
     seen = {}                      # value -> index
     for i, x in enumerate(nums):
@@ -86,7 +88,7 @@ print(two_sum_brute([3, 4, 5, 6], 11))</textarea></div>
         seen[x] = i
     return []
 print(two_sum([3, 4, 5, 6], 11), two_sum([3, 3], 6), two_sum([-1, 7, 2], 1), two_sum([5], 10))</textarea></div>
-<p><strong>Step 5: trace the edge cases by hand.</strong> For <code>[3, 4, 5, 6]</code> with target 11:</p>
+<p><strong>Step 7: trace the edge cases by hand.</strong> For <code>[3, 4, 5, 6]</code> with target 11:</p>
 <table>
 <tr><th>i</th><th>x</th><th>need</th><th>seen before the check</th><th>action</th></tr>
 <tr><td>0</td><td>3</td><td>8</td><td>{}</td><td>miss, store 3→0</td></tr>
@@ -95,7 +97,7 @@ print(two_sum([3, 4, 5, 6], 11), two_sum([3, 3], 6), two_sum([-1, 7, 2], 1), two
 <tr><td>3</td><td>6</td><td>5</td><td>{3:0, 4:1, 5:2}</td><td>hit → [2, 3]</td></tr>
 </table>
 <p>With <code>[3, 3]</code>, the first 3 misses because the dict is empty, then gets stored. The second 3 finds it, giving <code>[0, 1]</code>. Duplicate values overwrite older indices, but that never matters here: the check happens first. Final complexity: O(n) time, O(n) space. You spent memory to avoid the inner loop.</p>
-<p><strong>Step 6: log it</strong> in <a href="../log.md">log.md</a> with the pattern, the cue and your mistake.</p>
+<p><strong>Step 8: log it</strong> in <a href="../log.md">log.md</a> with the pattern, the cue and your mistake.</p>
 
 <h2>8 · Fix and complete</h2>
 <p><strong>a. Group chunks by document.</strong> Each chunk should end up under its <code>doc_id</code>. Fix it so it prints <code>{'a.pdf': ['c1', 'c3', 'c4'], 'b.pdf': ['c2']}</code>:</p>
@@ -106,7 +108,7 @@ for cid, doc in chunks:
 print(by_doc)</textarea></div>
 <p class="side">Hint: <code>by_doc.setdefault(doc, []).append(cid)</code>, or switch to <code>defaultdict(list)</code>.</p>
 
-<p><strong>b. Two passages that fill a budget exactly.</strong> Find two <em>different</em> passages whose token counts add up to exactly <code>budget</code>. This is Two Sum with a disguise. The code has the bug that Step 4 warned about. Fix it so it prints <code>(1, 2) None</code>:</p>
+<p><strong>b. Two passages that fill a budget exactly.</strong> Find two <em>different</em> passages whose token counts add up to exactly <code>budget</code>. This is Two Sum with a disguise. The code has the bug that Step 6 warned about. Fix it so it prints <code>(1, 2) None</code>:</p>
 <div class="py box" data-py data-expect="(1, 2) None"><textarea>def fit_pair(counts, budget):
     seen = {}                       # token count -> index
     for i, c in enumerate(counts):

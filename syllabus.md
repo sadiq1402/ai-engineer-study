@@ -249,12 +249,13 @@ Every project gets a README with the same six parts:
 
 ### D. Maths for ML (from the books, about 4 hours a week)
 
-You learn maths properly, from the start, from two books in this order. Read the chapter first, work the exercises by hand, then code the idea in numpy. Lessons in `maths/` sit beside each chapter: they connect it to LLM work and test you on it. They don't replace the reading.
+You learn maths properly, from the start, from two theory books, then apply it with a third. Read the chapter first, work the exercises by hand, then code the idea in numpy. Lessons in `maths/` sit beside each chapter: they connect it to LLM work and test you on it. They don't replace the reading.
 
 - **MML:** Deisenroth, Faisal and Ong, *Mathematics for Machine Learning* (Cambridge, 2020). Free PDF: https://mml-book.github.io/
 - **AoS:** Larry Wasserman, *All of Statistics* (Springer, 2004)
+- **HOML:** Aurélien Géron, *Hands-On Machine Learning*. Use the Scikit-Learn & PyTorch edition (2025) if you have it; with the Keras & TensorFlow edition (2022), take the ideas from the book and write the neural-network code in PyTorch. Part I (ch 1–9) is nearly the same in both, so chapter numbers below refer to it; neural-network chapters are named by topic.
 
-**Each week:** read (2 h) → exercises by hand (1 h) → numpy implementation (1 h).
+**Each week:** read (2 h) → exercises by hand (1 h) → numpy implementation (1 h). From week 14 the numpy hour becomes the HOML hour: run the chapter's ideas in Scikit-Learn or PyTorch on your own data, such as eval results or embeddings. Theory first, then HOML.
 **Done bar per chapter:** explain the main idea aloud in two minutes, and solve three end-of-chapter exercises without looking.
 
 | Weeks | Reading | Key ideas | What it unlocks in this plan |
@@ -263,21 +264,22 @@ You learn maths properly, from the start, from two books in this order. Read the
 | 3–4 | MML ch 2 Linear algebra | Vectors, matrices, linear systems, basis, rank, linear maps | Embeddings and weight matrices |
 | 5 | MML ch 3 Analytic geometry | Norms, inner products, angles, orthogonality, projections | Cosine similarity and vector search (Phase 3, week 6) |
 | 6–7 | MML ch 4 Matrix decompositions | Determinant, eigenvalues, Cholesky, SVD, low-rank approximation | LoRA (13.4), PCA, compression intuition |
+| 7–8 | HOML ch 3, the performance-measures part only (an early pull-in for Phase 2) | Confusion matrix, precision, recall, F1, the precision/recall trade-off, ROC | Scoring LLM judges, guardrail classifiers and routers in evals |
 | 8–9 | MML ch 5 Vector calculus | Partial derivatives, gradients, Jacobians, chain rule, backprop, autodiff | How training works; learning rate (13.3) |
 | 10 | AoS ch 1–3 | Probability, random variables, expectation, variance | Sampling and temperature; eval scores as random variables |
 | 11 | MML ch 6 Probability and distributions; entropy, cross-entropy, KL, perplexity (supplement) | Gaussians, Bayes' theorem, conjugacy, change of variables | The LLM training loss; the KL term in RLHF and DPO |
 | 12 | MML ch 7 Continuous optimization | Gradient descent, SGD, momentum, constrained optimization, convexity | Optimizers and schedules in SFT |
 | 13 | AoS ch 4–5 (Light), ch 6–8 | Inequalities, convergence, statistical inference, empirical CDF, **bootstrap** | Confidence intervals on eval scores |
-| 14 | AoS ch 9; MML ch 8 When models meet data | Maximum likelihood, Fisher information; empirical risk, train/val/test | Why next-token training is MLE; leak-free splits |
+| 14 | AoS ch 9; MML ch 8 When models meet data; HOML ch 1–2 | Maximum likelihood, Fisher information; empirical risk, train/val/test; an end-to-end project with pandas and Scikit-Learn pipelines | Why next-token training is MLE; leak-free splits |
 | 15 | AoS ch 10 Hypothesis testing | p-values, Wald test, multiple testing | "Is prompt B really better than A?"; A/B tests |
-| 16 | MML ch 9 + AoS ch 13 | Linear and logistic regression, regularization | Classifiers, logits, linear probes |
-| 17 | MML ch 10 PCA | Projection view, maximum variance, PCA via SVD | Visualising and compressing embeddings |
-| 18 | MML ch 11 GMMs + k-means (supplement) | **Clustering:** k-means, Gaussian mixtures, EM | Clustering user queries, topic discovery, eval-set dedupe |
-| 19 | AoS ch 11–12 (Light) | Bayesian inference, decision theory | Reasoning about priors and loss |
-| 20 | MML ch 12 SVMs + AoS ch 22 Classification | Margins, kernels, classifier evaluation | Classical baselines before reaching for an LLM |
-| 21–22 | Capstone + revision | A two-layer net in numpy with hand-written backprop, then the same in PyTorch | Ties MML ch 5–7 together; ready for L13 |
+| 16 | MML ch 9 + AoS ch 13; HOML ch 4 Training models | Linear and logistic regression, softmax regression, regularization, gradient descent in practice | Classifiers, logits, linear probes |
+| 17 | MML ch 10 PCA; HOML ch 8 Dimensionality reduction | Projection view, maximum variance, PCA via SVD | Visualising and compressing embeddings |
+| 18 | MML ch 11 GMMs; HOML ch 9 Unsupervised learning | **Clustering:** k-means, DBSCAN, Gaussian mixtures, EM | Clustering user queries, topic discovery, eval-set dedupe |
+| 19 | AoS ch 11–12 (Light); HOML ch 6–7 (Light) | Bayesian inference, decision theory; decision trees, random forests, boosting | Reasoning about priors and loss; strong baselines on tabular data |
+| 20 | MML ch 12 SVMs + AoS ch 22 Classification; HOML ch 3 (rest) and ch 5 | Margins, kernels, multiclass, classifier evaluation | Classical baselines before reaching for an LLM |
+| 21–22 | Capstone + revision; HOML's intro-to-neural-networks and training-deep-networks chapters | A two-layer net in numpy with hand-written backprop, then the same in PyTorch | Ties MML ch 5–7 together; ready for L13 |
 
-Until week 13, use the bootstrap in Phase 2 evals as a recipe; week 13 is where you learn why it works. **Supplement** marks topics neither book covers well; use the source listed in `RESOURCES.md`. AoS ch 14–21 and 23–24 come after the switch.
+Until week 13, use the bootstrap in Phase 2 evals as a recipe; week 13 is where you learn why it works. **Supplement** marks topics the books cover thinly; use the source listed in `RESOURCES.md`. AoS ch 14–21 and 23–24, and HOML's later deep-learning chapters, come after the switch.
 
 ## Phase 0 — Software engineering fundamentals (L0)
 
@@ -1197,7 +1199,7 @@ Maths prerequisites: Track D weeks 6–9 (SVD, gradients) and 11–12 (cross-ent
 
 ### Beyond the roadmap: deep inference
 
-- [ ] Build a transformer and KV cache from scratch (nanoGPT); derive backprop by hand
+- [ ] HOML's NLP and transformer chapters first, then build a transformer and KV cache from scratch (nanoGPT); derive backprop by hand
 - [ ] Serving internals: PagedAttention, continuous batching, prefix caching (vLLM, SGLang)
 - [ ] Quantization: AWQ, GPTQ, GGUF; measuring quality loss
 - [ ] Speculative decoding

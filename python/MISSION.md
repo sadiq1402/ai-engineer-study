@@ -19,7 +19,7 @@ Strong JS/TS (React 19, TypeScript). Never written Python. Map new ideas onto JS
 
 ### Language core (continues)
 - [x] P3 Core types and syntax (numbers, str, bytes, None, truthiness; indentation; vs JS)
-- [ ] P4 Control flow and comprehensions
+- [x] P4 Control flow and comprehensions → lesson 0007
 - [ ] P5 Functions: arguments, *args/**kwargs, keyword-only, defaults evaluated once
 - [ ] P6 Scope: LEGB, closures, `global`/`nonlocal`
 - [ ] P7 The iteration protocol: iterables, iterators, generators, `yield` (streaming LLM output)

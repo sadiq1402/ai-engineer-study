@@ -10,7 +10,7 @@ Switch jobs into GenAI / AI Engineer roles within ~22 weeks (plan starts Mon 2 N
 - Examples come from GenAI job work (RAG, agents, evals, voice agents, LLM APIs, production debugging), not one specific product.
 
 ## Style
-Practitioner depth: intuition, hands-on demos and code-level thinking for engineering topics. Maths is learned properly from the beginning, from *Mathematics for Machine Learning* and *All of Statistics* (syllabus Track D); lessons follow the books' chapters.
+Practitioner depth: intuition, hands-on demos and code-level thinking for engineering topics. Maths is learned properly from the beginning, from *Mathematics for Machine Learning* and *All of Statistics*, then applied with Géron's *Hands-On Machine Learning* (syllabus Track D); lessons follow the books' chapters.
 
 ## Curriculum spine (from the learner) — Module 1: LLM foundations
 - [x] 1.1 What an LLM is → lesson 0001

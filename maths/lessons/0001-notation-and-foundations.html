@@ -1,0 +1,280 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notation and Foundations</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Maths · Lesson M01 · Track D week 2</div>
+<h1>Machine learning turns data into vectors, models into functions, and learning into a search for good parameters</h1>
+<p class="lede">This page sits beside chapter 1 of <em>Mathematics for Machine Learning</em> (MML), "Introduction and Motivation". The chapter is short and has no equations to speak of. It tells you what the rest of the book is for. This lesson adds the school maths the book assumes you already have: functions, exponents and logarithms, Σ and Π, sets, and derivatives. Each one comes with an LLM example and a check. Plan on 60 to 75 minutes after you have read the chapter.</p>
+<div class="box win"><strong>Your win:</strong> you can say in two minutes what MML chapter 1 claims about data, models and learning, and you can read a line like <em>f</em>: ℝ<sup>768</sup> → ℝ, log <em>p</em>(<b>x</b>) = Σ<sub><em>i</em></sub> log <em>p</em>(<em>x</em><sub><em>i</em></sub>) or <em>w</em> ← <em>w</em> − η <em>L</em>′(<em>w</em>) and turn it into a Python loop.</div>
+
+<p class="side"><strong>Notation note:</strong> MML prints scalars in italics (<em>x</em>), vectors in bold lowercase (<b>x</b>) and matrices in bold uppercase (<b>A</b>). This page does the same. When a symbol is new to you, look it up in the book's Table of Symbols in the front matter, before chapter 1. Keep that page bookmarked all term.</p>
+
+<h2>1 · How to work this track</h2>
+<p>The books teach. These pages connect each chapter to LLM work and test you on it. Every week of Track D has the same three steps, in this order:</p>
+<table>
+<tr><th>Step</th><th>Time</th><th>What you do</th></tr>
+<tr><td>Read</td><td>2 h</td><td>One pass to see the headings and the shape of the argument. A second pass with a pencil. At every definition, stop and write one example and one non-example in your notebook.</td></tr>
+<tr><td>By hand</td><td>1 h</td><td>Exercises on paper, without a computer. Writing the steps out is how the notation becomes yours.</td></tr>
+<tr><td>numpy</td><td>1 h</td><td>Code the chapter's main idea in numpy and check it against your hand answers.</td></tr>
+</table>
+<p>The order matters. If you code first, numpy hides the maths behind one function call. If you skip the hand step, you can follow a proof but can't produce one in an interview.</p>
+<p class="side">This week's plan: read MML chapter 1 (it's short, so allow 30 minutes), then work through this page from section 2 to the done bar. Chapter 1 has no exercises of its own, so section 10 gives you some.</p>
+
+<h2>2 · MML chapter 1 in your own words</h2>
+<p><strong>The three nouns (MML §1.1).</strong> The chapter pins down three words that ML people use loosely.</p>
+<ul>
+<li><strong>Data</strong> become <strong>vectors</strong>. A support ticket, a user query or an image has to be turned into a list of numbers before any maths can touch it. An embedding model does exactly this: text goes in, a vector in ℝ<sup>768</sup> or ℝ<sup>1536</sup> comes out. The book gives three ways to see a vector: a list of numbers (the programmer's view), an arrow with length and direction (the physicist's view), and anything you can add and scale (the mathematician's view). Chapter 2 builds on the third.</li>
+<li>A <strong>model</strong> is a <strong>function</strong> from inputs to outputs, or later in the book a probability distribution over data. An LLM is both: a function from a token sequence to a probability for every possible next token.</li>
+<li><strong>Learning</strong> means <strong>finding parameters</strong>. The model has adjustable numbers (weights). Training searches for the weights that make the model fit the training data, measured by a loss, and that still work on data it hasn't seen. That search is <em>optimisation</em>.</li>
+</ul>
+<p><strong>Two ways to read the book (MML §1.2).</strong> Part I (chapters 2 to 7) is the maths: linear algebra, analytic geometry, matrix decompositions, vector calculus, probability, and optimisation. Part II (chapters 8 to 12) uses that maths for four classic ML problems, which the book calls pillars. You can read bottom-up (foundations first) or top-down (start from a problem and drill down when you get stuck). This plan reads bottom-up, with AoS slotted in for statistics. Here is how Part I feeds Part II, and where you'll use it:</p>
+<table>
+<tr><th>Part I chapter</th><th>Used in Part II for</th><th>Where you meet it at work</th></tr>
+<tr><td>2 Linear algebra</td><td>every model: data as matrices</td><td>embeddings, weight matrices</td></tr>
+<tr><td>3 Analytic geometry</td><td>projections in regression and PCA</td><td>cosine similarity, vector search</td></tr>
+<tr><td>4 Matrix decompositions</td><td>PCA (ch 10)</td><td>LoRA's low-rank updates</td></tr>
+<tr><td>5 Vector calculus</td><td>fitting every model</td><td>backprop, gradients in training</td></tr>
+<tr><td>6 Probability</td><td>density estimation (ch 11), regression</td><td>next-token probabilities, cross-entropy loss</td></tr>
+<tr><td>7 Optimisation</td><td>training in chs 9 to 12</td><td>optimisers and learning rates in fine-tuning</td></tr>
+</table>
+<p><strong>Exercises (MML §1.3).</strong> The book's exercises are mostly pen-and-paper in Part I, with programming tutorials on the book's website for Part II. That matches the weekly rhythm above.</p>
+<p class="side">Try it now, before reading on: close the book and say the three nouns and what each one becomes, out loud. If you can't, skim §1.1 again. That is the core of the done bar.</p>
+
+<h2>3 · Functions: a mapping with a type signature</h2>
+<p>A <strong>function</strong> <em>f</em>: <em>A</em> → <em>B</em> takes each element of a set <em>A</em> to exactly one element of a set <em>B</em>. <em>A</em> is the <strong>domain</strong> (what you may put in). <em>B</em> is the <strong>codomain</strong> (where outputs live). The set of outputs that actually occur is the <strong>image</strong> or range, which can be smaller than the codomain. If you write TypeScript, you already think this way: <code>(text: string) =&gt; number[]</code> names a domain and a codomain.</p>
+<p><strong>Composition</strong> chains functions: (<em>g</em> ∘ <em>f</em>)(<em>x</em>) = <em>g</em>(<em>f</em>(<em>x</em>)). Read it right to left: apply <em>f</em> first. It only makes sense when <em>f</em>'s codomain fits inside <em>g</em>'s domain. Order matters, so <em>g</em> ∘ <em>f</em> and <em>f</em> ∘ <em>g</em> are usually different.</p>
+<p><strong>Worked example.</strong> A chat model is a composition. A tokenizer maps text to token IDs. An embedding lookup maps IDs to vectors. The layers map vectors to one score (a logit) per vocabulary entry. Softmax maps those scores to probabilities. Written as maths: model = softmax ∘ layers ∘ embed ∘ tokenize. Each arrow's output type must be the next one's input type, exactly as in a typed pipeline.</p>
+<p>A smaller one: <code>to_ms</code> maps seconds to milliseconds, ℝ → ℝ. <code>over_budget</code> maps milliseconds to {True, False}. Their composition flags slow requests. Predict both lines:</p>
+<div class="py box" data-py data-predict><textarea>def to_ms(seconds):
+    return seconds * 1000
+
+def over_budget(ms):
+    return ms > 800
+
+latencies = [0.42, 0.95, 0.8]
+print([over_budget(to_ms(s)) for s in latencies])
+print(to_ms(over_budget(900)))</textarea></div>
+<p class="side">The second line is <em>f</em> ∘ <em>g</em> where only <em>g</em> ∘ <em>f</em> makes sense. Maths forbids it, because {True, False} is not a set of durations. Python runs it anyway, because <code>True</code> is the integer 1 (<a href="../../python/lessons/0006-core-types.html">Python P3</a>). Checking domains by hand catches bugs the interpreter won't.</p>
+<p><strong>Self-check.</strong> An embedding similarity scorer takes two vectors of 768 numbers and returns one number. Write its signature as <em>s</em>: ? → ?. (Answer: <em>s</em>: ℝ<sup>768</sup> × ℝ<sup>768</sup> → ℝ. The × means "a pair of".)</p>
+
+<h2>4 · Exponents and logarithms: why you add log-probabilities</h2>
+<p><strong>Exponents</strong> count repeated multiplication: <em>a</em><sup>3</sup> = <em>a</em> · <em>a</em> · <em>a</em>. Three rules follow from counting. <em>a</em><sup><em>m</em></sup> · <em>a</em><sup><em>n</em></sup> = <em>a</em><sup><em>m</em>+<em>n</em></sup>. (<em>a</em><sup><em>m</em></sup>)<sup><em>n</em></sup> = <em>a</em><sup><em>mn</em></sup>. <em>a</em><sup>0</sup> = 1 and <em>a</em><sup>−<em>n</em></sup> = 1/<em>a</em><sup><em>n</em></sup>, so 2<sup>−3</sup> = 1/8.</p>
+<p>A <strong>logarithm</strong> undoes an exponent. log<sub><em>b</em></sub>(<em>x</em>) = <em>y</em> means <em>b</em><sup><em>y</em></sup> = <em>x</em>: "what power of <em>b</em> gives <em>x</em>?" So log<sub>2</sub>(8) = 3. Logs are only defined for <em>x</em> &gt; 0. The exponent rules turn into log rules:</p>
+<table>
+<tr><th>Rule</th><th>Why it matters in ML</th></tr>
+<tr><td>log(<em>xy</em>) = log <em>x</em> + log <em>y</em></td><td>a product of probabilities becomes a sum</td></tr>
+<tr><td>log(<em>x</em>/<em>y</em>) = log <em>x</em> − log <em>y</em></td><td>ratios of probabilities (KL divergence, DPO) become differences</td></tr>
+<tr><td>log(<em>x</em><sup><em>k</em></sup>) = <em>k</em> log <em>x</em></td><td>exponents come down as multipliers</td></tr>
+<tr><td>log<sub><em>b</em></sub> <em>x</em> = ln <em>x</em> / ln <em>b</em></td><td>convert between bases with one division</td></tr>
+</table>
+<p><strong>ln vs log<sub>2</sub>.</strong> ln is log base <em>e</em> ≈ 2.718, the natural log. ML code uses ln almost everywhere, and its unit of information is the <em>nat</em>. log<sub>2</sub> measures in <em>bits</em>. They differ by a constant: bits = nats / ln 2 ≈ nats / 0.693. The <code>logprobs</code> field that chat APIs return is in nats. Python's <code>math.log(x)</code> is ln; <code>math.log2</code> and <code>math.log10</code> are the others.</p>
+<div class="py box" data-py data-predict><textarea>import math
+print(math.log2(8), math.log10(1000), math.log(math.e ** 2))
+print(math.log(0.5) + math.log(0.5) == math.log(0.25))</textarea></div>
+<p><strong>Worked example: why sum log-probs.</strong> A model generates 300 tokens. The probability of the whole reply is the product of the 300 token probabilities. Say each one is 0.05. The true product is about 10<sup>−390</sup>, and the smallest positive float64 is about 10<sup>−324</sup>. The product <em>underflows</em> to exactly 0, and every reply then looks equally impossible. Taking logs turns the product into a sum of moderate negative numbers, which floats handle well. Since log is increasing, comparing log-probs ranks replies the same way as comparing probabilities.</p>
+<div class="py box" data-py data-predict><textarea>import math
+probs = [0.05] * 300          # 300 tokens, each given p = 0.05
+product = 1.0
+for p in probs:
+    product *= p
+log_sum = 0.0
+for p in probs:
+    log_sum += math.log(p)
+print(product, round(log_sum, 1))</textarea></div>
+<p class="side">Training uses the same trick. The loss of an LLM is the average of −ln <em>p</em> over the correct next tokens. You'll meet it as cross-entropy in week 11.</p>
+<p><strong>Fix it:</strong> the API returned a log-prob of −0.105 for the token the model chose. Convert it back to a probability, so the output is <code>0.9</code>:</p>
+<div class="py box" data-py data-expect="0.9"><textarea>import math
+logprob = -0.105   # natural log, as the API returns it
+p = math.log(logprob)
+print(round(p, 2))</textarea></div>
+<p><strong>Self-check.</strong> Without a calculator: what is log<sub>2</sub>(1/16)? If a token's log-prob is −0.693 nats, how many bits is that, and what is its probability? (Answers: −4. About −1 bit, so <em>p</em> = 1/2.)</p>
+
+<h2>5 · Σ and Π: a loop written as a symbol</h2>
+<p>Σ (capital sigma) means "add up". Π (capital pi) means "multiply together". Both read like a <code>for</code> loop with an accumulator:</p>
+<table>
+<tr><th>Formula</th><th>Python</th></tr>
+<tr><td>Σ<sub><em>i</em>=1</sub><sup><em>n</em></sup> <em>x</em><sub><em>i</em></sub></td><td><code>total = 0</code><br><code>for i in range(n): total += x[i]</code></td></tr>
+<tr><td>Π<sub><em>i</em>=1</sub><sup><em>n</em></sup> <em>x</em><sub><em>i</em></sub></td><td><code>prod = 1</code><br><code>for i in range(n): prod *= x[i]</code></td></tr>
+</table>
+<p>The subscript is where the index starts, the superscript is where it stops (inclusive), and the expression on the right is the loop body. Two traps for programmers. Maths usually counts from 1 and Python from 0, so <em>x</em><sub>1</sub> is <code>x[0]</code>. And the accumulator starts at the operation's identity: an empty sum is 0, an empty product is 1.</p>
+<p><strong>Worked example: the mean.</strong> The mean of <em>n</em> eval scores is <span style="text-decoration:overline"><em>x</em></span> = (1/<em>n</em>) Σ<sub><em>i</em>=1</sub><sup><em>n</em></sup> <em>x</em><sub><em>i</em></sub>. You report this number every time you run an eval.</p>
+<div class="py box" data-py data-predict><textarea>scores = [0.82, 0.74, 0.91, 0.65]   # pass rates from four eval runs
+n = len(scores)
+total = 0
+for i in range(n):        # Σ from i=1 to n, shifted to start at 0
+    total += scores[i]
+print(round(total, 2), round(total / n, 3))</textarea></div>
+<p><strong>Worked example: the dot product.</strong> For two vectors in ℝ<sup><em>n</em></sup>, <b>a</b> · <b>b</b> = Σ<sub><em>i</em>=1</sub><sup><em>n</em></sup> <em>a</em><sub><em>i</em></sub> <em>b</em><sub><em>i</em></sub>: multiply matching entries, then add. Vector search ranks documents by this number (or by its normalised form, cosine similarity, in MML ch 3). Every layer of a transformer is mostly dot products.</p>
+<p><strong>Fix it:</strong> this should compute the dot product of a query embedding and a document embedding. The output should be <code>0.38</code>:</p>
+<div class="py box" data-py data-expect="0.38"><textarea>q = [0.2, 0.1, 0.7]     # query embedding
+d = [0.5, 0.0, 0.4]     # document embedding
+dot = 0
+for i in range(len(q)):
+    dot += q[i] + d[i]
+print(round(dot, 2))</textarea></div>
+<p><strong>Worked example: Π and log together.</strong> The probability of a reply is <em>P</em> = Π<sub><em>i</em></sub> <em>p</em><sub><em>i</em></sub>. Apply the first log rule once per factor and you get ln <em>P</em> = Σ<sub><em>i</em></sub> ln <em>p</em><sub><em>i</em></sub>. A Π becomes a Σ. Both routes give the same probability back:</p>
+<div class="py box" data-py data-predict><textarea>import math
+token_probs = [0.9, 0.5, 0.8]
+p = 1
+for x in token_probs:
+    p *= x
+log_p = 0
+for x in token_probs:
+    log_p += math.log(x)
+print(round(p, 2), round(math.exp(log_p), 2))</textarea></div>
+<p><strong>Self-check.</strong> Compute Σ<sub><em>i</em>=1</sub><sup>3</sup> <em>i</em><sup>2</sup> and Π<sub><em>i</em>=1</sub><sup>4</sup> <em>i</em> by hand. (Answers: 1 + 4 + 9 = 14. 1 · 2 · 3 · 4 = 24, which is 4!.)</p>
+
+<h2>6 · Sets: the vocabulary of every definition</h2>
+<p>A <strong>set</strong> is a collection with no order and no duplicates, the same idea as a Python <code>set</code> or a JS <code>Set</code>. MML states almost every definition in set language, so you need these symbols on sight:</p>
+<table>
+<tr><th>Symbol</th><th>Reads as</th><th>Python</th></tr>
+<tr><td><em>x</em> ∈ <em>A</em>, <em>x</em> ∉ <em>A</em></td><td><em>x</em> is (is not) in <em>A</em></td><td><code>x in A</code>, <code>x not in A</code></td></tr>
+<tr><td><em>A</em> ⊆ <em>B</em></td><td>every element of <em>A</em> is in <em>B</em></td><td><code>A &lt;= B</code></td></tr>
+<tr><td><em>A</em> ∪ <em>B</em></td><td>in <em>A</em> or <em>B</em> (or both)</td><td><code>A | B</code></td></tr>
+<tr><td><em>A</em> ∩ <em>B</em></td><td>in both</td><td><code>A &amp; B</code></td></tr>
+<tr><td>∅, |<em>A</em>|</td><td>the empty set; the number of elements</td><td><code>set()</code>, <code>len(A)</code></td></tr>
+<tr><td>{<em>x</em> ∈ <em>A</em> : <em>x</em> &gt; 0}</td><td>the elements of <em>A</em> that are positive</td><td><code>{x for x in A if x &gt; 0}</code></td></tr>
+</table>
+<p>The last row is <strong>set-builder notation</strong>: a set described by a rule. It maps one to one onto a set comprehension. Some books write a vertical bar instead of the colon.</p>
+<p><strong>Number sets.</strong> ℕ is the natural numbers (books differ on whether 0 is in it), ℤ the integers, ℝ the real numbers. ℝ<sup><em>n</em></sup> is the set of all lists of <em>n</em> real numbers, so "<b>x</b> ∈ ℝ<sup>768</sup>" says "<b>x</b> is a vector of 768 reals", which is exactly what an embedding is. ℝ<sup><em>m</em>×<em>n</em></sup> is the set of <em>m</em>-by-<em>n</em> matrices, the type of a weight matrix.</p>
+<p><strong>Worked example: retrieval recall.</strong> Let <em>R</em> be the chunks your retriever returned and <em>G</em> the gold chunks a human marked relevant. Recall = |<em>R</em> ∩ <em>G</em>| / |<em>G</em>|: the share of the gold set you found. Predict the first line, then the second:</p>
+<div class="py box" data-py data-predict><textarea>retrieved = {"c1", "c4", "c7", "c9"}   # top-4 chunk ids
+relevant = {"c4", "c9", "c12"}        # gold labels
+hits = retrieved &amp; relevant
+print(round(len(hits) / len(relevant), 2), relevant &lt;= retrieved, "c12" in retrieved | relevant)
+print(sorted({c for c in retrieved if c not in relevant}))</textarea></div>
+<p><strong>Self-check.</strong> Write "the set of retrieved chunks with score above 0.7" in set-builder notation, given a score function <em>s</em>. (One answer: {<em>c</em> ∈ <em>R</em> : <em>s</em>(<em>c</em>) &gt; 0.7}.)</p>
+
+<h2>7 · Derivatives: slope, power rule, chain rule</h2>
+<p>The <strong>derivative</strong> <em>f</em>′(<em>x</em>) is the slope of <em>f</em> at the point <em>x</em>: how fast the output changes when you nudge the input. Take two points very close together and divide rise by run: <em>f</em>′(<em>x</em>) ≈ (<em>f</em>(<em>x</em> + <em>h</em>) − <em>f</em>(<em>x</em>)) / <em>h</em> for a tiny <em>h</em>. The exact derivative is the limit as <em>h</em> goes to 0. Positive slope means "increase <em>x</em> and <em>f</em> goes up"; negative means it goes down; zero means a flat spot, maybe a minimum.</p>
+<p>You rarely take limits by hand. A few rules cover most cases:</p>
+<table>
+<tr><th>Rule</th><th>Example</th></tr>
+<tr><td>Power: (<em>x</em><sup><em>n</em></sup>)′ = <em>n</em> <em>x</em><sup><em>n</em>−1</sup></td><td>(<em>x</em><sup>3</sup>)′ = 3<em>x</em><sup>2</sup></td></tr>
+<tr><td>Constants vanish, and factors stay</td><td>(5<em>x</em><sup>2</sup> + 7)′ = 10<em>x</em></td></tr>
+<tr><td>Sums: differentiate term by term</td><td>(<em>x</em><sup>2</sup> + <em>x</em>)′ = 2<em>x</em> + 1</td></tr>
+<tr><td>Natural log: (ln <em>x</em>)′ = 1/<em>x</em></td><td>(−ln <em>p</em>)′ = −1/<em>p</em>: the loss gets steep as <em>p</em> nears 0</td></tr>
+</table>
+<p>The power rule and a numerical estimate should agree. Predict both numbers (watch the types):</p>
+<div class="py box" data-py data-predict><textarea>def f(x):
+    return x ** 3
+
+h = 1e-6
+x = 2
+slope = (f(x + h) - f(x)) / h
+print(round(slope, 3), 3 * x ** 2)</textarea></div>
+<p><strong>Chain rule, intuition only.</strong> For a composition <em>y</em> = <em>g</em>(<em>u</em>) with <em>u</em> = <em>f</em>(<em>x</em>), rates multiply: if <em>u</em> moves 3 times as fast as <em>x</em>, and <em>y</em> moves 2 times as fast as <em>u</em>, then <em>y</em> moves 6 times as fast as <em>x</em>. In symbols, (<em>g</em> ∘ <em>f</em>)′(<em>x</em>) = <em>g</em>′(<em>f</em>(<em>x</em>)) · <em>f</em>′(<em>x</em>): outer derivative at the inner value, times inner derivative. A neural network is a long composition (section 3), so its derivative is a long product of local slopes. That product, computed from the output backwards, is backpropagation. MML chapter 5 does all of this properly, with many variables, in weeks 8 and 9.</p>
+<p><strong>Worked example: one step of learning.</strong> A model with one weight predicts <em>ŷ</em> = <em>w</em><em>x</em>. Its loss on one example is <em>L</em>(<em>w</em>) = (<em>w</em><em>x</em> − <em>y</em>)<sup>2</sup>. By the chain rule, the outer function is (·)<sup>2</sup> with derivative 2(<em>w</em><em>x</em> − <em>y</em>), and the inner one is <em>w</em><em>x</em> − <em>y</em> with derivative <em>x</em>. So <em>L</em>′(<em>w</em>) = 2(<em>w</em><em>x</em> − <em>y</em>) · <em>x</em>. Gradient descent steps against the slope: <em>w</em> ← <em>w</em> − η <em>L</em>′(<em>w</em>), where η is the learning rate. This is section 2's "learning is optimisation", in four lines:</p>
+<div class="py box" data-py data-predict><textarea>x, y = 2.0, 6.0      # one training example: input 2, target 6
+w = 0.0              # the only parameter
+lr = 0.05            # learning rate, η
+for step in range(3):
+    pred = w * x
+    grad = 2 * (pred - y) * x     # outer derivative times inner derivative
+    w = w - lr * grad
+    print(step, round(w, 3))</textarea></div>
+<p class="side">The best weight is 3, since 3 · 2 = 6. Each step closes part of the gap, and the steps shrink as the slope flattens. Make <code>lr</code> 0.5 and run it to see what a learning rate that is too large does.</p>
+<p><strong>Self-check.</strong> Differentiate <em>f</em>(<em>x</em>) = 4<em>x</em><sup>3</sup> − 2<em>x</em> and evaluate at <em>x</em> = 1. (Answer: 12<em>x</em><sup>2</sup> − 2, so 10.)</p>
+
+<h2>8 · Code is already maths</h2>
+<p>Your idea from the DSA track holds here too: much of the code you write is maths in a different notation. Reading in both directions is the skill this track builds.</p>
+<table>
+<tr><th>Code</th><th>Maths</th></tr>
+<tr><td>a pure function (same input, same output, no side effects)</td><td>a function <em>f</em>: <em>A</em> → <em>B</em></td></tr>
+<tr><td>a type signature</td><td>domain and codomain</td></tr>
+<tr><td>a loop that accumulates into <code>total</code> or <code>prod</code></td><td>Σ or Π</td></tr>
+<tr><td>a loop that updates state from its last value</td><td>a recurrence, <em>w</em><sub><em>t</em>+1</sub> = <em>w</em><sub><em>t</em></sub> − η <em>L</em>′(<em>w</em><sub><em>t</em></sub>)</td></tr>
+<tr><td>a set comprehension with <code>if</code></td><td>set-builder notation</td></tr>
+</table>
+<p>The match breaks where code has effects. A call that reads the clock, hits an API, or samples at temperature 0.8 can return different outputs for the same input, so it is not a function in the maths sense. To reason about it with maths, you make the hidden input explicit: the sampler becomes a function of (prompt, random seed), or you model its output as a probability distribution, which is what MML chapter 6 is for.</p>
+
+<h2>9 · Your numpy hour, started</h2>
+<p>numpy runs the loops from section 5 in compiled code. <code>np.array</code> is a vector, <code>.sum()</code> is Σ, <code>.prod()</code> is Π, <code>.mean()</code> is (1/<em>n</em>) Σ, <code>@</code> is the dot product, and <code>np.log</code> and <code>np.exp</code> apply to every entry at once. Predict the line, then check it against your loop answers above:</p>
+<div class="py box" data-py data-predict><textarea>import numpy as np
+scores = np.array([0.82, 0.74, 0.91, 0.65])
+q = np.array([0.2, 0.1, 0.7])
+d = np.array([0.5, 0.0, 0.4])
+log_p = np.log(np.array([0.9, 0.5, 0.8]))
+print(scores.mean().round(2), (q @ d).round(2), np.exp(log_p.sum()).round(2))</textarea></div>
+<p class="side">The first run of a numpy cell downloads numpy into the browser, which takes a few extra seconds.</p>
+<p>For the rest of the hour, in a plain editor and with your own data:</p>
+<ol>
+<li>Write <code>mean</code>, <code>dot</code> and <code>log_prob_of_reply</code> as loops, then as numpy one-liners, and assert they agree.</li>
+<li>Reproduce the underflow from section 4 with <code>np.prod</code>, then fix it with <code>np.log</code> and <code>.sum()</code>.</li>
+<li>Write <code>numeric_derivative(f, x, h=1e-6)</code> and check it against the power rule for <em>x</em><sup>2</sup>, <em>x</em><sup>3</sup> and 5<em>x</em><sup>4</sup> at three points each.</li>
+</ol>
+
+<h2>10 · Exercises by hand</h2>
+<p>Paper and pencil, no code. Open each answer only after you have written yours down.</p>
+<ol>
+<li>Let <em>f</em>(<em>x</em>) = 2<em>x</em> + 1 and <em>g</em>(<em>x</em>) = <em>x</em><sup>2</sup>. Compute (<em>g</em> ∘ <em>f</em>)(3) and (<em>f</em> ∘ <em>g</em>)(3).
+<details><summary>Answer</summary>(<em>g</em> ∘ <em>f</em>)(3) = <em>g</em>(7) = 49. (<em>f</em> ∘ <em>g</em>)(3) = <em>f</em>(9) = 19. Order matters.</details></li>
+<li>Simplify log<sub>2</sub> 32 − log<sub>2</sub> 4 using one log rule.
+<details><summary>Answer</summary>log<sub>2</sub>(32/4) = log<sub>2</sub> 8 = 3.</details></li>
+<li>A model gives three tokens probabilities 1/2, 1/4 and 1/8. What is the log<sub>2</sub> probability of the three-token reply, and what is the probability?
+<details><summary>Answer</summary>−1 − 2 − 3 = −6 bits, so <em>p</em> = 2<sup>−6</sup> = 1/64.</details></li>
+<li>A log-prob is −2.0794 nats. Convert it to bits, then to a probability.
+<details><summary>Answer</summary>−2.0794 / 0.6931 ≈ −3 bits, so <em>p</em> ≈ 1/8.</details></li>
+<li>Write Σ<sub><em>i</em>=1</sub><sup>4</sup> <em>i</em><sup>2</sup> as a number and as one line of Python.
+<details><summary>Answer</summary>1 + 4 + 9 + 16 = 30. <code>sum(i ** 2 for i in range(1, 5))</code>. Note the stop value 5.</details></li>
+<li>Compute <b>a</b> · <b>b</b> for <b>a</b> = (1, −2, 3) and <b>b</b> = (4, 0, 2).
+<details><summary>Answer</summary>4 + 0 + 6 = 10.</details></li>
+<li>Let <em>A</em> = {1, 2, 3, 4} and <em>B</em> = {3, 4, 5}. Write <em>A</em> ∩ <em>B</em>, <em>A</em> ∪ <em>B</em>, and {<em>x</em> ∈ <em>A</em> : <em>x</em> is even}. Is {3} ⊆ <em>A</em>? Is 3 ⊆ <em>A</em>?
+<details><summary>Answer</summary>{3, 4}; {1, 2, 3, 4, 5}; {2, 4}. Yes, {3} ⊆ <em>A</em>. "3 ⊆ <em>A</em>" is a type error: 3 is an element, so write 3 ∈ <em>A</em>.</details></li>
+<li>Differentiate <em>h</em>(<em>x</em>) = (3<em>x</em> + 1)<sup>2</sup> with the chain rule, and evaluate at <em>x</em> = 0. Check by expanding the square first.
+<details><summary>Answer</summary><em>h</em>′(<em>x</em>) = 2(3<em>x</em> + 1) · 3, so <em>h</em>′(0) = 6. Expanded: 9<em>x</em><sup>2</sup> + 6<em>x</em> + 1, derivative 18<em>x</em> + 6, which is also 6 at 0.</details></li>
+</ol>
+
+<h2>11 · Retrieval practice</h2>
+<div class="q" data-answer="1"><p>1. In MML chapter 1's framing, what does "learning" mean?</p>
+<label>storing the training examples to look up later</label>
+<label>finding parameters that fit data and generalise</label>
+<label>turning raw text and images into vectors</label>
+<label>picking the right family of model to use</label>
+<div class="why">Turning data into vectors is the first noun, and the model is a function. Learning is the search for good parameter values: optimisation, measured on data the model hasn't seen too.</div></div>
+
+<div class="q" data-answer="0"><p>2. Why do APIs and training code sum log-probabilities?</p>
+<label>a product of many small probabilities underflows to 0</label>
+<label>logarithms are faster than multiplication on GPUs</label>
+<label>log-probabilities are always positive and easier to read</label>
+<label>floats cannot represent probabilities below 0.01</label>
+<div class="why">0.05<sup>300</sup> is about 10<sup>−390</sup>, below the smallest float64. Log turns the product into a sum of moderate numbers, and it keeps the ranking because log is increasing.</div></div>
+
+<div class="q" data-answer="2"><p>3. A scorer has the signature <em>f</em>: ℝ<sup>768</sup> → ℝ. What does it take and return?</p>
+<label>one real number in, 768 numbers out</label>
+<label>768 tokens in, one probability out</label>
+<label>a vector of 768 reals in, one real out</label>
+<label>a 768 × 768 matrix in, one vector out</label>
+<div class="why">The left of the arrow is the domain, the right is the codomain. ℝ<sup>768</sup> is the set of lists of 768 real numbers, the shape of an embedding.</div></div>
+
+<div class="q" data-answer="3"><p>4. What is Σ<sub><em>i</em>=1</sub><sup>3</sup> <em>a</em><sub><em>i</em></sub> <em>b</em><sub><em>i</em></sub> for <b>a</b> = (1, 2, 3) and <b>b</b> = (4, 0, −1)?</p>
+<label>7</label>
+<label>9</label>
+<label>−3</label>
+<label>1</label>
+<div class="why">1·4 + 2·0 + 3·(−1) = 4 + 0 − 3 = 1. It's the dot product <b>a</b> · <b>b</b>.</div></div>
+
+<div class="q" data-answer="1"><p>5. <em>u</em> changes 3 times as fast as <em>x</em>, and <em>y</em> changes 2 times as fast as <em>u</em>. How fast does <em>y</em> change with <em>x</em>?</p>
+<label>5 times, because the rates add</label>
+<label>6 times, because the rates multiply</label>
+<label>1.5 times, because the rates divide</label>
+<label>2 times, because only the outer rate counts</label>
+<div class="why">The chain rule: (<em>g</em> ∘ <em>f</em>)′ = <em>g</em>′(<em>f</em>(<em>x</em>)) · <em>f</em>′(<em>x</em>) = 2 · 3. Backprop is this product taken over every layer.</div></div>
+
+<div class="q" data-answer="3"><p>6. Which of these Python functions is a function in the maths sense?</p>
+<label>one that returns the current time in milliseconds</label>
+<label>one that samples a reply at temperature 0.8</label>
+<label>one that returns a retry count from a global</label>
+<label>one that returns the square root of Σ <em>x</em><sub><em>i</em></sub><sup>2</sup></label>
+<div class="why">The norm depends only on its input. The other three depend on hidden state (the clock, a random generator, a global), so the same input can give different outputs.</div></div>
+
+<div class="box win"><strong>Done bar for this week:</strong>
+<ul>
+<li>Close the book and explain MML chapter 1's main idea aloud in two minutes: data as vectors, models as functions, learning as optimisation, and how Part I feeds Part II. Record yourself if you can, and listen back for the moment you hesitate.</li>
+<li>Cover the answers and solve three exercises from section 10 without looking. Chapter 1 has none of its own, so these stand in for the end-of-chapter exercises.</li>
+</ul>
+If either one fails, reread the matching section here and try again tomorrow, before starting chapter 2.</div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> MML chapter 1 (§1.1 to §1.3) and the Table of Symbols in the front matter, from <a href="https://mml-book.github.io/">mml-book.github.io</a>. Then skim the contents of chapter 2 so next week's reading has a map.</div>
+<p class="side">Questions, such as "why does the chain rule multiply?" or "when is ln better than log<sub>2</sub>?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="../index.html">← Maths course</a><a href="https://mml-book.github.io/">MML book</a><span>Next: M02 MML ch 2 Linear algebra</span></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

@@ -2,6 +2,7 @@
 // <div class="py box" data-py [data-predict] [data-expect="exact stdout"]><textarea>code</textarea></div>
 // data-predict: learner types the output they expect before running; compared to real output.
 // data-expect: learner edits code until stdout matches.
+// Packages a cell imports (e.g. numpy) are fetched before it runs.
 (function(){
 let pyReady=null;
 function loadPy(){
@@ -32,7 +33,7 @@ document.querySelectorAll('[data-py]').forEach(el=>{
     out.textContent='Loading Python… (first run downloads ~10 MB)';out.classList.remove('err');
     let py;try{py=await loadPy();}catch(e){out.textContent=e.message+' Paste the code into pythontutor.com instead.';out.classList.add('err');return;}
     let buf='';py.setStdout({batched:s=>buf+=s+'\n'});py.setStderr({batched:s=>buf+=s+'\n'});
-    try{await py.runPythonAsync(ta.value);out.textContent=buf||'(no output)';}
+    try{await py.loadPackagesFromImports(ta.value);await py.runPythonAsync(ta.value);out.textContent=buf||'(no output)';}
     catch(e){const m=String(e.message).trim().split('\n');out.textContent=buf+m.slice(m.findIndex(l=>l.startsWith('  File "<exec>"'))).join('\n');out.classList.add('err');}
     const got=norm(buf);
     if(predict){pred.disabled=true;const want=norm(pred.value.split(/\s*\/\s*/).join('\n'));

@@ -12,7 +12,9 @@
 ## Maths (Track D): primary books
 - **Deisenroth, Faisal and Ong, *Mathematics for Machine Learning* (Cambridge, 2020)**: https://mml-book.github.io/. Primary source for linear algebra, geometry, decompositions, vector calculus, probability, optimization, regression, PCA, GMMs, SVMs. Learner owns it.
 - **Wasserman, *All of Statistics* (Springer, 2004)**: primary source for probability, inference, the bootstrap, MLE, hypothesis testing, Bayesian inference, classification. Learner owns it.
-- Supplements (only where the books are thin): entropy, cross-entropy and KL: Bishop, *Pattern Recognition and Machine Learning* §1.6 "Information Theory". k-means: James et al., *An Introduction to Statistical Learning* ch 12, https://www.statlearning.com/. Visual intuition: 3Blue1Brown, *Essence of Linear Algebra* and *Essence of Calculus* playlists.
+- Supplements (only where the books are thin): entropy, cross-entropy and KL: Bishop, *Pattern Recognition and Machine Learning* §1.6 "Information Theory". Visual intuition: 3Blue1Brown, *Essence of Linear Algebra* and *Essence of Calculus* playlists.
+
+- **Aurélien Géron, *Hands-On Machine Learning* (O'Reilly; Scikit-Learn & PyTorch edition 2025, Keras & TensorFlow edition 2022)**: hands-on half of the ML weeks: metrics (ch 3) in weeks 7–8, then ch 1–9 in weeks 14–20, neural networks in weeks 21–22, transformers after the switch. Main source for clustering (ch 9). Learner owns it.
 
 ## Problem solving (Track B)
 - **V. Anton Spraul, *Think Like a Programmer* (No Starch Press, 2012)**: strategies for attacking unfamiliar problems (restate, reduce, analogy, plan). Read weeks 2–10 alongside DSA; code is C++, read for the thinking. Learner owns it.

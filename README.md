@@ -8,6 +8,9 @@ Open `start.html` in a browser for the current week's plan. Everything is static
 - `lessons/`: LLM foundations
 - `python/`: Python from zero
 - `dsa/`: data structures and algorithms (log solved problems in `dsa/log.md`)
+- `maths/`: maths for ML, companions to *Mathematics for Machine Learning* and *All of Statistics*
+- `dsa/reading/`: companions to *Think Like a Programmer*
+- `weeks/`: past weekly plans
 - `learning-records/`, `MISSION.md`, `NOTES.md`, `RESOURCES.md`: learning state
 
 ## Sync between machines

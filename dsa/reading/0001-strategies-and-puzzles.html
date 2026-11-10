@@ -1,0 +1,213 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Strategies and Puzzles</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">DSA · Reading 01 · Think Like a Programmer ch 1–2</div>
+<h1>A problem you can't solve is usually a smaller problem you haven't found yet</h1>
+<p class="lede">This page sits beside chapters 1 and 2 of V. Anton Spraul, <em>Think Like a Programmer</em> (No Starch Press, 2012). Read a chapter, then work the matching section here. Spraul's strategies are general. This page turns them into the 8-step routine you already use in <a href="../lessons/0001-arrays-and-hashing.html">0001 Arrays &amp; hashing</a> and <a href="../lessons/0002-two-pointers.html">0002 Two pointers</a>, then runs the routine on a problem you haven't seen worked yet. Budget 45–60 minutes on top of the reading.</p>
+<div class="box win"><strong>Your win:</strong> you can name each of Spraul's chapter 1 strategies and point at the routine step that uses it, solve a small puzzle by adding one constraint at a time, and run all eight steps on Longest Consecutive Sequence.</div>
+
+<h2>1 · What the book is for</h2>
+<p>Most DSA material teaches solutions. Spraul teaches what to do in the minutes before you have one. That's the gap that makes people stare at a blank editor in an interview even when they know every data structure involved. The book's answer is a small set of habits you apply on purpose until they become automatic.</p>
+<p>The code in the book is C++. Read it for the thinking and skim the syntax. When an example uses arrays, pointers or <code>cin</code>, ask "what is this loop deciding, and why in this order?" and skip the details of how C++ spells it. You'll write every answer in Python anyway.</p>
+<p class="side">JS contrast: C++ looks closer to TypeScript than Python does (braces, semicolons, typed declarations like <code>int x = 0;</code>). That makes it easy to follow. Don't copy its habits into Python: you won't need manual index juggling where <code>for x in xs</code> or <code>enumerate</code> does the job.</p>
+
+<h2>2 · Chapter 1: the strategies, mapped to DSA</h2>
+<p>Read chapter 1 first. The table below summarises each strategy in plain words; the book has the full argument and examples. The right-hand column is the part to keep: where each strategy appears when you sit down with a NeetCode problem.</p>
+<table>
+<tr><th>Strategy (ch 1)</th><th>What it means</th><th>How it shows up in a DSA problem</th></tr>
+<tr><td>Always have a plan</td><td>Know what you'll try next, even if it's a guess. A plan you change beats wandering.</td><td>The 8-step routine <em>is</em> the plan. On Container With Most Water, "brute force first, then find what I can rule out" is a plan before you have any idea.</td></tr>
+<tr><td>Restate the problem</td><td>Say it again in different words. A new phrasing often shows a different route.</td><td>Contains Duplicate restated: "is the number of distinct values less than n?" That is <code>len(set(nums)) &lt; len(nums)</code>.</td></tr>
+<tr><td>Divide the problem</td><td>Split it into parts you can solve one at a time.</td><td>Valid Palindrome splits into "skip non-alphanumerics", "compare case-insensitively" and "walk two ends inward". Solve each, then combine.</td></tr>
+<tr><td>Start with what you know</td><td>Write down the parts you can already do, then look at what's left.</td><td>In 3Sum you already know Two Sum II. Fix one number, and what remains is a Two Sum II call.</td></tr>
+<tr><td>Reduce the problem</td><td>Drop a constraint, solve the easier version, then add the constraint back.</td><td>Longest Consecutive Sequence with the O(n) rule dropped: sort, then scan. That simpler version tells you what "consecutive" looks like in data (section 5).</td></tr>
+<tr><td>Look for analogies</td><td>Ask which problem you've solved that has the same shape.</td><td>Two Sum asks "is T − x in the set?". Contains Duplicate asks "is x in the set?". Same lookup, shifted key.</td></tr>
+<tr><td>Experiment</td><td>Try small inputs on purpose and watch what happens.</td><td>Run Container With Most Water by hand on four heights. You'll see the shorter wall decides the area every time.</td></tr>
+<tr><td>Don't get frustrated</td><td>Frustration wastes the time you need. Stop, step back, switch strategy.</td><td>The 25-minute cap in step 6. When it hits, read only the approach, close it, and write the code yourself. That's a planned exit, and it still teaches you.</td></tr>
+</table>
+<p class="side">You'll notice the strategies overlap. "Reduce the problem" and "divide the problem" both make a big problem smaller. The difference: dividing gives you several parts that all have to be solved, while reducing gives you one easier problem whose answer teaches you how to solve the real one.</p>
+
+<h2>3 · Chapter 2: pure puzzles</h2>
+<p>Chapter 2 works through small puzzles with tight rules: produce some output using only a few simple tools. The puzzles matter less than the move Spraul makes every time. When the full problem is too hard, <strong>remove constraints until it is easy, solve that, then add the constraints back one at a time</strong>. Each version runs and is correct before you touch the next one, so when something breaks, the cause is in the last thing you added.</p>
+<p>Here is an original puzzle in the same spirit. Using only loops, <code>if</code> and printing one row string at a time, print an n × n box with both diagonals drawn in. Use <code>*</code> for ink and <code>.</code> for blank. For n = 5:</p>
+<div class="box mono">*****<br>**.**<br>*.*.*<br>**.**<br>*****</div>
+<p>Staring at that picture doesn't give you the code. So reduce it.</p>
+<p><strong>Version 1: one row.</strong> Drop everything except width. <strong>Version 2: a full square.</strong> Add height: repeat the row n times. <strong>Version 3: a hollow frame.</strong> Now each cell needs a decision, so the row has to be built cell by cell. That forces the key restatement: <em>a cell (r, c) gets ink when some condition on r and c is true</em>.</p>
+<p class="side"><strong>Syntax notes.</strong> <code>"*" * n</code> repeats a string, like JS <code>"*".repeat(n)</code>. <code>"*" if on else "."</code> is Python's ternary, JS <code>on ? "*" : "."</code>. <code>row += ...</code> builds a string; for long strings prefer <code>"".join(parts)</code>.</p>
+<div class="py box" data-py><textarea>n = 4
+
+print("v1: one row")
+print("*" * n)
+
+print("v2: full square")
+for r in range(n):
+    print("*" * n)
+
+print("v3: hollow frame")
+for r in range(n):
+    row = ""
+    for c in range(n):
+        on = r == 0 or r == n - 1 or c == 0 or c == n - 1
+        row += "*" if on else "."
+    print(row)</textarea></div>
+<p>Write version 3 as maths and the rest of the puzzle becomes clear. The picture is a set of cells:</p>
+<div class="box">Ink = {(r, c) : r ∈ {0, n−1} or c ∈ {0, n−1}} &nbsp;&nbsp;(the frame)</div>
+<p>Every extra feature is one more clause joined with "or". The main diagonal is the cells where r = c. <strong>Version 4: frame plus one diagonal.</strong> Predict the output for n = 4 before you run it (type the rows separated by <code> / </code>):</p>
+<div class="py box" data-py data-predict><textarea>n = 4
+for r in range(n):
+    row = ""
+    for c in range(n):
+        on = r == 0 or r == n - 1 or c == 0 or c == n - 1 or r == c
+        row += "*" if on else "."
+    print(row)</textarea></div>
+<p><strong>Version 5: fix it.</strong> This draws the frame and the main diagonal. Add the other diagonal so it prints the n = 5 picture above. Ask yourself which cells it contains, in terms of r, c and n, before you type anything.</p>
+<div class="py box" data-py data-expect="*****&#10;**.**&#10;*.*.*&#10;**.**&#10;*****"><textarea>def box_with_x(n):
+    for r in range(n):
+        row = ""
+        for c in range(n):
+            edge = r == 0 or r == n - 1 or c == 0 or c == n - 1
+            on = edge or r == c
+            row += "*" if on else "."
+        print(row)
+
+box_with_x(5)</textarea></div>
+<p class="side">Hint: on the other diagonal, as r goes up by one, c goes down by one, so r + c stays the same. Check the top-right corner to find the constant.</p>
+<p>That's the whole technique. You never solved "box with an X" directly. You solved "a row", then "a square", then "a frame", and the last two steps were each a single clause. NeetCode problems work the same way: a simpler version you can solve, plus constraints you add back one at a time.</p>
+
+<h2>4 · Your routine, on one card</h2>
+<p>Keep this open while you solve. Tick the boxes as you go on each problem. They reset when you reload.</p>
+<ul class="plan">
+<li><input type="checkbox"><span><strong>1 · Restate</strong> it in your own words. Write 2–3 examples, including edge cases: empty, one element, duplicates, negatives.</span><span class="t">Spraul ch 1</span></li>
+<li><input type="checkbox"><span><strong>2 · Write it as maths.</strong> Inputs and outputs as sets, the relation that links them, and the invariant: what stays true at every step.</span><span class="t">your step</span></li>
+<li><input type="checkbox"><span><strong>3 · Simpler version and analogy.</strong> Drop a constraint and solve that. Ask which solved problem has the same shape.</span><span class="t">Spraul ch 1–2</span></li>
+<li><input type="checkbox"><span><strong>4 · Brute force</strong> aloud, with its time and space.</span><span class="t">routine</span></li>
+<li><input type="checkbox"><span><strong>5 · Name the pattern</strong>, then the optimisation. What does the brute force recompute?</span><span class="t">routine</span></li>
+<li><input type="checkbox"><span><strong>6 · Code it</strong> in a plain editor. 25-minute cap; if stuck, read only the approach, close it, write it yourself.</span><span class="t">ch 1: frustration</span></li>
+<li><input type="checkbox"><span><strong>7 · Trace</strong> your edge cases by hand. State the final complexity.</span><span class="t">ch 1: experiment</span></li>
+<li><input type="checkbox"><span><strong>8 · Log it:</strong> problem, pattern, cue, mistake. Re-solve after 1 day and after 1 week.</span><span class="t">routine</span></li>
+</ul>
+<p>Steps 1 and 3 are Spraul's restate, reduce and analogy strategies, made into fixed steps. Step 2 is yours: treat the problem as a maths statement before it becomes code. It's where you find the invariant, and the invariant is what tells you a shortcut is safe. Spraul's "always have a plan" is the card itself.</p>
+<p class="side">Steps 1–3 take five minutes on paper and feel slow at first. They are the steps that get skipped under pressure, and skipping them is why people code the wrong problem.</p>
+
+<h2>5 · Worked: Longest Consecutive Sequence, all eight steps</h2>
+<p>This one is in your week-2 arrays &amp; hashing set and hasn't been walked through yet. If you'd rather try it cold first, stop here, solve it, then come back and compare.</p>
+<p><strong>1 · Restate and examples.</strong> Given an unsorted list of integers, return the length of the longest run of values that follow each other with no gaps (x, x+1, x+2, …). Positions in the list don't matter, only which values are present. The target is O(n) time. Examples: <code>[10, 5, 12, 3, 11, 4, 2] → 4</code> (the run 2, 3, 4, 5). Edge cases: <code>[] → 0</code>, <code>[7] → 1</code>, duplicates <code>[1, 2, 2, 3] → 3</code>, negatives <code>[-1, -3, 0, -2, 5] → 4</code>.</p>
+<p><strong>2 · Write it as maths.</strong> Let S be the set of distinct values in the input. A run of length k starting at a is {a, a+1, …, a+k−1} ⊆ S. The output is the largest such k, or 0 when S = ∅. Call a ∈ S a <em>start</em> when a − 1 ∉ S. Every maximal run has exactly one start, and the maximal runs split S into disjoint pieces. So the answer is the longest run counted from a start, and the run lengths add up to |S| ≤ n. Invariant: after visiting some starts, <code>best</code> is the length of the longest run among them.</p>
+<p><strong>3 · Simpler version and analogy.</strong> Drop the O(n) rule. If the list were sorted, you'd scan once and count neighbours that differ by exactly 1 (skipping equal ones). That's O(n log n) with the sort, and it shows what a run looks like. Simpler still: "is there a run of length 2?" means "is there an x with x + 1 ∈ S?". Analogy: Contains Duplicate asks "is x in the set?". This problem asks "is x + 1 in the set?" and "is x − 1 in the set?". Same O(1) set lookup, shifted key, just like Two Sum's T − x.</p>
+<p><strong>4 · Brute force aloud.</strong> "For each x, walk up x+1, x+2, … while the value is in the list." Each walk is up to n steps, and each <code>in</code> on a list is an O(n) scan, so this is O(n³) in the worst case with O(1) extra space. Predict what it prints:</p>
+<div class="py box" data-py data-predict><textarea>def longest_brute(nums):
+    best = 0
+    for x in nums:
+        length = 1
+        while x + length in nums:      # scans the list each time
+            length += 1
+        best = max(best, length)
+    return best
+
+print(longest_brute([10, 5, 12, 3, 11, 4, 2]), longest_brute([]), longest_brute([1, 2, 2, 3]))</textarea></div>
+<p><strong>5 · Pattern, then optimisation.</strong> The cue is "exists?" asked over and over, which is arrays &amp; hashing. Put the values in a set and each <code>in</code> drops to O(1). That's O(n²), still too slow: on <code>1, 2, …, n</code> the walk from 1 is n long, the walk from 2 is n − 1, and so on. The brute force recounts the same run from every value inside it. The fix comes straight from step 2: <strong>only start counting at a start</strong>, where x − 1 ∉ S. Every value is then walked over once, inside its own run's count.</p>
+<p><strong>6 · Code it.</strong></p>
+<p class="side"><strong>Syntax notes.</strong> <code>set(nums)</code> is JS <code>new Set(nums)</code>, and <code>x in s</code> is <code>s.has(x)</code>. <code>continue</code> skips to the next iteration, as in JS.</p>
+<div class="py box" data-py><textarea>def longest_consecutive(nums):         # O(n) time, O(n) space
+    s = set(nums)
+    best = 0
+    for x in s:
+        if x - 1 in s:
+            continue                   # x is inside a run, not at its start
+        length = 1
+        while x + length in s:
+            length += 1
+        best = max(best, length)
+    return best
+
+print(longest_consecutive([10, 5, 12, 3, 11, 4, 2]))
+print(longest_consecutive([]), longest_consecutive([7]), longest_consecutive([1, 2, 2, 3]))
+print(longest_consecutive([-1, -3, 0, -2, 5]))</textarea></div>
+<p class="side">Loop over <code>s</code>, not <code>nums</code>. With <code>nums = [1] * 10000 + [2]</code>, looping over <code>nums</code> would visit the start 1 ten thousand times and walk its run each time.</p>
+<p><strong>7 · Trace by hand.</strong> For <code>[10, 5, 12, 3, 11, 4, 2]</code>, S = {2, 3, 4, 5, 10, 11, 12}. Traced in input order (Python may visit the set in a different order; the answer is the same, because each value's row doesn't depend on the others):</p>
+<table>
+<tr><th>x</th><th>x − 1 in S?</th><th>action</th><th>length</th><th>best after</th></tr>
+<tr><td>10</td><td>9: no</td><td>start: walk 11 ✓, 12 ✓, 13 ✗</td><td>3</td><td>3</td></tr>
+<tr><td>5</td><td>4: yes</td><td>skip</td><td>-</td><td>3</td></tr>
+<tr><td>12</td><td>11: yes</td><td>skip</td><td>-</td><td>3</td></tr>
+<tr><td>3</td><td>2: yes</td><td>skip</td><td>-</td><td>3</td></tr>
+<tr><td>11</td><td>10: yes</td><td>skip</td><td>-</td><td>3</td></tr>
+<tr><td>4</td><td>3: yes</td><td>skip</td><td>-</td><td>3</td></tr>
+<tr><td>2</td><td>1: no</td><td>start: walk 3 ✓, 4 ✓, 5 ✓, 6 ✗</td><td>4</td><td>4</td></tr>
+</table>
+<p>Two starts, and the walks covered 3 + 4 = 7 = |S| values. Edge cases: empty gives an empty loop and 0. One element is its own start, length 1. Duplicates collapse in the set, so <code>[1, 2, 2, 3]</code> has one run of 3. Negatives change nothing, since −1 − 1 = −2 is just another key. <strong>Final complexity:</strong> building the set is O(n). The outer loop is |S| ≤ n iterations of O(1) checks, and the inner walks add up to |S| in total. O(n) time, O(n) space.</p>
+<p class="side">Why isn't a <code>while</code> inside a <code>for</code> automatically O(n²)? Count the total work across all iterations. That counting argument (each value walked once overall) is <a href="../../python/reference/glossary.html#amortised">amortised analysis</a>, and it came from the maths in step 2.</p>
+<p><strong>8 · Log it.</strong> One row in <a href="../log.md">../log.md</a>: <em>Longest Consecutive Sequence · arrays &amp; hashing (set) · "unsorted, O(n), consecutive values" · e.g. "counted from every value, O(n²)" · 20 min</em>.</p>
+<p><strong>Fix it.</strong> The starter below counts how many steps the inner walks take on the message ids 1 to 1000. It's correct but recounts every run from every value inside it. Add the start check so the step count drops to 999 and it prints <code>(1000, 999)</code>:</p>
+<div class="py box" data-py data-expect="(1000, 999)"><textarea>def longest_counted(nums):
+    s = set(nums)
+    best, steps = 0, 0
+    for x in s:
+        length = 1
+        while x + length in s:
+            length += 1
+            steps += 1
+        best = max(best, length)
+    return best, steps
+
+ids = list(range(1, 1001))
+print(longest_counted(ids))</textarea></div>
+<p class="side">Before the fix it prints 499500 steps: 999 + 998 + … + 1 = n(n−1)/2. Same answer, roughly 500 times the work. The output alone wouldn't tell you the code is slow. Counting the steps does.</p>
+
+<h2>6 · Practice: steps 1–3 without code</h2>
+<p>For each problem, write steps 1, 2 and 3 on paper or in a plain text file. Don't code. Ten minutes each. Then open the model answer and compare. Yours can differ from it. Check that yours gives you a relation, an invariant and a simpler problem you could actually solve.</p>
+
+<p><strong>a. <a href="https://neetcode.io/problems/three-integer-sum">3Sum</a>.</strong></p>
+<details class="box"><summary>Model answer: 3Sum</summary>
+<p><strong>1 · Restate.</strong> Given a list of integers, return every distinct triplet of <em>values</em> that sums to 0, with three different positions used. The same triplet must not appear twice. Examples: <code>[-2, 0, 1, 1, 2] → [[-2, 0, 2], [-2, 1, 1]]</code>. Edge cases: fewer than three numbers gives <code>[]</code>, <code>[0, 0, 0, 0] → [[0, 0, 0]]</code> (reported once), all positive gives <code>[]</code>.</p>
+<p><strong>2 · Maths.</strong> Sort so a<sub>0</sub> ≤ … ≤ a<sub>n−1</sub>. Find all value triples (a<sub>i</sub>, a<sub>j</sub>, a<sub>k</sub>) with i &lt; j &lt; k and a<sub>i</sub> + a<sub>j</sub> + a<sub>k</sub> = 0, as a <em>set</em> of triples. Fix i and the relation becomes a<sub>j</sub> + a<sub>k</sub> = −a<sub>i</sub> on the sorted suffix after i. Invariant for each fixed i: every pair that sums to −a<sub>i</sub> and hasn't been reported lies inside [l, r]. The output is a set, so equal values in the same slot must be skipped.</p>
+<p><strong>3 · Simpler and analogy.</strong> Simpler: fix the first number by hand. With −2 fixed, find pairs in <code>[0, 1, 1, 2]</code> summing to 2. That's exactly Two Sum II (0002) with target −a<sub>i</sub>. The full problem is n calls of it: O(n²), plus O(n log n) for the sort. Then add the "no duplicates" constraint back last: after sorting, duplicates sit next to each other, so skip a value equal to its left neighbour.</p>
+</details>
+
+<p><strong>b. <a href="https://neetcode.io/problems/max-water-container">Container With Most Water</a>.</strong></p>
+<details class="box"><summary>Model answer: Container With Most Water</summary>
+<p><strong>1 · Restate.</strong> Wall heights h<sub>0</sub> … h<sub>n−1</sub> stand at positions 0 … n−1. Pick two walls. The water they hold is the gap between them times the shorter wall. Return the largest amount. Examples: <code>[1, 3, 2, 5, 2, 4] → 12</code> (walls at 1 and 5: width 4 × height 3). Edge cases: two walls <code>[4, 4] → 4</code>, a zero wall <code>[0, 9] → 0</code>, all equal <code>[3, 3, 3, 3] → 9</code>.</p>
+<p><strong>2 · Maths.</strong> Maximise A(i, j) = (j − i) · min(h<sub>i</sub>, h<sub>j</sub>) over 0 ≤ i &lt; j &lt; n. Invariant: the best pair is either already recorded or lies inside [l, r]. If h<sub>l</sub> ≤ h<sub>r</sub>, every pair (l, k) with l &lt; k &lt; r has smaller width and height at most h<sub>l</sub>, so A(l, k) ≤ A(l, r). Index l can't beat what you just recorded, so drop it.</p>
+<p><strong>3 · Simpler and analogy.</strong> Simpler: all walls the same height h. Then only width matters and the answer is (n − 1) · h, the two ends. That tells you to start at the ends and work inward. Analogy: Two Sum II, where one comparison rules out a whole row of pairs and moves one pointer. Here the comparison is "which wall is shorter?".</p>
+</details>
+
+<h2>7 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. You solve a problem on sorted input first, then ask what the sort bought you. Which strategy is that?</p>
+<label>Look for an analogy</label>
+<label>Restate the problem</label>
+<label>Reduce the problem</label>
+<label>Divide the problem</label>
+<div class="why">You dropped a constraint (unsorted input) to get an easier problem, and that version teaches you how to solve the real one.</div></div>
+
+<div class="q" data-answer="0"><p>2. Longest Consecutive Sequence has a <code>while</code> inside a <code>for</code>. Why is it still O(n)?</p>
+<label>Each value gets walked over only once overall</label>
+<label>The set makes every inner loop take O(1)</label>
+<label>Python stops the while loop after n steps</label>
+<label>The outer loop runs over the sorted values</label>
+<div class="why">Walks begin only at starts, and the runs split S into disjoint pieces, so the walks add up to |S| ≤ n steps in total.</div></div>
+
+<div class="q" data-answer="3"><p>3. What does step 2, "write it as maths", give you that step 1 doesn't?</p>
+<label>A faster brute force to say aloud</label>
+<label>The examples and edge cases to trace</label>
+<label>The name of the pattern to use</label>
+<label>The invariant that makes a shortcut safe</label>
+<div class="why">Step 1 makes sure you're solving the right problem. Step 2 states the relation and the invariant, like "a run has exactly one start", which is what justifies skipping work.</div></div>
+
+<div class="q" data-answer="1"><p>4. In the box puzzle, why add one clause at a time and run each version?</p>
+<label>Python needs each clause on its own line</label>
+<label>A new bug can only be in the last clause</label>
+<label>The shape prints faster with fewer clauses</label>
+<label>Spraul's rules forbid writing several clauses</label>
+<div class="why">Every earlier version already ran correctly, so if the output breaks, the clause you just added is the cause.</div></div>
+
+<div class="q" data-answer="2"><p>5. It's minute 25 and you're stuck on 3Sum. What does the routine say to do?</p>
+<label>Keep going until you get it alone</label>
+<label>Watch the full solution and copy it</label>
+<label>Read only the approach, then write it yourself</label>
+<label>Skip it and move to the next problem</label>
+<div class="why">That's "don't get frustrated" turned into a rule: a planned exit that still makes you write the code from your own understanding.</div></div>
+
+<h2>What next</h2>
+<p>From now on, every problem goes through the card in section 4. Finish your week-2 problems with it, starting with Longest Consecutive Sequence from memory in a plain editor (you've read the solution, so log it as a re-solve). Next week's reading is chapter 3, on arrays, beside sliding window.</p>
+<div class="box"><strong>Primary source:</strong> V. Anton Spraul, <em>Think Like a Programmer: An Introduction to Creative Problem Solving</em> (No Starch Press, 2012), chapters 1 and 2. If you only have time for one, read chapter 1 closely and skim chapter 2's puzzles and watch how each one gets reduced. Skim the C++.</div>
+<p class="side">Stuck on a model answer that doesn't match yours? Ask your teacher in the terminal whether your invariant is right. There's often more than one valid one.</p>
+<nav class="foot"><a href="../lessons/0002-two-pointers.html">← 0002 Two pointers</a><a href="../index.html">DSA index</a><span>Next: ch 3, Solving problems with arrays (week 3)</span></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

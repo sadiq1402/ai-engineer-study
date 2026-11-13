@@ -1,0 +1,29 @@
+{
+  "0-1-python-for-ai-engineering": [
+    ["python/lessons/0001-names-and-objects.html", "Python 0001 Names and objects"],
+    ["python/lessons/0002-mutability-and-aliasing.html", "Python 0002 Mutability and aliasing"],
+    ["python/lessons/0006-core-types.html", "Python 0006 Core types"],
+    ["python/lessons/0007-control-flow-and-comprehensions.html", "Python 0007 Control flow and comprehensions"]
+  ],
+  "week-1-groundwork": [
+    ["python/lessons/0003-big-o.html", "Big-O, time and space"],
+    ["python/lessons/0004-python-cost-model.html", "Python's cost model"],
+    ["python/lessons/0005-python-toolkit.html", "The Python toolkit"]
+  ],
+  "arrays-hashing": [["dsa/lessons/0001-arrays-and-hashing.html", "DSA 01 Arrays and hashing"]],
+  "two-pointers": [["dsa/lessons/0002-two-pointers.html", "DSA 02 Two pointers"]],
+  "tlap-2": [["dsa/reading/0001-strategies-and-puzzles.html", "Reading 01 Strategies and puzzles"]],
+  "maths-2": [["maths/lessons/0001-notation-and-foundations.html", "Maths 01 Notation and foundations"]],
+  "1-1-what-an-llm-is": [["lessons/0001-what-an-llm-is.html", "LLM 0001 What an LLM is"]],
+  "1-2-tokenization": [["lessons/0002-tokenization.html", "LLM 0002 Tokenization"]],
+  "1-3-inside-the-model": [["lessons/0003-inside-the-model.html", "LLM 0003 Inside the model"]],
+  "1-4-how-llms-learn": [["lessons/0004-how-llms-learn.html", "LLM 0004 How LLMs learn"]],
+  "1-5-inference": [["lessons/0005-inference.html", "LLM 0005 Inference"]],
+  "1-6-sampling": [["lessons/0006-sampling.html", "LLM 0006 Sampling"]],
+  "1-7-reasoning-models-and-test-time-compute": [["lessons/0007-reasoning-models.html", "LLM 0007 Reasoning models"]],
+  "1-8-context-window": [["lessons/0008-context-window.html", "LLM 0008 The context window"]],
+  "1-9-capabilities-and-failure-modes": [["lessons/0009-capabilities-and-failures.html", "LLM 0009 Capabilities and failures"]],
+  "1-10-model-landscape": [["lessons/0010-model-landscape.html", "LLM 0010 The model landscape"]],
+  "1-11-benchmarks-and-leaderboards": [["lessons/0011-benchmarks.html", "LLM 0011 Benchmarks"]],
+  "1-12-choosing-a-model": [["lessons/0012-choosing-a-model.html", "LLM 0012 Choosing a model"]]
+}

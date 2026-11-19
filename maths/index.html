@@ -1,35 +1,25 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Maths for ML</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
-<div class="kicker">Course</div><h1>Maths for machine learning, from the books</h1>
-<p class="lede">The maths behind embeddings, fine-tuning, training loss and evals, learned from the beginning. Each lesson sits beside one book chapter: it connects the chapter to LLM work and tests you on it. Code runs in your browser, numpy included.</p>
-<div class="box"><strong>The books do the teaching.</strong> Read the chapter first, then open the lesson.
+<div class="kicker">Course</div><h1>Maths for machine learning: what interviews ask</h1>
+<p class="lede">Before the job switch, maths covers only what AI-engineer interviews probe: the geometry behind embeddings, enough SVD to explain LoRA, the metrics behind evals, the loss behind training, and the statistics behind "is B really better than A?". Each lesson sits beside one book section and ends on the interview question it answers. Code runs in your browser, numpy included.</p>
+<div class="box"><strong>The books do the teaching.</strong> Read the section first, then open the lesson.
 <ul>
 <li><strong>MML:</strong> Deisenroth, Faisal and Ong, <em>Mathematics for Machine Learning</em> (Cambridge, 2020). Free PDF at <a href="https://mml-book.github.io/">mml-book.github.io</a>.</li>
 <li><strong>AoS:</strong> Larry Wasserman, <em>All of Statistics</em> (Springer, 2004).</li>
-<li><strong>HOML:</strong> Aurélien Géron, <em>Hands-On Machine Learning</em> (O'Reilly). The hands-on half: after the theory, you apply it in Scikit-Learn and PyTorch.</li>
+<li><strong>HOML:</strong> Aurélien Géron, <em>Hands-On Machine Learning</em> (O'Reilly), ch 3.</li>
 </ul>
-Each week: read (2 h), exercises by hand (1 h), numpy (1 h). A chapter is done when you can explain its main idea aloud in two minutes and solve three exercises without looking.</div>
+About 1 hour a week: read the section, work two exercises by hand, say the idea aloud. A row is done when you can explain its main idea in two minutes and answer its interview question without notes.</div>
 <table>
-<tr><th>Lesson</th><th>Reading</th><th>Week</th></tr>
-<tr><td class="mono">M01</td><td><a href="lessons/0001-notation-and-foundations.html">Foundations check: functions, logs, Σ and Π, sets, derivatives</a> · MML ch 1</td><td class="mono">2</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>MML ch 2 Linear algebra: vectors, matrices, linear systems, basis, rank</td><td class="mono">3–4</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>MML ch 3 Analytic geometry: norms, inner products, angles, projections</td><td class="mono">5</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>MML ch 4 Matrix decompositions: eigenvalues, SVD, low-rank approximation</td><td class="mono">6–7</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>HOML ch 3, performance measures: precision, recall, F1, ROC (for evals)</td><td class="mono">7–8</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>MML ch 5 Vector calculus: gradients, Jacobians, backprop</td><td class="mono">8–9</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>AoS ch 1–3: probability, random variables, expectation, variance</td><td class="mono">10</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>MML ch 6 Probability and distributions; entropy, cross-entropy, KL</td><td class="mono">11</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>MML ch 7 Continuous optimization: gradient descent, SGD, convexity</td><td class="mono">12</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>AoS ch 6–8: inference, the bootstrap</td><td class="mono">13</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>AoS ch 9; MML ch 8; HOML ch 1–2: maximum likelihood, data splits, an end-to-end project</td><td class="mono">14</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>AoS ch 10 Hypothesis testing: p-values, multiple testing</td><td class="mono">15</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>MML ch 9 + AoS ch 13; HOML ch 4: linear and logistic regression, training models</td><td class="mono">16</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>MML ch 10 PCA; HOML ch 8 Dimensionality reduction</td><td class="mono">17</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>MML ch 11; HOML ch 9: clustering with k-means, DBSCAN, Gaussian mixtures, EM</td><td class="mono">18</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>HOML ch 6–7 (Light): trees and ensembles</td><td class="mono">19</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>MML ch 12 SVMs + AoS ch 22; HOML ch 3 and 5: classification</td><td class="mono">20</td></tr>
-<tr style="color:var(--muted)"><td class="mono">next</td><td>Revision: re-derive the key results from memory (the GPT capstone is in the from-scratch track)</td><td class="mono">21–22</td></tr>
+<tr><th>Lesson</th><th>Reading</th><th>Interview question</th><th>Week</th></tr>
+<tr><td class="mono">M01</td><td><a href="lessons/0001-notation-and-foundations.html">Foundations check: functions, logs, Σ and Π, sets, derivatives</a> · MML ch 1</td><td>The notation everything after uses</td><td class="mono">2</td></tr>
+<tr style="color:var(--muted)"><td class="mono">next</td><td>MML ch 2, vectors, matrices and matrix multiplication only</td><td>What is an embedding, as a shape?</td><td class="mono">3–4</td></tr>
+<tr style="color:var(--muted)"><td class="mono">next</td><td>MML ch 3 Analytic geometry: norms, inner products, cosine similarity, projections</td><td>Why cosine and not Euclidean distance for vector search?</td><td class="mono">5</td></tr>
+<tr style="color:var(--muted)"><td class="mono">next</td><td>MML ch 4.5 SVD and low-rank approximation, intuition only</td><td>How does LoRA cut trainable parameters?</td><td class="mono">6</td></tr>
+<tr style="color:var(--muted)"><td class="mono">next</td><td>HOML ch 3, performance measures: precision, recall, F1, ROC</td><td>How do you score an LLM judge or a guardrail classifier?</td><td class="mono">7–8</td></tr>
+<tr style="color:var(--muted)"><td class="mono">next</td><td>Entropy, cross-entropy, KL, perplexity (supplement)</td><td>What loss does an LLM train on? What does the KL penalty do?</td><td class="mono">11</td></tr>
+<tr style="color:var(--muted)"><td class="mono">next</td><td>AoS ch 8 The bootstrap</td><td>Your eval score went from 81% to 84%. Is that real?</td><td class="mono">13</td></tr>
+<tr style="color:var(--muted)"><td class="mono">next</td><td>AoS ch 10 Hypothesis testing</td><td>How would you A/B test two prompts?</td><td class="mono">15</td></tr>
 </table>
-<p class="side">Lessons unlock one week at a time. The full plan, with what each chapter unlocks, is Track D in <a href="../syllabus.md">syllabus.md</a>.</p>
+<p class="side">Lessons unlock one week at a time. The full plan is Track D in <a href="../syllabus.md">syllabus.md</a>. The complete MML, All of Statistics and HOML track (vector calculus, optimization, MLE, PCA, clustering, classical ML) is kept unchanged under "After the switch" in the same file.</p>
 <h2>Reference</h2><p><a href="https://mml-book.github.io/">MML book site</a> · <a href="../python/index.html">Python course</a> · <a href="../dsa/index.html">DSA course</a> · <a href="../index.html">LLM Foundations</a></p>
 </main></body></html>

@@ -14,10 +14,10 @@
 - **Wasserman, *All of Statistics* (Springer, 2004)**: primary source for probability, inference, the bootstrap, MLE, hypothesis testing, Bayesian inference, classification. Learner owns it.
 - Supplements (only where the books are thin): entropy, cross-entropy and KL: Bishop, *Pattern Recognition and Machine Learning* §1.6 "Information Theory". Visual intuition: 3Blue1Brown, *Essence of Linear Algebra* and *Essence of Calculus* playlists.
 
-- **Aurélien Géron, *Hands-On Machine Learning* (O'Reilly; Scikit-Learn & PyTorch edition 2025, Keras & TensorFlow edition 2022)**: hands-on half of the ML weeks: metrics (ch 3) in weeks 7–8, then ch 1–9 in weeks 14–20, neural networks in weeks 21–22, transformers after the switch. Main source for clustering (ch 9). Learner owns it.
+- **Aurélien Géron, *Hands-On Machine Learning* (O'Reilly; Scikit-Learn & PyTorch edition 2025, Keras & TensorFlow edition 2022)**: metrics (ch 3) in weeks 7–8 before the switch; the rest of ch 1–9, neural networks and transformers are in the full maths track after the switch. Main source for clustering (ch 9). Learner owns it.
 
-## From scratch (Track E)
-- **Andrej Karpathy, *Neural Networks: Zero to Hero*** (free videos): https://karpathy.ai/zero-to-hero.html. Primary source for Track E: micrograd, makemore 1–5, Let's build GPT, the tokenizer, reproducing GPT-2.
+## From scratch (after the switch)
+- **Andrej Karpathy, *Neural Networks: Zero to Hero*** (free videos): https://karpathy.ai/zero-to-hero.html. Primary source for the from-scratch track: micrograd, makemore 1–5, Let's build GPT, the tokenizer, reproducing GPT-2.
 - Code to compare against after your own rebuild: https://github.com/karpathy/micrograd · https://github.com/karpathy/makemore · https://github.com/karpathy/nanoGPT · https://github.com/karpathy/minbpe
 - Papers: Rumelhart et al. 1986, "Learning representations by back-propagating errors" (Nature) · Bengio et al. 2003, "A Neural Probabilistic Language Model" (JMLR) · Ioffe & Szegedy 2015, https://arxiv.org/abs/1502.03167 · van den Oord et al. 2016 (WaveNet), https://arxiv.org/abs/1609.03499 · Radford et al. 2019, "Language Models are Unsupervised Multitask Learners" (GPT-2). Vaswani 2017 and Sennrich 2016 are listed above.
 

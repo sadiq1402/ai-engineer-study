@@ -8,14 +8,14 @@
 <p class="side"><strong>Notation note:</strong> MML prints scalars in italics (<em>x</em>), vectors in bold lowercase (<b>x</b>) and matrices in bold uppercase (<b>A</b>). This page does the same. When a symbol is new to you, look it up in the book's Table of Symbols in the front matter, before chapter 1. Keep that page bookmarked all term.</p>
 
 <h2>1 · How to work this track</h2>
-<p>The books teach. These pages connect each chapter to LLM work and test you on it. Every week of Track D has the same three steps, in this order:</p>
+<p>The books teach. These pages connect each reading to LLM work and test you on it. Before the job switch, Track D is about 1 hour a week and covers only what AI-engineer interviews ask; the full chapter-by-chapter track comes after the switch. Each week has the same three steps, in this order:</p>
 <table>
 <tr><th>Step</th><th>Time</th><th>What you do</th></tr>
-<tr><td>Read</td><td>2 h</td><td>One pass to see the headings and the shape of the argument. A second pass with a pencil. At every definition, stop and write one example and one non-example in your notebook.</td></tr>
-<tr><td>By hand</td><td>1 h</td><td>Exercises on paper, without a computer. Writing the steps out is how the notation becomes yours.</td></tr>
-<tr><td>numpy</td><td>1 h</td><td>Code the chapter's main idea in numpy and check it against your hand answers.</td></tr>
+<tr><td>Read</td><td>30 min</td><td>One pass to see the headings and the shape of the argument, then a second pass with a pencil on the parts the lesson points to. At every definition, write one example and one non-example in your notebook.</td></tr>
+<tr><td>By hand</td><td>20 min</td><td>Two exercises on paper, without a computer. Writing the steps out is how the notation becomes yours.</td></tr>
+<tr><td>Say it</td><td>10 min</td><td>Explain the idea aloud in two minutes, then answer the interview question the lesson ends on. The in-page numpy cells are optional checks.</td></tr>
 </table>
-<p>The order matters. If you code first, numpy hides the maths behind one function call. If you skip the hand step, you can follow a proof but can't produce one in an interview.</p>
+<p>The order matters. If you code first, numpy hides the maths behind one function call. If you skip the hand step, you can follow an argument but can't produce one in an interview.</p>
 <p class="side">This week's plan: read MML chapter 1 (it's short, so allow 30 minutes), then work through this page from section 2 to the done bar. Chapter 1 has no exercises of its own, so section 10 gives you some.</p>
 
 <h2>2 · MML chapter 1 in your own words</h2>
@@ -25,7 +25,7 @@
 <li>A <strong>model</strong> is a <strong>function</strong> from inputs to outputs, or later in the book a probability distribution over data. An LLM is both: a function from a token sequence to a probability for every possible next token.</li>
 <li><strong>Learning</strong> means <strong>finding parameters</strong>. The model has adjustable numbers (weights). Training searches for the weights that make the model fit the training data, measured by a loss, and that still work on data it hasn't seen. That search is <em>optimisation</em>.</li>
 </ul>
-<p><strong>Two ways to read the book (MML §1.2).</strong> Part I (chapters 2 to 7) is the maths: linear algebra, analytic geometry, matrix decompositions, vector calculus, probability, and optimisation. Part II (chapters 8 to 12) uses that maths for four classic ML problems, which the book calls pillars. You can read bottom-up (foundations first) or top-down (start from a problem and drill down when you get stuck). This plan reads bottom-up, with AoS slotted in for statistics. Here is how Part I feeds Part II, and where you'll use it:</p>
+<p><strong>Two ways to read the book (MML §1.2).</strong> Part I (chapters 2 to 7) is the maths: linear algebra, analytic geometry, matrix decompositions, vector calculus, probability, and optimisation. Part II (chapters 8 to 12) uses that maths for four classic ML problems, which the book calls pillars. You can read bottom-up (foundations first) or top-down (start from a problem and drill down when you get stuck). Before the switch this plan reads only the parts of chapters 2–4 that interviews ask about, plus a few statistics sections from AoS; the rest of the book is read bottom-up after the switch. Here is how Part I feeds Part II, and where you'll use it:</p>
 <table>
 <tr><th>Part I chapter</th><th>Used in Part II for</th><th>Where you meet it at work</th></tr>
 <tr><td>2 Linear algebra</td><td>every model: data as matrices</td><td>embeddings, weight matrices</td></tr>
@@ -35,7 +35,7 @@
 <tr><td>6 Probability</td><td>density estimation (ch 11), regression</td><td>next-token probabilities, cross-entropy loss</td></tr>
 <tr><td>7 Optimisation</td><td>training in chs 9 to 12</td><td>optimisers and learning rates in fine-tuning</td></tr>
 </table>
-<p><strong>Exercises (MML §1.3).</strong> The book's exercises are mostly pen-and-paper in Part I, with programming tutorials on the book's website for Part II. That matches the weekly rhythm above.</p>
+<p><strong>Exercises (MML §1.3).</strong> The book's exercises are mostly pen-and-paper in Part I, with programming tutorials on the book's website for Part II. The weekly rhythm above uses the pen-and-paper ones.</p>
 <p class="side">Try it now, before reading on: close the book and say the three nouns and what each one becomes, out loud. If you can't, skim §1.1 again. That is the core of the done bar.</p>
 
 <h2>3 · Functions: a mapping with a type signature</h2>
@@ -274,7 +274,7 @@ print(scores.mean().round(2), (q @ d).round(2), np.exp(log_p.sum()).round(2))</t
 If either one fails, reread the matching section here and try again tomorrow, before starting chapter 2.</div>
 
 <h2>Go deeper</h2>
-<div class="box"><strong>Primary source:</strong> MML chapter 1 (§1.1 to §1.3) and the Table of Symbols in the front matter, from <a href="https://mml-book.github.io/">mml-book.github.io</a>. Then skim the contents of chapter 2 so next week's reading has a map.</div>
+<div class="box"><strong>Primary source:</strong> MML chapter 1 (§1.1 to §1.3) and the Table of Symbols in the front matter, from <a href="https://mml-book.github.io/">mml-book.github.io</a>. Then skim the headings of chapter 2 so next week's reading (vectors, matrices and matrix multiplication) has a map.</div>
 <p class="side">Questions, such as "why does the chain rule multiply?" or "when is ln better than log<sub>2</sub>?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="../index.html">← Maths course</a><a href="https://mml-book.github.io/">MML book</a><span>Next: M02 MML ch 2 Linear algebra</span></nav>
+<nav class="foot"><a href="../index.html">← Maths course</a><a href="https://mml-book.github.io/">MML book</a><span>Next: M02 MML ch 2 Vectors and matrices</span></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

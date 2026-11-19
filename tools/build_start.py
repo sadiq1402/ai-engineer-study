@@ -11,7 +11,7 @@ SYLLABUS = ROOT / "syllabus.md"
 LESSON_MAP = ROOT / "lesson-map.json"
 OUT = ROOT / "start.html"
 
-START = datetime.date(2026, 11, 10)
+START = datetime.date(2026, 11, 17)
 WEEKS = 22
 APPLY_WEEK = 9
 
@@ -30,7 +30,8 @@ COURSE_DIRS = [
 ]
 
 # Headings with checkboxes that are habits or projects, not lesson topics.
-NOT_TOPICS = ("a-coding-without-ai", "revision-rhythm", "e-from-scratch-karpathy-s-neural-networks-zero-to-hero")
+NOT_TOPICS = ("a-coding-without-ai", "revision-rhythm", "from-scratch-karpathy-s-neural-networks-zero-to-hero-about-4",
+              "15-0-applications-and-the-readiness-gate", "smaller-items")
 
 
 def wdate(w):
@@ -173,10 +174,10 @@ def build():
             h3_weeks = parse_weeks(s[4:], phase_weeks) or section_weeks
             weeks = h3_weeks
             m = re.match(r"^9\.(\d+)", s[4:])
-            if section.startswith("AI system design") and m:
-                weeks = (8 + int(m.group(1)),) * 2  # one design topic per weekly session
+            if section.startswith("AI system design") and m and not parse_weeks(s[4:]):
+                weeks = (6 + int(m.group(1)),) * 2  # one design topic per week, 9.1 in week 7
             if section.startswith("Phase 6") and h3_weeks == section_weeks:
-                weeks = (18, 22)  # unscheduled Phase 6 reading goes in the capstone weeks
+                weeks = (14, 16)  # unscheduled Phase 6 reading goes in the capstone weeks
             start_unit(s[4:], weeks, "h3")
             i += 1
             continue
@@ -294,19 +295,17 @@ def build():
             problems.append(f"not in lesson-map.json: {rel}")
 
     rows = [
-        ("Phase 0", "SE fundamentals", 1, 2, "c1", "Phase 0"),
+        ("Phase 0", "SE fundamentals, Python", 1, 5, "c1", "Phase 0"),
         ("Phase 1", "LLM 101, APIs, prompting", 1, 2, "c1", "Phase 1"),
-        ("Phase 2", "Evals & observability", 3, 8, "c2", "Phase 2"),
+        ("Phase 2", "Evals + agent core", 3, 8, "c2", "Phase 2"),
         ("Phase 3", "RAG", 6, 12, "c3", "Phase 3"),
-        ("Phase 4", "Agents, context, security", 11, 17, "c4", "Phase 4"),
-        ("Phase 5", "Multimodal & voice", 15, 21, "c5", "Phase 5"),
-        ("Phase 6", "LLMOps, threaded", 3, 22, "c6", "Phase 6"),
-        ("Design", "AI system design, weekly", 9, 17, "c7", "AI system design"),
-        ("Interview", "Interview prep", 9, 22, "c8", "Interview prep"),
-        ("Track B", "DSA · NeetCode 150", 1, 22, "c9", "b-dsa-neetcode-150-3-4-sessions-a-week"),
-        ("Track B", "Think Like a Programmer", 2, 10, "c9", "b-dsa-neetcode-150-3-4-sessions-a-week"),
-        ("Track D", "Maths · MML, AoS, HOML", 2, 22, "cm", "d-maths-for-ml-from-the-books-about-4-hours-a-week"),
-        ("Track E", "From scratch · micrograd → GPT", 9, 22, "c4", "e-from-scratch-karpathy-s-neural-networks-zero-to-hero"),
+        ("Phase 4", "Agents, context, security", 9, 15, "c4", "Phase 4"),
+        ("Phase 5", "Voice agents", 13, 16, "c5", "Phase 5"),
+        ("Phase 6", "LLMOps, threaded", 3, 16, "c6", "Phase 6"),
+        ("Design", "AI, classic & low-level design", 7, 16, "c7", "AI system design"),
+        ("Interview", "Applications & interview prep", 9, 22, "c8", "Interview prep"),
+        ("Track B", "DSA · NeetCode", 1, 22, "c9", "b-dsa-neetcode-150-3-4-sessions-a-week"),
+        ("Track D", "Maths · interview essentials", 2, 15, "cm", "d-maths-for-ml-only-what-interviews-ask-about-1-hour-a-week"),
     ]
 
     def anchor(ref):
@@ -490,10 +489,10 @@ dialog button.primary {{ background: var(--accent); border-color: var(--accent);
   <h1>Study Dashboard</h1>
   <p class="lede">The whole 22-week plan in one place. Work from <b>This week</b>, tick items as you finish them, and open a topic's lesson. When a topic has no lesson yet, press <b>Prepare lesson</b> and paste the copied prompt into Claude Code in this folder.</p>
   <div class="facts">
-    <span>Start <b>Tue 10 Nov 2026</b></span>
-    <span>End <b>Mon 12 Apr 2027</b></span>
+    <span>Start <b>Tue 17 Nov 2026</b></span>
+    <span>End <b>Mon 19 Apr 2027</b></span>
     <span>Now <b id="now-wk">week 1</b></span>
-    <span>Applications from <b>5 Jan 2027</b> (week 9)</span>
+    <span>Applications from <b>12 Jan 2027</b> (week 9)</span>
     <span><b>{n_ready}</b> of <b>{n_topics}</b> topics have lessons</span>
     <span>Week plans {week_pages}</span>
     <span><a href="index.html">LLM</a> · <a href="python/index.html">Python</a> · <a href="dsa/index.html">DSA</a> · <a href="maths/index.html">Maths</a></span>

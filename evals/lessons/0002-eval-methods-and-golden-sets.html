@@ -1,0 +1,212 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eval Methods and Golden Sets</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Evals · Lesson 0002 · 7.2</div>
+<h1>Use code when a rule can decide, a judge when meaning decides, and humans to check both</h1>
+<p class="lede"><a href="0001-why-evals.html">Lesson 0001</a> ended with failure notes and draft criteria. A criterion is only useful once something can apply it to every trace, and there are three kinds of "something": code, an LLM judge and a person. This lesson covers what each is good at, the difference between checking against a known answer and checking an output on its own terms, when you need a golden dataset, and how to match the method to the behaviour. Then you pick methods for six behaviours and write five deterministic checks in Python.</p>
+<div class="box win"><strong>Your win:</strong> given a behaviour of a voice agent or RAG system, you can say what kind it is, which method scores it, whether it needs a golden dataset, and, for the code-checkable ones, you can write the check as a function over a transcript.</div>
+
+<h2>1 · Three ways to score</h2>
+<p>A <em>grader</em> is, in Anthropic's words, "logic that scores some aspect of the agent's performance". Their article lists three types and their trade-offs. <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">[Anthropic, <em>Demystifying evals for AI agents</em>]</a></p>
+<table>
+<tr><th>Method</th><th>Strengths</th><th>Weaknesses</th></tr>
+<tr><td><strong>Programmatic</strong> (code-based)</td><td>Fast, cheap, objective, reproducible</td><td>Brittle to valid variations; lacks nuance</td></tr>
+<tr><td><strong>LLM-as-judge</strong> (model-based)</td><td>Flexible, scalable, captures nuance</td><td>Non-deterministic, costs more than code, needs calibration against humans</td></tr>
+<tr><td><strong>Human</strong></td><td>"Gold standard quality"</td><td>Expensive and slow</td></tr>
+</table>
+<p>The order to reach for them follows from the table. Husain's FAQ: "Use a code-based eval when an objective rule can identify the failure." and "Use an LLM judge when the failure requires human judgment." Do not build an automated evaluator for every failure you find: fix obvious gaps in the prompt first, use cheap code checks where possible, and keep LLM judges for persistent, subjective problems. <a href="https://hamel.dev/blog/posts/evals-faq/">[Husain, <em>AI Evals: Everything You Need to Know</em>]</a></p>
+<p>Two rules for judges. First, make the judge a classifier that returns Pass or Fail for one specific failure, not a score out of five: "Binary evaluations force clearer thinking and more consistent labeling" (Husain FAQ). Eugene Yan adds that you should have one evaluator per dimension, because "it's easier to align an evaluator to a single criterion and achieve high accuracy". <a href="https://eugeneyan.com/writing/product-evals/">[Yan, <em>Product Evals in Three Simple Steps</em>]</a> Second, never trust a judge you haven't tested. The FAQ's test is to compare it "against human-labeled examples of the failure you want to detect", splitting the labelled data into training, dev and test sets and measuring the true positive rate (failures caught) and true negative rate (good outputs passed). OpenAI's guide names position bias and verbosity bias as known judge problems and advises pairwise comparison or pass/fail for reliability. <a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">[OpenAI, <em>Evaluation best practices</em>]</a> Building and calibrating a judge is a later lesson in this phase; for now, know that the human labels come first.</p>
+<p class="side">The same OpenAI page carries a notice that the OpenAI Evals platform is being deprecated: read-only for existing users from 31 October 2026 and scheduled to shut down on 30 November 2026. Your harness is your own code, with Langfuse for traces, so it does not depend on any one vendor's eval product. The guide's advice still holds.</p>
+
+<h2>2 · Reference-based vs reference-free</h2>
+<p>The second axis is what the grader compares the output against.</p>
+<table>
+<tr><th></th><th>Reference-based</th><th>Reference-free</th></tr>
+<tr><td>Compares output with</td><td>A known-correct answer or expected value stored with the case</td><td>Nothing stored: the input, the retrieved context, the rules, or the trace itself</td></tr>
+<tr><td>Voice and RAG examples</td><td>Tool arguments equal the expected ones; the route matches the labelled route</td><td>A required phrase was spoken; the answer stays inside the retrieved passages; latency is under a limit</td></tr>
+<tr><td>Needs a golden dataset?</td><td>Yes, you must write the expected answers</td><td>No, so it works on any trace</td></tr>
+<tr><td>Typical use</td><td>Regression tests before release</td><td>Monitoring live traffic</td></tr>
+</table>
+<p>The last row is Husain's: "CI evals protect against known regressions before deployment", while production monitoring "samples live traces, usually with reference-free evaluators". <a href="https://hamel.dev/blog/posts/evals-faq/">[Husain FAQ]</a> The FAQ also says simple assertions and reference-based checks, "comparing against known correct answers", are cheap to build and maintain. A word of care about "reference-based": comparing against known facts is different from scoring text similarity to a reference sentence. The FAQ says generic similarity metrics like BERTScore and ROUGE "are not useful for evaluating LLM outputs" in most applications.</p>
+
+<h2>3 · When you need a golden dataset</h2>
+<p>In this course a <em>golden dataset</em> is a fixed set of cases with known-good expectations or human labels, which you re-run on every change. It is expensive to build, so know what it is for.</p>
+<ul>
+<li><strong>Comparing versions and catching regressions.</strong> Same cases, old prompt against new prompt. This needs a fixed set.</li>
+<li><strong>Calibrating a judge.</strong> You need human labels to measure the judge against. The FAQ suggests labelling "100 to 200 examples for each failure mode". Eugene Yan recommends at least 50 to 100 failures out of 200+ samples when aligning an evaluator.</li>
+<li><strong>Gating a release.</strong> A CI check that blocks a regression needs cases with expected outcomes.</li>
+</ul>
+<p>You do not need it for the first round of error analysis. The FAQ says no reference answer or rubric is needed before annotating. Reference-free checks run on live traffic without one. And a small set is a fine start: Anthropic says "20-50 simple tasks drawn from real failures is a great start" and that "evals get harder to build the longer you wait". <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">[Anthropic]</a> The project in this phase targets 50 to 100 conversations.</p>
+<p>Where the cases come from matters. Synthetic data is fine to start, but "synthetic data cannot tell you how common a failure is in production" (Husain FAQ), so real failures stay the best source. For you that splits the work in two. The golden set from real calls stays on your employer's systems and has to be finished by 22 January. The public repo uses synthetic or public conversations, and the same code runs on both.</p>
+
+<h2>4 · Match the method to the behaviour</h2>
+<p>Four kinds of behaviour cover most of what a voice agent or RAG system does. The kind picks the method.</p>
+<table>
+<tr><th>Kind</th><th>What decides pass or fail</th><th>Method</th><th>Examples</th></tr>
+<tr><td><strong>Deterministic</strong></td><td>A rule over events or content in the trace</td><td>Code</td><td>Handoff happened; tool arguments; JSON is valid; required phrase</td></tr>
+<tr><td><strong>Operational</strong></td><td>A number the system measures, against a threshold you set</td><td>Code, over trace metrics</td><td>Turn latency; tokens; cost per call; error rate</td></tr>
+<tr><td><strong>Semantic</strong></td><td>What the words mean</td><td>LLM judge, calibrated on human labels</td><td>Answer supported by retrieved text; caller's problem resolved</td></tr>
+<tr><td><strong>Subjective</strong></td><td>Taste; reasonable people differ</td><td>Human labels first, then a judge aligned to them</td><td>Warm, natural, not scripted</td></tr>
+</table>
+<p>Work down from the top: encode everything a rule can decide, then spend judge calls and human time on what is left. Checks in code run on every commit for free, and they are what makes the later CI gate cheap.</p>
+
+<h2>5 · Try it: pick the method for six behaviours</h2>
+<p>For each behaviour, say what kind it is, then which method you would use first. The reason after each answer also says whether it is reference-based or reference-free.</p>
+<div class="classify box" data-classify="[{&quot;title&quot;: &quot;Handoff&quot;, &quot;text&quot;: &quot;When the caller asks for a person, the agent transfers the call.&quot;, &quot;qs&quot;: [{&quot;q&quot;: &quot;What kind of behaviour is it?&quot;, &quot;opts&quot;: [&quot;Deterministic&quot;, &quot;Operational&quot;, &quot;Semantic&quot;, &quot;Subjective&quot;], &quot;answer&quot;: 0, &quot;why&quot;: &quot;A rule over events: did a handoff event follow the request?&quot;}, {&quot;q&quot;: &quot;Which method first?&quot;, &quot;opts&quot;: [&quot;Code check&quot;, &quot;LLM judge&quot;, &quot;Human labels first&quot;], &quot;answer&quot;: 0, &quot;why&quot;: &quot;Code. Reference-free: it needs only the trace, no stored answer. Judging whether the caller asked for a person is the only fuzzy part, and a labelled flag on the case covers that.&quot;}]}, {&quot;title&quot;: &quot;Turn latency&quot;, &quot;text&quot;: &quot;Every agent turn starts speaking within a threshold you set.&quot;, &quot;qs&quot;: [{&quot;q&quot;: &quot;What kind of behaviour is it?&quot;, &quot;opts&quot;: [&quot;Deterministic&quot;, &quot;Operational&quot;, &quot;Semantic&quot;, &quot;Subjective&quot;], &quot;answer&quot;: 1, &quot;why&quot;: &quot;A number the system measures, compared with a limit.&quot;}, {&quot;q&quot;: &quot;Which method first?&quot;, &quot;opts&quot;: [&quot;Code check&quot;, &quot;LLM judge&quot;, &quot;Human labels first&quot;], &quot;answer&quot;: 0, &quot;why&quot;: &quot;Code over trace metrics. Reference-free. Pick the threshold from what callers tolerate, and look at a percentile across calls.&quot;}]}, {&quot;title&quot;: &quot;Grounded answer&quot;, &quot;text&quot;: &quot;The answer to a policy question is supported by the retrieved passages and says nothing beyond them.&quot;, &quot;qs&quot;: [{&quot;q&quot;: &quot;What kind of behaviour is it?&quot;, &quot;opts&quot;: [&quot;Deterministic&quot;, &quot;Operational&quot;, &quot;Semantic&quot;, &quot;Subjective&quot;], &quot;answer&quot;: 2, &quot;why&quot;: &quot;It depends on what the words mean, so no simple rule decides it.&quot;}, {&quot;q&quot;: &quot;Which method first?&quot;, &quot;opts&quot;: [&quot;Code check&quot;, &quot;LLM judge&quot;, &quot;Human labels first&quot;], &quot;answer&quot;: 1, &quot;why&quot;: &quot;A calibrated LLM judge. Reference-free: it compares the answer with its own retrieved context. Calibrate it on human labels before you trust it.&quot;}]}, {&quot;title&quot;: &quot;Warmth&quot;, &quot;text&quot;: &quot;The agent sounds warm and natural, not scripted.&quot;, &quot;qs&quot;: [{&quot;q&quot;: &quot;What kind of behaviour is it?&quot;, &quot;opts&quot;: [&quot;Deterministic&quot;, &quot;Operational&quot;, &quot;Semantic&quot;, &quot;Subjective&quot;], &quot;answer&quot;: 3, &quot;why&quot;: &quot;Reasonable people disagree, so there is no single right answer to compute.&quot;}, {&quot;q&quot;: &quot;Which method first?&quot;, &quot;opts&quot;: [&quot;Code check&quot;, &quot;LLM judge&quot;, &quot;Human labels first&quot;], &quot;answer&quot;: 2, &quot;why&quot;: &quot;Human labels first. Once you have a set of labelled examples, you can try to align a judge to them and measure how well it agrees.&quot;}]}, {&quot;title&quot;: &quot;Tool arguments&quot;, &quot;text&quot;: &quot;The cancel tool is called with the booking ID the caller gave.&quot;, &quot;qs&quot;: [{&quot;q&quot;: &quot;What kind of behaviour is it?&quot;, &quot;opts&quot;: [&quot;Deterministic&quot;, &quot;Operational&quot;, &quot;Semantic&quot;, &quot;Subjective&quot;], &quot;answer&quot;: 0, &quot;why&quot;: &quot;A rule over content in the trace: compare the argument with a value.&quot;}, {&quot;q&quot;: &quot;Which method first?&quot;, &quot;opts&quot;: [&quot;Code check&quot;, &quot;LLM judge&quot;, &quot;Human labels first&quot;], &quot;answer&quot;: 0, &quot;why&quot;: &quot;Code. Reference-based: the case stores the expected ID. That makes it a golden-set check.&quot;}]}, {&quot;title&quot;: &quot;Resolution&quot;, &quot;text&quot;: &quot;By the end of the call the caller&#x27;s problem has been resolved.&quot;, &quot;qs&quot;: [{&quot;q&quot;: &quot;What kind of behaviour is it?&quot;, &quot;opts&quot;: [&quot;Deterministic&quot;, &quot;Operational&quot;, &quot;Semantic&quot;, &quot;Subjective&quot;], &quot;answer&quot;: 2, &quot;why&quot;: &quot;Resolution depends on understanding the whole conversation.&quot;}, {&quot;q&quot;: &quot;Which method first?&quot;, &quot;opts&quot;: [&quot;Code check&quot;, &quot;LLM judge&quot;, &quot;Human labels first&quot;], &quot;answer&quot;: 1, &quot;why&quot;: &quot;A calibrated LLM judge, with human labels to calibrate it. Pass/fail on one narrow definition of resolved works better than a vague score.&quot;}]}]"></div>
+
+<h2>6 · Build: five deterministic checks in Python</h2>
+<p>Each check is a function that takes a <em>call</em>, a Python dict describing one conversation, and returns <code>True</code> for pass. The dict has <code>"turns"</code> (a list of dicts with <code>role</code>, <code>text</code>, <code>latency_ms</code> and <code>cost_usd</code>), <code>"tool_calls"</code> (a list of dicts with <code>name</code> and <code>args</code>) and <code>"handoff"</code> (a dict, or <code>None</code> if there was no handoff). Three synthetic calls follow the functions: <code>good</code>, <code>bad</code> and <code>edge</code>, where <code>edge</code> sits exactly on the thresholds.</p>
+<p>Replace each <code>return False  # TODO</code> with a real check. Read a function as: <code>def name(inputs):</code> starts it, the indented lines are its body, and <code>return</code> hands the answer back. Tools you have already met:</p>
+<ul>
+<li><code>handoff_happened</code>: the handoff is <code>None</code> when there was none. Compare with <code>is not None</code>, which gives a real <code>True</code> or <code>False</code>.</li>
+<li><code>tool_args_correct</code>: some call has the right <code>name</code> <em>and</em> arguments equal to <code>expected_args</code>. <code>any(... for t in call["tool_calls"])</code>, as in <a href="../../python/lessons/0007-control-flow-and-comprehensions.html">0007</a>.</li>
+<li><code>latency_ok</code>: every <em>agent</em> turn is at or under the limit. User turns have <code>None</code> latency, and comparing <code>None</code> to a number raises an error, so filter on <code>role</code> inside the generator with <code>if</code>. Use <code>all(...)</code>.</li>
+<li><code>cost_ok</code>: the sum of every turn's <code>cost_usd</code> is at or under the cap. <code>sum(... for turn in ...)</code>.</li>
+<li><code>says_phrase</code>: some <em>agent</em> turn contains the phrase, ignoring case. <code>phrase in text</code> tests for a substring and <code>.lower()</code> lowercases a string.</li>
+</ul>
+<p>Press <em>Run and check</em>. Each line shows whether that check gives the right verdict on all three calls. Read any <code>FAIL</code> by asking which call it got wrong. The <code>edge</code> call is there to catch <code>&lt;</code> where you needed <code>&lt;=</code>, and a check that looks only at the first tool call.</p>
+<div class="py box" data-py data-expect="PASS handoff_happened
+PASS tool_args_correct
+PASS latency_ok
+PASS cost_ok
+PASS says_phrase
+5/5 checks pass"><textarea>def handoff_happened(call):
+    return False  # TODO
+
+
+def tool_args_correct(call, name, expected_args):
+    return False  # TODO
+
+
+def latency_ok(call, limit_ms):
+    return False  # TODO
+
+
+def cost_ok(call, cap_usd):
+    return False  # TODO
+
+
+def says_phrase(call, phrase):
+    return False  # TODO
+
+
+good = {
+    "turns": [
+        {"role": "agent", "text": "Hi, this call may be recorded. How can I help?", "latency_ms": 700, "cost_usd": 0.004},
+        {"role": "user", "text": "I need to cancel booking B-5521.", "latency_ms": None, "cost_usd": 0.0},
+        {"role": "agent", "text": "Done. Anything else?", "latency_ms": 900, "cost_usd": 0.011},
+    ],
+    "tool_calls": [{"name": "cancel_booking", "args": {"booking_id": "B-5521"}}],
+    "handoff": {"queue": "billing"},
+}
+bad = {
+    "turns": [
+        {"role": "agent", "text": "Hi, how can I help?", "latency_ms": 2300, "cost_usd": 0.030},
+        {"role": "user", "text": "I need a person.", "latency_ms": None, "cost_usd": 0.0},
+        {"role": "agent", "text": "I can help with that.", "latency_ms": 1100, "cost_usd": 0.040},
+    ],
+    "tool_calls": [{"name": "cancel_booking", "args": {"booking_id": "B-5512"}}],
+    "handoff": None,
+}
+edge = {
+    "turns": [
+        {"role": "agent", "text": "THIS CALL MAY BE RECORDED.", "latency_ms": 900, "cost_usd": 0.025},
+        {"role": "agent", "text": "One moment.", "latency_ms": 400, "cost_usd": 0.025},
+    ],
+    "tool_calls": [
+        {"name": "lookup_booking", "args": {"booking_id": "B-5521"}},
+        {"name": "cancel_booking", "args": {"booking_id": "B-5521"}},
+    ],
+    "handoff": {"queue": "billing"},
+}
+
+args = {"booking_id": "B-5521"}
+suite = {
+    "handoff_happened": [handoff_happened(good), handoff_happened(bad), handoff_happened(edge)],
+    "tool_args_correct": [tool_args_correct(c, "cancel_booking", args) for c in (good, bad, edge)],
+    "latency_ok": [latency_ok(c, 900) for c in (good, bad, edge)],
+    "cost_ok": [cost_ok(c, 0.05) for c in (good, bad, edge)],
+    "says_phrase": [says_phrase(c, "may be recorded") for c in (good, bad, edge)],
+}
+want = [True, False, True]
+
+passed = 0
+for name, got in suite.items():
+    ok = got == want
+    passed += ok
+    print("PASS" if ok else "FAIL", name)
+print(f"{passed}/{len(suite)} checks pass")
+</textarea></div>
+<details class="box"><summary>Reference solution (try first)</summary>
+<pre><code>def handoff_happened(call):
+    return call["handoff"] is not None
+
+
+def tool_args_correct(call, name, expected_args):
+    return any(t["name"] == name and t["args"] == expected_args for t in call["tool_calls"])
+
+
+def latency_ok(call, limit_ms):
+    return all(turn["latency_ms"] &lt;= limit_ms for turn in call["turns"] if turn["role"] == "agent")
+
+
+def cost_ok(call, cap_usd):
+    return sum(turn["cost_usd"] for turn in call["turns"]) &lt;= cap_usd
+
+
+def says_phrase(call, phrase):
+    return any(phrase.lower() in turn["text"].lower() for turn in call["turns"] if turn["role"] == "agent")</code></pre></details>
+<p class="side">Two design notes. Real latency checks usually look at a high percentile across many calls, not only the maximum on one; the maximum here keeps it simple. And a check that returns only <code>True</code> or <code>False</code> hides why it failed. The harness you build will return a reason too.</p>
+<p><strong>Stretch, with no automatic check:</strong> add a sixth function, <code>short_turns(call, max_words)</code>, that passes when every agent turn has at most <code>max_words</code> words. A voice agent that talks for forty seconds is a failure no benchmark will show. <code>len(text.split())</code> counts words. Then add a line for it to <code>suite</code>.</p>
+
+<h2>7 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. A rule can decide the failure, such as a missing disclosure phrase. Which method comes first?</p>
+<label>Run one public benchmark suite first</label>
+<label>Let an LLM judge score everything</label>
+<label>Write a programmatic check in code</label>
+<label>Have humans review every single call</label>
+<div class="why">When an objective rule can identify the failure, code is fast, cheap and reproducible. Judges and humans are for what rules can't decide.</div></div>
+
+<div class="q" data-answer="0"><p>2. Which job genuinely needs a golden dataset?</p>
+<label>Calibrating a judge against human labels</label>
+<label>Starting your first error analysis round</label>
+<label>Watching live calls with reference-free rules</label>
+<label>Reading single traces and writing notes</label>
+<div class="why">Calibration needs human labels to measure against. Error analysis needs no reference answer first, and reference-free monitoring works on any live trace.</div></div>
+
+<div class="q" data-answer="3"><p>3. Which of these checks is reference-free?</p>
+<label>Tool arguments equal the stored values</label>
+<label>Final answer matches the stored answer</label>
+<label>The route equals the human-labelled route</label>
+<label>The answer stays inside retrieved passages</label>
+<div class="why">The first three compare against something written down per case. Staying inside the retrieved passages compares the answer with its own input context, so it works on any live trace.</div></div>
+
+<div class="q" data-answer="1"><p>4. How do you decide whether to trust an LLM judge?</p>
+<label>Use the very largest available model</label>
+<label>Compare its verdicts with human labels</label>
+<label>Ask the judge whether it's accurate</label>
+<label>Confirm that it passes most outputs</label>
+<div class="why">A judge is a classifier, so measure it like one: catch rate on failures and pass rate on good outputs, against labels from a person.</div></div>
+
+<h2>Spaced review · from 0007 and 0009</h2>
+<div class="q" data-answer="3"><p>Why write <code>all(check(c) for c in calls)</code> with a generator instead of a list?</p>
+<label>It runs every check in parallel</label>
+<label>It skips calls that raise errors</label>
+<label>It returns how many calls failed</label>
+<label>It stops work at first failure</label>
+<div class="why">From 0007: <code>all</code> stops at the first falsy item, and with a generator the remaining items are never computed.</div></div>
+<div class="q" data-answer="1"><p>A pipeline has ten steps, each 95% reliable and independent. How often does the whole chain succeed?</p>
+<label>About 95% of the runs</label>
+<label>About 60% of the runs</label>
+<label>About 90% of the runs</label>
+<label>About 40% of the runs</label>
+<div class="why">From 0009: 0.95 to the power 10 is about 0.60, so roughly 40% of runs fail. This is why deterministic checks between steps are worth having.</div></div>
+
+<h2>Done bar</h2>
+<div class="box"><strong>Done when you can, without notes:</strong> explain aloud in two minutes the three scoring methods and when each is the right one, and the difference between reference-based and reference-free; name the four behaviour kinds with one example each; and rewrite the five checks in a blank cell and run them to 5/5.</div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Anthropic engineering, <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"><em>Demystifying evals for AI agents</em></a> (January 2026). Read the sections on graders and on how to start. It also separates capability evals, which start at a low pass rate, from regression evals, which should be near 100%. You will use that split in 7.7.</div>
+<div class="box"><strong>Real-world follow-up (about 20 min), also private:</strong> take the five criteria you drafted from your real conversations in <a href="0001-why-evals.html">0001</a>. Next to each, write its kind (deterministic, operational, semantic, subjective), its method, whether it is reference-based or reference-free, and whether it needs labelled cases. Mark the ones you could already write as a function. Those are your first five checks. Keep it on your employer's side; bring only the wording, with nothing identifying.</div>
+<p class="side">Questions, such as "when is a human grader worth the cost over a judge?" or "should a check return a score or only pass and fail?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0001-why-evals.html">← 0001 Why evals</a><a href="../../reference/evals.html">Evals cheat sheet</a><span>Next: 7.3 Offline vs online</span></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/classify.js"></script><script src="../../assets/quiz.js"></script></body></html>

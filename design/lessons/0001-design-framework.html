@@ -1,0 +1,228 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design Framework</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Design · Lesson 0001 · 9.1 and classic design</div>
+<h1>Answer a design question in a fixed order: requirements first, a simple baseline second</h1>
+<p class="lede">A design round is 45 minutes of open-ended talking. Candidates rarely fail on knowledge. They fail because they start drawing before they know what the system must do, or they reach for the most sophisticated parts first. This lesson gives you one answer shape to run every time, a short list of questions to ask first when the system contains an LLM, a way to choose between prompting, retrieval, agents and fine-tuning, and the arithmetic to size a design on the back of an envelope. You finish by answering a real prompt aloud, in ten minutes, and scoring yourself.</p>
+<div class="box win"><strong>Your win:</strong> given "design a support copilot over 5,000 help articles", you can talk for ten minutes in the order requirements, estimates, API, data model, high-level design, deep dive, bottlenecks. You ask the right AI-specific questions first, start from a simple baseline, put numbers on traffic, tokens, cost and index size, and score yourself against a rubric.</div>
+
+<div class="box"><strong>Watch first (optional, 14 min):</strong> Hello Interview, <a href="https://www.youtube.com/watch?v=FkLAEAcQXcc"><em>How to Answer Any System Design Interview (The Delivery Framework)</em></a>, 14:22. Watch 0:51 to 10:01 (the framework applied to a Twitter design, including 4:14 to 5:31 on when to estimate) and 13:36 to the end (how to practise). Skip the FAQ at 11:46 on a first pass. It is about ordinary systems, not LLMs, so everything AI-specific is in the sections below. Chapter times checked from the video's own chapter list on 29 Nov 2026.</div>
+
+<h2>1 · The answer shape</h2>
+<p>Two widely used frameworks agree on the order: understand the problem first, sketch the whole system before going deep on one part, then go deep where the risk is, then close. Alex Xu's four steps are: understand the problem and set scope, propose a high-level design and get buy-in, a deep dive, and a wrap-up. His page gives 3–10, 10–15, 10–25 and 3–5 minutes as a rough guide for a 45-minute session. <a href="https://bytebytego.com/courses/system-design-interview/a-framework-for-system-design-interviews">[ByteByteGo: A framework for system design interviews]</a> Hello Interview's Delivery Framework splits the same flow into requirements (about 5 minutes), core entities (about 2), API (about 5), an optional data-flow step (about 5), high-level design (10–15) and deep dives (about 10). <a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/delivery">[Hello Interview: Delivery framework]</a></p>
+<p>This course uses seven steps, which merge the two. The minutes are this course's split of 45 minutes and sit inside both sources' ranges.</p>
+<table>
+<tr><th>#</th><th>Step</th><th>What you produce</th><th>Minutes</th></tr>
+<tr><td>1</td><td><strong>Requirements</strong></td><td>What it does (top 3 features), the 3–5 qualities that matter (latency, quality, privacy, cost), the numbers you were given</td><td>5</td></tr>
+<tr><td>2</td><td><strong>Estimates</strong></td><td>Requests per second, tokens, cost per day, storage, but only the ones that can change the design</td><td>3</td></tr>
+<tr><td>3</td><td><strong>API</strong></td><td>The few endpoints that satisfy the features, including whether the answer streams</td><td>4</td></tr>
+<tr><td>4</td><td><strong>Data model</strong></td><td>Entities and the fields that matter, and which store each lives in</td><td>3</td></tr>
+<tr><td>5</td><td><strong>High-level design</strong></td><td>A box diagram, narrated one request at a time from API call to response</td><td>12</td></tr>
+<tr><td>6</td><td><strong>Deep dive</strong></td><td>The one or two riskiest parts, taken two levels down</td><td>13</td></tr>
+<tr><td>7</td><td><strong>Bottlenecks and wrap-up</strong></td><td>What breaks first, how you would see it, what you would add next</td><td>5</td></tr>
+</table>
+<p>Two rules from the sources are worth memorising. First, estimation is optional and should earn its place. Hello Interview's advice is to do the maths only when it will change the design, and to say so to the interviewer. Alex Xu's page says to tell the interviewer before you start calculating and to think out loud. Second, do not go deep on one component before the high-level design exists, and do not stop when your design is finished: his list of things not to do includes treating the interview as over once you have presented a design.</p>
+
+<h2>2 · What to clarify first when the system contains an LLM</h2>
+<p>Step 1 is where AI design differs most from classic design. Anthropic's guide to success criteria says good criteria are specific and measurable, and that most use cases need evaluation along several criteria at once. It lists task fidelity, consistency, tone, privacy preservation, context use, latency and price among them. <a href="https://platform.claude.com/docs/en/test-and-evaluate/define-success">[Anthropic: Define success criteria]</a> Turn that into seven questions you always ask. Each one changes the design.</p>
+<table>
+<tr><th>Ask about</th><th>The question</th><th>What it changes in the support copilot</th></tr>
+<tr><td><strong>Use case</strong></td><td>Who uses it, to do what, and what do they do with the output?</td><td>An agent who edits a suggested reply is forgiving. A customer-facing bot that sends it directly needs far stricter checks.</td></tr>
+<tr><td><strong>Success criteria</strong></td><td>How will we know it works? Which number, on which test set?</td><td>"Agents accept or lightly edit at least X% of suggestions" gives you an eval set to build, not just an opinion.</td></tr>
+<tr><td><strong>Traffic</strong></td><td>How many users, how many requests, how bursty?</td><td>Decides whether you need queues, rate-limit handling and several workers, or a single service.</td></tr>
+<tr><td><strong>Latency</strong></td><td>What is acceptable time to first word and to the full answer?</td><td>Streaming, model size, and whether retrieval fits inside the budget.</td></tr>
+<tr><td><strong>Quality</strong></td><td>How wrong can it be, and what does a wrong answer cost?</td><td>Citations, "I don't know" behaviour, human review, evaluation effort.</td></tr>
+<tr><td><strong>Privacy</strong></td><td>What data goes to the model? Who may see which article?</td><td>Redaction, region, which provider, access control on retrieval.</td></tr>
+<tr><td><strong>Budget</strong></td><td>Cost ceiling per request, per month?</td><td>Model tier, how much context you send, caching, how many calls per request.</td></tr>
+</table>
+<p>In a real interview you ask these in a minute or two and write down the answers as numbered assumptions. When the interviewer says "you decide", you pick a number, say it aloud and move on. That is the skill being tested.</p>
+
+<h2>3 · Prompting, retrieval, agents or fine-tuning</h2>
+<p>These are not four stages of one ladder. They fix different problems, so choose by what your evaluation shows. OpenAI's accuracy guide frames it as two axes. Context optimisation (retrieval and similar) targets accuracy when the model lacks knowledge or has outdated knowledge. LLM optimisation (fine-tuning and similar) targets consistency of behaviour such as format, tone and reasoning. It calls prompt engineering the best place to start, and recommends building a good prompt together with an evaluation set (it suggests 20 or more questions with ground-truth answers) before anything more advanced. It also says the methods are additive, not exclusive. It warns that more is not always better: in its Icelandic-correction case study, adding retrieval to a fine-tuned model lowered the BLEU score from 87 to 83, because the task was about behaviour and the extra context added noise. <a href="https://developers.openai.com/api/docs/guides/optimizing-llm-accuracy">[OpenAI: Optimizing LLM accuracy]</a></p>
+<table>
+<tr><th>What your test shows</th><th>First lever</th><th>Why</th></tr>
+<tr><td>Wrong, missing or out-of-date facts</td><td>Retrieval (RAG)</td><td>The model lacks the knowledge. Put it in the context at request time.</td></tr>
+<tr><td>Right facts, wrong format, tone or steadiness</td><td>Prompting, then fine-tuning if prompting cannot hold it</td><td>It is a behaviour problem. Cheap prompt changes first.</td></tr>
+<tr><td>Must read live data or take an action</td><td>Tools, possibly an agent</td><td>The answer is not in any document. The system has to look it up or do something.</td></tr>
+<tr><td>Fixed steps, known in advance</td><td>A workflow, not an agent</td><td>An agent adds cost and risk. Use it only when the number of steps is unknown.</td></tr>
+</table>
+<p>The last row comes from Anthropic's guide to building agents. It describes an agent as an LLM using tools in a loop, and says autonomy brings higher costs and the potential for compounding errors. Its advice is to find the simplest solution possible and add complexity only when needed. <a href="https://www.anthropic.com/engineering/building-effective-agents">[Anthropic: Building effective agents]</a> Try the choice yourself. Click the lever you would try first.</p>
+<div class="sorter box" data-stages='["Prompting","RAG","Tools / agent","Fine-tuning"]' data-items='[
+{"out":"Replies must quote the current refund policy. The policy text changes every month.","ans":1,"why":"The model lacks current facts, so supply them at request time with retrieval. A fine-tuned model would go stale each month."},
+{"out":"Answers are factually right, but the tone is stiff and the reply sometimes skips the greeting line.","ans":0,"why":"It is a behaviour problem. A prompt change is the cheapest fix, so try it against your eval set before anything heavier."},
+{"out":"Before replying, the copilot must check the customer&apos;s order status in a live system.","ans":2,"why":"The data lives in a system, not a document. The model needs a tool to call."},
+{"out":"Forty thousand labelled replies in the house style exist. A 30-example prompt is costly, and quality is steady but wordy.","ans":3,"why":"Consistent behaviour at scale is what fine-tuning targets, and shorter prompts can cut token use. You still need an eval set to prove it helped."},
+{"out":"Summarise a long ticket thread into three bullet points.","ans":0,"why":"OpenAI&apos;s guide says prompt engineering often suffices for tasks like summarisation. Do not add machinery."},
+{"out":"A question may need one search, then a second search that depends on what the first returned. The step count is unknown.","ans":2,"why":"The path depends on intermediate results, which is when a loop with tools earns its extra cost."}
+]'></div>
+
+<h2>4 · A simple baseline before anything sophisticated</h2>
+<p>Chip Huyen's article on common pitfalls lists "starting too complex" as one: teams reach for agent frameworks, vector databases, fine-tuning or semantic caching before trying direct API calls, term-based retrieval or prompting, and these tools can hide details and add bugs. It also lists "using GenAI when you don't need it", since simpler methods can solve some problems more cheaply and reliably. <a href="https://huyenchip.com/2025/01/16/ai-engineering-pitfalls.html">[Chip Huyen: Common pitfalls when building generative AI applications, Jan 2025]</a> Her generative AI platform post builds the architecture the same way: start with a query going to a model, then add context, guardrails, routing, caching and write actions only as needs appear. "A component can be skipped if your system works well without it." <a href="https://huyenchip.com/2024/07/25/genai-platform.html">[Chip Huyen: Building a generative AI platform]</a></p>
+<p>For the support copilot, say this out loud in step 5:</p>
+<ol>
+<li><strong>Baseline 0:</strong> a plain search box over the articles. This is what you must beat.</li>
+<li><strong>Baseline 1:</strong> keyword search (term-based retrieval) takes the top few articles, one LLM call writes a cited reply, and the agent reviews it. Nothing else.</li>
+<li>Build an eval set of real questions with the right article marked. Measure retrieval hits and answer quality.</li>
+<li>Add one thing only if the numbers show a failure it fixes: hybrid or embedding search, a reranker, a tool for order status, a cache. Measure again.</li>
+</ol>
+<p>Interviewers are listening for the sentence "I would start with X, measure Y, and add Z only if Y shows W". It signals judgement and it protects you from over-building.</p>
+
+<h2>5 · Quality, latency and cost, plus complexity and reliability</h2>
+<p>Every component you add pays in some of these, so the answer is never "use the best". It is "I am trading this for that, because the requirement says so". Name the trade each time.</p>
+<table>
+<tr><th>Choice</th><th>Gains</th><th>Costs</th></tr>
+<tr><td>Bigger model</td><td>Quality on hard questions</td><td>Latency and price per request</td></tr>
+<tr><td>Retrieve more chunks</td><td>Higher chance the answer is in context</td><td>More input tokens, so higher cost and latency; more noise</td></tr>
+<tr><td>Reranker or second model call</td><td>Better precision</td><td>An extra network round trip in the latency budget</td></tr>
+<tr><td>Streaming the reply</td><td>First words appear sooner</td><td>Harder output checks, because the text leaves before you can validate it all</td></tr>
+<tr><td>Agent loop</td><td>Handles unknown steps</td><td>Variable cost and latency, more failure modes (see the LLMOps lesson)</td></tr>
+</table>
+<p>Later lessons (model routing, latency, caching) go deeper on how to reduce each cost. For now the habit is enough: every box on your diagram has a stated price.</p>
+
+<h2>6 · Back-of-envelope estimation, done properly</h2>
+<p>An estimate is a short chain of arithmetic on stated assumptions. Its job is to tell you which design is possible, not to be exact. The method:</p>
+<ol>
+<li><strong>Write each assumption as a named input</strong> with units (users, requests per user per hour, tokens per request).</li>
+<li><strong>Requests per second.</strong> Divide requests per day by the seconds the traffic is actually spread over. A work-hours tool is spread over 8 hours (28,800 seconds), not 24. Multiply by a peak factor (an assumption you state) to get peak requests per second.</li>
+<li><strong>Tokens.</strong> Input tokens (system prompt, history, retrieved chunks, question) plus output tokens. Multiply by requests per second for tokens per second, and by 60 for tokens per minute. Compare that with the rate limit on your provider's plan, which you look up rather than guess.</li>
+<li><strong>Cost per day</strong> = requests per day × (input tokens × input price + output tokens × output price). Prices are per million tokens, so divide by 1,000,000.</li>
+<li><strong>Requests in flight</strong> = requests per second × seconds each request takes. This is the number of concurrent requests your service and your provider limits must hold. It is also where the latency number from lesson <a href="../../lessons/0005-inference.html">0005</a> turns into a capacity number.</li>
+<li><strong>Storage.</strong> Corpus tokens ÷ tokens per chunk = chunks. Chunks × dimensions × 4 bytes (one 32-bit float) = vector bytes.</li>
+<li><strong>Say what it changes.</strong> "That is 55 MB, so one machine holds it and I do not shard." If a number changes nothing, drop it.</li>
+</ol>
+<p><strong>About the numbers:</strong> the prices and speeds below are placeholders, not real figures. Providers change prices and limits, so before a real estimate, read your provider's current pricing page and write down the date you read it. First, predict the output of this small block.</p>
+<div class="py box" data-py data-predict><textarea>requests_per_day = 50000
+seconds_per_day = 24 * 3600
+avg_rps = requests_per_day / seconds_per_day
+peak_rps = avg_rps * 3
+print(round(avg_rps, 2), round(peak_rps, 1))
+print(round(peak_rps * 8))</textarea></div>
+<p class="side">The second print is requests in flight if each request takes 8 seconds. Separate lines in your prediction with " / ", for example <code>0.5 / 3</code>.</p>
+<p>Now the full estimate for the support copilot. The f-string format <code>{x:,}</code> adds thousands commas and <code>{x:.2f}</code> keeps two decimals. Run it, then change the inputs. What happens to the cost per day when you double the retrieved context (input tokens 1800 to 3300)? What happens to requests in flight if the model takes 12 seconds instead of 6?</p>
+<div class="py box" data-py><textarea>import math
+
+# every number is an assumption: replace with your own
+agents = 200
+queries_per_agent_per_hour = 15
+hours_per_day = 8
+peak_factor = 3
+
+input_tokens = 1800
+output_tokens = 250
+price_in_per_m = 1.00
+price_out_per_m = 5.00
+seconds_per_request = 6
+
+articles = 5000
+tokens_per_article = 800
+tokens_per_chunk = 300
+vector_dims = 1024
+bytes_per_float = 4
+
+requests_per_day = agents * queries_per_agent_per_hour * hours_per_day
+avg_rps = requests_per_day / (hours_per_day * 3600)
+peak_rps = avg_rps * peak_factor
+peak_tokens_per_s = peak_rps * (input_tokens + output_tokens)
+in_flight = peak_rps * seconds_per_request
+
+cost_per_request = (input_tokens * price_in_per_m + output_tokens * price_out_per_m) / 1000000
+cost_per_day = requests_per_day * cost_per_request
+
+chunks = math.ceil(articles * tokens_per_article / tokens_per_chunk)
+index_mb = chunks * vector_dims * bytes_per_float / 1000000
+
+print(f"requests per day    {requests_per_day:,}")
+print(f"avg / peak RPS      {avg_rps:.2f} / {peak_rps:.2f}")
+print(f"peak tokens per min {peak_tokens_per_s * 60:,.0f}")
+print(f"requests in flight  {in_flight:.0f}")
+print(f"cost per request    ${cost_per_request:.5f}")
+print(f"cost per day        ${cost_per_day:,.2f}")
+print(f"chunks              {chunks:,}")
+print(f"vector index        {index_mb:.0f} MB")</textarea></div>
+<p class="side">With the placeholder inputs it prints 24,000 requests per day, 0.83 average and 2.50 peak requests per second, 307,500 peak tokens per minute, 15 requests in flight, $73.20 a day and a 55 MB index. Notice what the estimate says about the design. The index is tiny, so no sharding or special vector infrastructure is needed. Cost is dominated by input tokens, so how many chunks you retrieve is the biggest lever. Fifteen requests in flight means you must check the provider's concurrency and token-per-minute limits.</p>
+
+<h2>7 · Practice: answer it aloud in ten minutes</h2>
+<div class="box"><strong>The prompt:</strong> "Design a support copilot over 5,000 help articles. Support agents see a suggested reply, with sources, while they handle a ticket."</div>
+<p>Rules: talk out loud (record it on your phone), write on paper, and do not pause the clock. In ten minutes you will not finish every step. That is the point: practise moving on. Open the <a href="../../reference/design-answer-shape.html">one-page cheat sheet</a> beside you for the first attempt, and try without it on the second. The timer below splits the ten minutes across the seven steps.</p>
+<div class="dtimer box" data-phases='[["Requirements",2],["Estimates",1],["API and data model",1.5],["High-level design",2.5],["Deep dive",2],["Bottlenecks and wrap-up",1]]'></div>
+<p>When time is up, score yourself honestly from your recording, not from memory. This rubric is this course's own, not from the sources. Each criterion is 0 (missed), 1 (partly) or 2 (clearly done).</p>
+<div class="drubric box" data-items='[
+{"t":"Clarified before designing","d":"2 = asked about at least five of: use case, success criteria, traffic, latency, quality, privacy, budget, and stated your assumptions aloud."},
+{"t":"Success stated measurably","d":"2 = one measurable criterion tied to an eval set, such as the share of suggestions accepted or answers judged grounded in the cited article."},
+{"t":"Estimates that changed a decision","d":"2 = requests per second, tokens or cost, and index size, each with assumptions, and at least one conclusion drawn (such as no sharding needed)."},
+{"t":"Baseline first","d":"2 = you described the simplest working version and how you would measure it before adding any component."},
+{"t":"Lever choice justified","d":"2 = you chose among prompting, retrieval, tools and fine-tuning for this problem, with a reason tied to a requirement."},
+{"t":"API and data model","d":"2 = a few endpoints, streaming mentioned, and entities including feedback and the prompt and model version stored with each reply."},
+{"t":"Coherent high-level design","d":"2 = both the ingestion path (articles to index) and the request path (question to reply) described, with one request narrated end to end."},
+{"t":"Deep dive with real depth","d":"2 = one or two risks (retrieval quality, hallucination, stale articles, access control) taken two levels down, not listed."},
+{"t":"Trade-offs named","d":"2 = at least two explicit trade-offs among quality, latency and cost, each with what you gave up."},
+{"t":"Bottlenecks, evals and operations, finished on time","d":"2 = what breaks first, how you would see it, the eval or monitoring you would keep, and a closing recap before time ran out."}
+]' data-bands='[[0,"Under 10: redo it tomorrow with the cheat sheet open, and fix your two lowest criteria."],[10,"10 to 14: the shape is there. Repeat once, aiming only at the criteria you scored 0 or 1."],[15,"15 to 18: interview-ready shape. Work on depth in the deep dive and on finishing on time."],[19,"19 or 20: strong. Try a different prompt next, such as a voice agent that books appointments."]]'></div>
+<details class="box"><summary><strong>Open after you have tried: one possible answer outline</strong></summary>
+<p><strong>Clarify and assume (2 min).</strong> Internal tool for about 200 support agents, working 8-hour days, about 15 suggestions an hour each. Success: agents accept or lightly edit at least a target share of suggestions (you would agree the number), and at least a target share of answers are judged grounded in the cited article on an eval set. Latency: first words within about 2 seconds, full reply in under 8. Quality: wrong answers are caught by the agent but cost trust, so always cite sources and say "not found" instead of guessing. Privacy: tickets contain customer data, so redact personal details and check the provider's retention terms. Some articles are internal-only. Budget: a ceiling per month that the estimate must fit.</p>
+<p><strong>Estimates (1 min).</strong> The numbers from section 6: 24,000 requests a day, about 0.8 average and 2.5 peak requests per second, about 15 in flight at peak, a cost of order $70 a day on the placeholder prices, and a 55 MB index. Conclusions: no sharding, cost is driven by retrieved context, and the provider's concurrency limit matters.</p>
+<p><strong>API and data model (1.5 min).</strong> <code>POST /suggestions</code> with the ticket id and the recent conversation, streaming the reply and returning source article ids. <code>POST /suggestions/{id}/feedback</code> with accepted, edited or rejected. Entities: Article, Chunk, Ticket conversation, Suggestion (with retrieved chunk ids, prompt version, model version), Feedback. Articles and chunks live in a search index with the vectors; conversations, suggestions and feedback in a relational store.</p>
+<p><strong>High-level design (2.5 min).</strong> Ingestion path: article store, chunker, embedding, search index, re-run when an article changes. Request path: API, redact, retrieve top few chunks, assemble the prompt, one LLM call, stream the reply with citations, log everything with versions. Baseline: keyword search and one call, no reranker, no agent loop.</p>
+<p><strong>Deep dive (2 min).</strong> Pick retrieval quality and grounding. Measure retrieval hits on an eval set of real tickets with the correct article marked. If hits are low, add embedding search combined with keyword search, then a reranker. For grounding: instruct the model to answer only from the supplied chunks, return the citation ids, and verify that each cited id was actually retrieved. Mention staleness and access control as the next risks.</p>
+<p><strong>Bottlenecks and wrap-up (1 min).</strong> The first limits you would hit are the provider's rate limits and latency, then retrieval quality as the article base grows. Monitor retrieval hit rate, acceptance rate, cost per request and index age. Next steps: order-status tool, caching, model routing for easy questions. Recap the baseline and the numbers in one sentence.</p>
+</details>
+
+<h2>8 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. A teammate opens the support-copilot design by choosing a vector database. What should come first?</p>
+<label>Compare three vector databases on price</label>
+<label>Draw the complete architecture on paper</label>
+<label>Clarify the use case and limits</label>
+<label>Estimate the cost of fine-tuning first</label>
+<div class="why">Requirements come before components. Without the use case, success criteria, traffic, latency, privacy and budget, you cannot say which parts the design needs.</div></div>
+
+<div class="q" data-answer="0"><p>2. Answers must quote a refund policy that changes every month, and the model has never seen it. Which lever do you try first?</p>
+<label>Retrieval over the current policy documents</label>
+<label>Fine-tuning on last year's policy documents</label>
+<label>A longer prompt about house tone</label>
+<label>A higher sampling temperature for variety</label>
+<div class="why">Missing or changing facts are a knowledge problem, so supply them in context with retrieval. Fine-tuning would go stale as soon as the policy changed.</div></div>
+
+<div class="q" data-answer="3"><p>3. 24,000 requests arrive across an 8-hour working day. What is the average requests per second?</p>
+<label>About 0.28</label>
+<label>About 3.0</label>
+<label>About 8.3</label>
+<label>About 0.83</label>
+<div class="why">24,000 ÷ (8 × 3,600) = 0.83. Dividing by 86,400 seconds gives 0.28, which wrongly assumes traffic is spread over a full 24 hours.</div></div>
+
+<div class="q" data-answer="1"><p>4. Your estimate says the whole vector index is about 55 MB. What does that change in the design?</p>
+<label>You must shard it across several machines</label>
+<label>You can skip sharding and stay simple</label>
+<label>You must switch to fine-tuning instead now</label>
+<label>You should cache every possible final answer</label>
+<div class="why">55 MB fits in the memory of a single small machine. An estimate is only worth stating if it changes a decision, and here it removes one.</div></div>
+
+<h2>Spaced review · from 0002, 0005 and 0012</h2>
+<div class="q" data-answer="1"><p>0002 · Support questions arrive in Hindi and cost more per request. Which estimator input changed?</p>
+<label>The price per million output tokens</label>
+<label>Input and output tokens per request</label>
+<label>The number of agents using it</label>
+<label>The peak factor applied to traffic</label>
+<div class="why">The price per token is unchanged. Devanagari text splits into more tokens, so each request carries more of them.</div></div>
+
+<div class="q" data-answer="3"><p>0005 · The reply is slow to finish but the first word appears quickly. Which part dominates the wait?</p>
+<label>Prefill of the long retrieved context</label>
+<label>The network round trip to provider</label>
+<label>Loading the vector index from disk</label>
+<label>Decoding the answer token by token</label>
+<div class="why">Decode produces one token per step, so total time grows with output length. Prefill handles the prompt in one parallel pass.</div></div>
+
+<div class="q" data-answer="0"><p>0012 · Student data must stay in one region and the strongest model cannot do that. How does it enter the scorecard?</p>
+<label>As a gate that removes that model</label>
+<label>As a heavy weight on privacy scores</label>
+<label>As a tiebreaker after the quality scores</label>
+<label>As a note to raise later on</label>
+<div class="why">A hard requirement is a gate, not a trade-off. A model that fails it is out, whatever its weighted score.</div></div>
+
+<h2>Done bar</h2>
+<div class="box"><strong>Done when you can, without notes:</strong> say the seven steps in order with rough minutes; list the seven things to clarify for an AI system; explain aloud in two minutes why you would start with a keyword-search-plus-one-call baseline and what evidence would make you add each next component; and rebuild the support-copilot estimate in a blank Python file with your own assumptions, printing requests per second, cost per day and index size. Repeat the ten-minute answer once more tomorrow without the cheat sheet and beat your first score.</div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Hello Interview, <a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/delivery"><em>Delivery framework</em></a>, for the step-by-step version with timings and what to skip. For the AI-specific half, read Chip Huyen's <a href="https://huyenchip.com/2024/07/25/genai-platform.html"><em>Building a generative AI platform</em></a>, which adds one component at a time to the simplest possible design. Her book <em>AI Engineering</em> (O'Reilly, 2025) covers the same ground at length.</div>
+<div class="box"><strong>Real-world task (hand-written by you, about 45 min):</strong> take a second prompt, "a voice agent that books appointments by phone", and answer it aloud in ten minutes using the shape. Then write its estimate in Python with your own assumptions (calls per day, minutes per call, tokens per turn, number of turns) and note one design decision the numbers changed. Use made-up numbers, not data from any employer. Score both with the rubric and send me the recording notes and the script to review.</div>
+<p class="side">Questions, such as "how do I decide when a design needs a queue?" or "what do I say when the interviewer gives no numbers?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="../../lessons/0012-choosing-a-model.html">← LLM 0012 Choosing a model</a><a href="../../reference/design-answer-shape.html">Cheat sheet</a><a href="../../llmops/lessons/0001-what-llmops-adds.html">LLMOps 0001 →</a></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/stage-sorter.js"></script><script src="../../assets/design-practice.js"></script><script src="../../assets/quiz.js"></script></body></html>

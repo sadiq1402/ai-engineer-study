@@ -1,0 +1,102 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design Answer Shape</title><link rel="stylesheet" href="../assets/course.css">
+<style>
+main{max-width:56rem}
+h1{font-size:1.7rem;margin-bottom:.4rem}
+h2{font-size:1.05rem;margin:1.4rem 0 .4rem;padding-top:.8rem}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 1.6rem}
+table{font-size:.82rem}
+ul,ol{margin:.3rem 0;padding-left:1.2rem;font-size:.88rem;line-height:1.45}
+p{font-size:.9rem;margin:.4rem 0}
+.src{font-size:.75rem;color:var(--muted)}
+@media(max-width:700px){.cols{grid-template-columns:1fr}}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{font-size:10.5px;padding:0;background:#fff;color:#000}
+  :root{--bg:#fff;--fg:#000;--muted:#444;--rule:#bbb;--card:#fff;--accent:#7a1f10}
+  main{max-width:none}
+  h1{font-size:17px}h2{font-size:12px;margin:8px 0 3px;padding-top:4px}
+  table{font-size:9.5px}td,th{padding:2px 3px}
+  ul,ol,p{font-size:10px;line-height:1.35}
+  .noprint{display:none}
+  a{color:#000;text-decoration:none}
+}
+</style></head><body><main>
+<div class="kicker">Reference · Design</div>
+<h1>The design answer shape (one page)</h1>
+<p class="src">Built from Alex Xu's four steps (<a href="https://bytebytego.com/courses/system-design-interview/a-framework-for-system-design-interviews">ByteByteGo</a>) and the Hello Interview Delivery Framework (<a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/delivery">Hello Interview</a>). Minutes are this course's split of a 45-minute round. Lesson: <a href="../design/lessons/0001-design-framework.html">Design 0001</a>. Print with Ctrl+P.</p>
+
+<h2>1 · The seven steps</h2>
+<table>
+<tr><th>#</th><th>Step</th><th>Say or draw</th><th>Min</th></tr>
+<tr><td>1</td><td>Requirements</td><td>Top 3 features. 3–5 qualities that matter. Numbers given. Write assumptions down.</td><td>5</td></tr>
+<tr><td>2</td><td>Estimates</td><td>Only what can change the design. Announce it, do it aloud.</td><td>3</td></tr>
+<tr><td>3</td><td>API</td><td>Few endpoints. Streaming or not. Sources returned.</td><td>4</td></tr>
+<tr><td>4</td><td>Data model</td><td>Entities, key fields, which store. Versions stored with each answer.</td><td>3</td></tr>
+<tr><td>5</td><td>High-level design</td><td>Boxes. Ingestion path and request path. Narrate one request end to end. Start with the simple baseline.</td><td>12</td></tr>
+<tr><td>6</td><td>Deep dive</td><td>The 1–2 riskiest parts, two levels down.</td><td>13</td></tr>
+<tr><td>7</td><td>Bottlenecks and wrap-up</td><td>What breaks first, how you would see it, what you add next, one-sentence recap.</td><td>5</td></tr>
+</table>
+<p>Do: ask rather than assume, think aloud, treat the interviewer as a teammate, keep going until told you are done. Don't: jump to a solution, go deep before the high-level design exists, think in silence.</p>
+
+<div class="cols"><div>
+<h2>2 · Ask first (AI system)</h2>
+<ol>
+<li><strong>Use case.</strong> Who uses it, to do what? Is output edited or sent as is?</li>
+<li><strong>Success criteria.</strong> Which number, on which eval set?</li>
+<li><strong>Traffic.</strong> Users, requests, bursts.</li>
+<li><strong>Latency.</strong> Time to first word, time to full reply.</li>
+<li><strong>Quality.</strong> How wrong can it be? Cost of a wrong answer?</li>
+<li><strong>Privacy.</strong> What data reaches the model? Who may see what?</li>
+<li><strong>Budget.</strong> Ceiling per request and per month.</li>
+</ol>
+<h2>3 · Which lever?</h2>
+<table>
+<tr><th>Test shows</th><th>Try first</th></tr>
+<tr><td>Missing or stale facts</td><td>Retrieval (RAG)</td></tr>
+<tr><td>Wrong format, tone, steadiness</td><td>Prompting; fine-tune only if the prompt cannot hold it</td></tr>
+<tr><td>Needs live data or actions</td><td>Tools</td></tr>
+<tr><td>Fixed known steps</td><td>A workflow, not an agent</td></tr>
+<tr><td>Unknown number of steps</td><td>Agent loop with a step cap</td></tr>
+</table>
+<p class="src">Context vs behaviour axes: <a href="https://developers.openai.com/api/docs/guides/optimizing-llm-accuracy">OpenAI</a>. Simplest solution first: <a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic</a>.</p>
+<h2>4 · Baseline ladder</h2>
+<ol>
+<li>No LLM: search box, rules.</li>
+<li>One prompt, one call.</li>
+<li>Plus keyword retrieval, cited reply.</li>
+<li>Build the eval set. Measure.</li>
+<li>Add one part per failure found: hybrid search, reranker, tool, cache.</li>
+</ol>
+</div><div>
+<h2>5 · Estimate recipe</h2>
+<ul>
+<li><strong>RPS</strong> = requests per day ÷ seconds the traffic spans (8 h = 28,800 s, not 86,400). Peak = average × peak factor (state it).</li>
+<li><strong>Tokens per request</strong> = system + history + retrieved + question (input) + answer (output). Tokens per min = RPS × tokens × 60. Compare with the provider's limit (look it up).</li>
+<li><strong>Cost per day</strong> = requests × (in × price_in + out × price_out) ÷ 1,000,000.</li>
+<li><strong>In flight</strong> = RPS × seconds per request.</li>
+<li><strong>Index size</strong> = corpus tokens ÷ chunk tokens × dims × 4 bytes.</li>
+<li>Prices and speeds: placeholders until read from the provider's page. Note the date.</li>
+<li>End each number with: "so I will / will not ...".</li>
+</ul>
+<h2>6 · Name the trade</h2>
+<table>
+<tr><th>Choice</th><th>Gains</th><th>Pays</th></tr>
+<tr><td>Bigger model</td><td>Quality</td><td>Latency, price</td></tr>
+<tr><td>More chunks</td><td>Recall</td><td>Tokens, noise</td></tr>
+<tr><td>Reranker</td><td>Precision</td><td>Extra round trip</td></tr>
+<tr><td>Streaming</td><td>Sooner first word</td><td>Harder output checks</td></tr>
+<tr><td>Agent loop</td><td>Unknown steps</td><td>Variable cost, more failures</td></tr>
+</table>
+<h2>7 · Deep-dive menu for AI</h2>
+<ul>
+<li>Retrieval quality: hit rate on an eval set</li>
+<li>Grounding: citations checked against what was retrieved; "not found"</li>
+<li>Freshness: re-index on article change</li>
+<li>Access control on retrieval; PII redaction</li>
+<li>Latency budget by stage; cost per request</li>
+<li>Evals and monitoring; rollout and rollback</li>
+</ul>
+</div></div>
+<p><strong>Closing line:</strong> "I started with the simplest version, measured it, and would add each component only where the numbers show it fixes a failure."</p>
+</main></body></html>

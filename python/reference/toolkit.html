@@ -6,7 +6,7 @@
 </style></head><body><main>
 <div class="kicker">Python · Reference</div>
 <h1>Toolkit cheat sheet</h1>
-<p class="lede">Eight standard-library tools, their imports, key methods, costs and one AI-engineering use for each. Taught in <a href="../lessons/0005-python-toolkit.html">0005</a>. Costs are CPython averages. <a href="https://wiki.python.org/moin/TimeComplexity">[TimeComplexity]</a></p>
+<p class="lede">Eight standard-library tools (plus a function-signature sheet at the bottom), their imports, key methods, costs and one AI-engineering use for each. Taught in <a href="../lessons/0005-python-toolkit.html">0005</a>. Costs are CPython averages. <a href="https://wiki.python.org/moin/TimeComplexity">[TimeComplexity]</a></p>
 <p class="side noprint">Print it (Ctrl/Cmd+P). The print styles drop the page chrome.</p>
 
 <div style="overflow-x:auto"><table class="tk">
@@ -29,6 +29,27 @@
 <li>The <code>s += p</code> speedup is a CPython detail. PEP 8 says don't rely on it. <a href="https://peps.python.org/pep-0008/#programming-recommendations">[PEP 8]</a></li>
 <li>A list's <code>pop(0)</code> and <code>insert(0, x)</code> are O(n). Use a <code>deque</code> for queues.</li>
 </ul>
-<p class="side">Sources: <a href="https://docs.python.org/3/library/collections.html">collections</a> · <a href="https://docs.python.org/3/library/heapq.html">heapq</a> · <a href="https://docs.python.org/3/library/bisect.html">bisect</a> · <a href="https://docs.python.org/3/howto/sorting.html">Sorting HOWTO</a> · <a href="https://docs.python.org/3/library/functools.html">functools</a> · <a href="https://docs.python.org/3/library/stdtypes.html#common-sequence-operations">stdtypes</a></p>
+<h2>Function signatures</h2>
+<p class="side">Taught in <a href="../lessons/0008-functions.html">0008</a> and <a href="../lessons/0009-scope-and-closures.html">0009</a>. Order inside a <code>def</code>: positional-only, <code>/</code>, normal, <code>*args</code> or bare <code>*</code>, keyword-only, <code>**kwargs</code>. <a href="https://docs.python.org/3/tutorial/controlflow.html#special-parameters">[tutorial: special parameters]</a></p>
+<div style="overflow-x:auto"><table class="tk">
+<tr><th>Form</th><th>Meaning</th><th>Example</th></tr>
+<tr><td>Normal parameter</td><td>By position or by name</td><td><code>def f(prompt)</code> then <code>f("hi")</code> or <code>f(prompt="hi")</code></td></tr>
+<tr><td>Default</td><td>Evaluated once, at <code>def</code>; use <code>None</code> for a mutable one</td><td><code>def f(history=None)</code> then <code>if history is None: history = []</code></td></tr>
+<tr><td><code>*args</code></td><td>Extra positional arguments, as a tuple</td><td><code>def f(*args)</code> then <code>f(1, 2)</code> gives <code>(1, 2)</code></td></tr>
+<tr><td><code>**kwargs</code></td><td>Extra keyword arguments, as a dict</td><td><code>def f(**kw)</code> then <code>f(a=1)</code> gives <code>{'a': 1}</code></td></tr>
+<tr><td>Bare <code>*</code></td><td>Everything after it is keyword-only</td><td><code>def call_llm(prompt, *, model, temperature=0.0)</code></td></tr>
+<tr><td><code>/</code></td><td>Everything before it is positional-only (3.8+)</td><td><code>def clip(text, limit, /)</code></td></tr>
+<tr><td>Spread in a call</td><td><code>*</code> unpacks an iterable, <code>**</code> a mapping</td><td><code>fn(*args, **kwargs)</code>, <code>run(**{"query": "GIL"})</code></td></tr>
+<tr><td><code>lambda</code></td><td>One-expression function</td><td><code>sorted(hits, key=lambda h: (-h["score"], h["id"]))</code></td></tr>
+<tr><td><code>global</code> / <code>nonlocal</code></td><td>Assign to the module / the enclosing function instead of making a local</td><td><code>nonlocal delay</code> inside a closure</td></tr>
+<tr><td><code>functools.partial</code></td><td>Freeze some arguments; avoids the late-binding trap</td><td><code>partial(call_llm, model="small-1")</code></td></tr>
+</table></div>
+<ul>
+<li>No <code>return</code> means <code>None</code>. Test a missing value with <code>is None</code>, not <code>or</code>.</li>
+<li>An assignment anywhere in a function makes that name local for the whole function (<code>UnboundLocalError</code> if read first).</li>
+<li>A closure sees a variable's value at call time. Functions made in a loop need <code>partial</code>, a default argument or a factory.</li>
+</ul>
+
+<p class="side">Sources: <a href="https://docs.python.org/3/library/collections.html">collections</a> · <a href="https://docs.python.org/3/library/heapq.html">heapq</a> · <a href="https://docs.python.org/3/library/bisect.html">bisect</a> · <a href="https://docs.python.org/3/howto/sorting.html">Sorting HOWTO</a> · <a href="https://docs.python.org/3/library/functools.html">functools</a> · <a href="https://docs.python.org/3/library/stdtypes.html#common-sequence-operations">stdtypes</a> · <a href="https://docs.python.org/3/tutorial/controlflow.html#more-on-defining-functions">More on Defining Functions</a> · <a href="https://docs.python.org/3/tutorial/classes.html#python-scopes-and-namespaces">Scopes and Namespaces</a></p>
 <nav class="foot"><a href="../lessons/0005-python-toolkit.html">← 0005 Python toolkit</a><a href="glossary.html">Glossary</a></nav>
 </main></body></html>

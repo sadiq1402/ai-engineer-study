@@ -3,7 +3,9 @@
     ["python/lessons/0001-names-and-objects.html", "Python 0001 Names and objects"],
     ["python/lessons/0002-mutability-and-aliasing.html", "Python 0002 Mutability and aliasing"],
     ["python/lessons/0006-core-types.html", "Python 0006 Core types"],
-    ["python/lessons/0007-control-flow-and-comprehensions.html", "Python 0007 Control flow and comprehensions"]
+    ["python/lessons/0007-control-flow-and-comprehensions.html", "Python 0007 Control flow and comprehensions"],
+    ["python/lessons/0008-functions.html", "Python 0008 Functions"],
+    ["python/lessons/0009-scope-and-closures.html", "Python 0009 Scope and closures"]
   ],
   "week-1-groundwork": [
     ["python/lessons/0003-big-o.html", "Big-O, time and space"],
@@ -25,5 +27,10 @@
   "1-9-capabilities-and-failure-modes": [["lessons/0009-capabilities-and-failures.html", "LLM 0009 Capabilities and failures"]],
   "1-10-model-landscape": [["lessons/0010-model-landscape.html", "LLM 0010 The model landscape"]],
   "1-11-benchmarks-and-leaderboards": [["lessons/0011-benchmarks.html", "LLM 0011 Benchmarks"]],
-  "1-12-choosing-a-model": [["lessons/0012-choosing-a-model.html", "LLM 0012 Choosing a model"]]
+  "1-12-choosing-a-model": [["lessons/0012-choosing-a-model.html", "LLM 0012 Choosing a model"]],
+  "sliding-window": [["dsa/lessons/0003-sliding-window.html", "DSA 03 Sliding window"]],
+  "7-1-why-evals": [["evals/lessons/0001-why-evals.html", "Evals 0001 Why evals"]],
+  "7-2-methods": [["evals/lessons/0002-eval-methods-and-golden-sets.html", "Evals 0002 Methods and golden sets"]],
+  "9-1-design-framework": [["design/lessons/0001-design-framework.html", "Design 0001 Design framework"]],
+  "10-1-what-llmops-adds": [["llmops/lessons/0001-what-llmops-adds.html", "LLMOps 0001 What LLMOps adds"]]
 }

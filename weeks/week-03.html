@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Week 3 Plan</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">AI Engineer plan · Week 3 · Tue 1 – Mon 7 Dec 2026</div>
+<h1>Week 3: start the eval work, build the backend skeleton, learn sliding windows</h1>
+<p class="lede">This is the first week on the new schedule (<a href="../learning-records/0003-interview-evidence-replan.md">learning record 0003</a>). Your main build for weeks 3–8 is the eval harness for your voice agents, so this week you learn why and how to evaluate, then start on your real conversations while you still have access to them (your last day is 22 Jan). Python carries on with functions and scope, the expense-tracker backend gets its first endpoint, and DSA moves to sliding windows. System design and LLMOps each get a short first session. Do the sessions in order, one or two a day. When you finish one, tell your teacher in the terminal what you got wrong; that decides next week.</p>
+<p class="progress" data-progress="week-03"></p>
+
+<h2>Sessions</h2>
+<ul class="plan" data-plan="week-03">
+<li><input type="checkbox" data-k="carry"><span>Carry-over: finish anything left unchecked in the <a href="week-02.html">Week 2 plan</a>, including the re-solves due in <a href="../dsa/log.md">dsa/log.md</a></span><span class="t">varies</span></li>
+<li><input type="checkbox" data-k="e1"><span>Evals 0001 <a href="../evals/lessons/0001-why-evals.html">Why evals</a>: the cost of vibe testing, the eval workflow, and your first look at traces</span><span class="t">40 min</span></li>
+<li><input type="checkbox" data-k="e1r"><span>Read Hamel Husain, <a href="https://hamel.dev/blog/posts/evals/">Your AI Product Needs Evals</a></span><span class="t">30 min</span></li>
+<li><input type="checkbox" data-k="e1v"><span><em>Optional video:</em> Hamel Husain on the How I AI podcast, <a href="https://youtu.be/PgzOBNse2EA">watch 06:58–22:23</a> (what error analysis looks like on real traces)</span><span class="t">15 min</span></li>
+<li><input type="checkbox" data-k="e2"><span>Evals 0002 <a href="../evals/lessons/0002-eval-methods-and-golden-sets.html">Eval methods and golden sets</a>, with the one-page <a href="../reference/evals.html">evals cheat sheet</a></span><span class="t">40 min</span></li>
+<li><input type="checkbox" data-k="eT"><span>Real-world task: error analysis on 30 real conversations, done privately (see Task details)</span><span class="t">90 min</span></li>
+<li><input type="checkbox" data-k="eC"><span>Tag each of your 5 draft criteria by kind, method and whether it needs a golden set (the 0002 follow-up), then write the one-page eval plan for the harness</span><span class="t">50 min</span></li>
+<li><input type="checkbox" data-k="p8"><span>Python 0008 <a href="../python/lessons/0008-functions.html">Functions</a></span><span class="t">35 min</span></li>
+<li><input type="checkbox" data-k="p9"><span>Python 0009 <a href="../python/lessons/0009-scope-and-closures.html">Scope and closures</a></span><span class="t">35 min</span></li>
+<li><input type="checkbox" data-k="pyx"><span>Python practice: five small functions for the expense tracker, written by hand (see Task details)</span><span class="t">45 min</span></li>
+<li><input type="checkbox" data-k="exp"><span>Expense tracker step 1: project setup, a FastAPI app with two endpoints, and tests, written by hand (see Task details)</span><span class="t">120 min</span></li>
+<li><input type="checkbox" data-k="d3"><span>DSA 03 <a href="../dsa/lessons/0003-sliding-window.html">Sliding window</a>, then skim the <a href="../dsa/reference/patterns.html">pattern sheet</a></span><span class="t">40 min</span></li>
+<li><input type="checkbox" data-k="d3a"><span>Sliding window: Best Time to Buy and Sell Stock</span><span class="t">25 min</span></li>
+<li><input type="checkbox" data-k="d3b"><span>Sliding window: Longest Substring Without Repeating Characters, written from memory after the lesson</span><span class="t">30 min</span></li>
+<li><input type="checkbox" data-k="d3c"><span>Sliding window: Longest Repeating Character Replacement</span><span class="t">40 min</span></li>
+<li><input type="checkbox" data-k="d3d"><span>Stretch: Permutation in String (this pulls one problem forward from week 4)</span><span class="t">35 min</span></li>
+<li><input type="checkbox" data-k="d3r"><span>Re-solves: Best Time and Longest Substring one day after you first solved them, in a plain editor</span><span class="t">30 min</span></li>
+<li><input type="checkbox" data-k="dv"><span><em>Optional video:</em> Hello Interview, <a href="https://www.youtube.com/watch?v=FkLAEAcQXcc">How to Answer Any System Design Interview</a>, watch 0:51–10:01 and 13:36–end</span><span class="t">15 min</span></li>
+<li><input type="checkbox" data-k="g1"><span>Design 0001 <a href="../design/lessons/0001-design-framework.html">Design framework</a>, including the 10-minute answer aloud, with the <a href="../reference/design-answer-shape.html">answer-shape sheet</a></span><span class="t">40 min</span></li>
+<li><input type="checkbox" data-k="o1"><span>LLMOps 0001 <a href="../llmops/lessons/0001-what-llmops-adds.html">What LLMOps adds</a></span><span class="t">25 min</span></li>
+<li><input type="checkbox" data-k="rev"><span>Teach back, 2 minutes aloud each with no notes: the eval workflow; why a default argument is evaluated once; why shrinking a window from the left is safe; the design answer shape</span><span class="t">30 min</span></li>
+<li><input type="checkbox" data-k="gx"><span><em>Optional:</em> design practice, "a voice agent that books appointments by phone", and the LLMOps release manifest (see Task details)</span><span class="t">65 min</span></li>
+</ul>
+<p class="side">About 13 hours of core sessions plus about 1.5 hours of optional items, which leaves 1.5 to 3 hours of your 16 for carry-over. Always-on rules: debug for 20–30 min before asking AI, solve DSA in a plain editor with no autocomplete, and cap each problem attempt at 25 minutes before reading only the approach. Your projects are hand-written; your teacher reviews designs and diffs.</p>
+
+<h2>Videos: what to watch this week</h2>
+<ul>
+<li><strong>Required: none.</strong> This week is reading, lessons and building, and the two lessons that have a worthwhile talk list it as optional.</li>
+<li><strong>Optional, recommended:</strong> Hello Interview, <a href="https://www.youtube.com/watch?v=FkLAEAcQXcc">How to Answer Any System Design Interview</a> (14:22). Watch 0:51–10:01 and 13:36–end before your first aloud practice, and skip the FAQ at 11:46 on the first pass. It teaches the answer shape for ordinary systems; the AI-specific parts are in the lesson.</li>
+<li><strong>Optional:</strong> Hamel Husain on the How I AI podcast, <a href="https://youtu.be/PgzOBNse2EA">06:58–22:23</a>. Watch it after Evals 0001 and before the real-world task, so you have seen what error analysis on real traces looks like. The <a href="https://www.lennysnewsletter.com/p/evals-error-analysis-and-better-prompts">page</a> has the chapter list.</li>
+<li><strong>Only if stuck, after your own 25-minute attempt (NeetCode):</strong> <a href="https://www.youtube.com/watch?v=1pkOgXD63yU">Best Time to Buy and Sell Stock</a> (8:45) · <a href="https://www.youtube.com/watch?v=wiGpQwVHdE0">Longest Substring Without Repeating Characters</a> (6:45) · <a href="https://www.youtube.com/watch?v=gqXU1UyA8pk">Longest Repeating Character Replacement</a> (20:44) · <a href="https://www.youtube.com/watch?v=UbyhOgBN834">Permutation in String</a> (19:40). Watch the idea, close it, then write the code yourself.</li>
+<li><strong>Not this week:</strong> nothing for Python (the official tutorial sections in the lessons are shorter and exact), nothing for LLMOps (reading is better), and no Karpathy yet. His <em>Zero to Hero</em> videos start in week 12; don't start early.</li>
+</ul>
+
+<h2>Task details</h2>
+<h3>Error analysis on real conversations (90 min, then 50 min)</h3>
+<p>Do this on your employer's systems, privately, before 22 Jan. Nothing from these conversations may be copied into any public repo. Read 30 sampled conversations (not the 30 best or worst). Write one failure note per conversation in your own words, group the notes into 5–8 categories with counts, and draft 5 pass/fail criteria. Bring back only category names and criteria with anything identifying stripped. Your teacher reviews those, not the conversations.</p>
+<h3>Python practice for the expense tracker (45 min, hand-written)</h3>
+<ol>
+<li><code>parse_transaction(line, *, default_currency="INR", strict=False)</code> takes a raw line such as <code>"2026-12-01, Swiggy, 349.50"</code> and returns a dict with date, merchant, amount (a float) and currency. If <code>strict</code> is true a malformed line raises <code>ValueError</code>; if false it returns <code>None</code>. Run it on at least five lines, including one malformed one.</li>
+<li>A rule table <code>RULES = {"strip_merchant": ..., "to_lower": ..., "round_amount": ...}</code> whose values are small functions, and <code>apply_rules(txn, *names)</code>, which looks each name up, applies the functions in order, and reports an unknown name.</li>
+<li><code>sorted</code> with a <code>key</code> lambda that orders transactions by amount descending, then merchant ascending.</li>
+<li>A closure <code>make_category_counter()</code> that returns a function; each call takes a category and returns how many times it has been seen. In one comment line, say why you did not use <code>global</code>.</li>
+<li>Build a list of per-category printer functions in a loop. Show the late-binding bug first, then fix it with <code>functools.partial</code>.</li>
+</ol>
+<p>Done when all five run and you can explain aloud why each default and each <code>nonlocal</code> is where it is.</p>
+<h3>Expense tracker step 1 (120 min, hand-written)</h3>
+<p>Create the project with <code>uv</code>, adding FastAPI, uvicorn, pytest and httpx. Write an app with <code>GET /health</code> and <code>POST /messages</code>. The second takes <code>{"source": "sms", "body": "..."}</code>, validates it with a Pydantic model, keeps it in an in-memory list for now, and returns 201 with an id. Add four tests with the FastAPI test client: health works, a valid message returns 201, a missing field returns 422, and an empty body is rejected. Start the README with the Problem and Approach parts of the Track C format. Week 4 replaces the list with Postgres. If this takes more than two hours, stop and tell your teacher where you got stuck: that decides whether next week starts with a FastAPI gap-check lesson.</p>
+<h3>Sliding window problems (about 2.7 hours across the week)</h3>
+<p>Plain editor, no autocomplete. After each problem spend 5 minutes adding a row to <a href="../dsa/log.md">dsa/log.md</a>: problem · pattern · recognition cue · mistake made · minutes, and say aloud in one sentence why shrinking from the left is safe for that problem. If you are stuck at 25 minutes, spend at most 10 more reading only the approach, close it, and write the code yourself. Re-solves are due one day and one week after the first solve. If you solve Best Time on Tue 1 Dec, Longest Substring on Thu 3 Dec and Longest Repeating Character Replacement on Sat 5 Dec, the week re-solves land on 8, 10 and 12 Dec, which is week 4. Week 4 has Minimum Window Substring, Sliding Window Maximum and the Stack block (7 problems), so a heavy week: that is why one problem is pulled forward.</p>
+<h3>Optional: design and LLMOps (65 min)</h3>
+<p>Design (45 min): answer "a voice agent that books appointments by phone" aloud in 10 minutes, score yourself with the rubric in the lesson, write its estimate in Python with made-up numbers, and note one decision the numbers changed. LLMOps (20 min): for a personal or toy LLM project, list the provider model ids it uses with their deprecation status and today's date, then write its six-part release manifest as a Python dict.</p>
+
+<h2>Courses</h2>
+<p><a href="../index.html">LLM Foundations</a> · <a href="../python/index.html">Python, deeply</a> · <a href="../dsa/index.html">DSA in Python</a> · <a href="../maths/index.html">Maths for ML</a> · <a href="../reference/evals.html">Evals cheat sheet</a> · <a href="../reference/design-answer-shape.html">Design answer shape</a> · <a href="../syllabus.md">Full syllabus</a></p>
+<h2>Previous week</h2>
+<p><a href="week-02.html">Week 2</a> · <a href="../start.html">Dashboard</a></p>
+</main><script src="../assets/checklist.js"></script></body></html>

@@ -104,3 +104,39 @@
 - **Anthropic: Define your success criteria** — https://platform.claude.com/docs/en/test-and-evaluate/define-success — turning "quality" into measurable criteria
 - **OpenAI: Model selection guide** — https://developers.openai.com/api/docs/guides/model-selection — keep the lightest setting that meets your quality bar
 - **NeetCode sitemap** — https://neetcode.io/sitemap.xml — check problem slugs here (the site returns 200 for any URL)
+
+## Week 3: evals (7.1, 7.2)
+- **Husain, AI Evals: Everything You Need to Know (FAQ)** — https://hamel.dev/blog/posts/evals-faq/ — practitioner FAQ on error analysis, judges and CI, by an author of the course this plan draws on.
+- **Husain, Your AI Product Needs Evals** — https://hamel.dev/blog/posts/evals/ — the foundational essay on moving past vibe checks.
+- **Anthropic Engineering, Demystifying evals for AI agents** — https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents — primary source for grader types, tasks and trials.
+- **Eugene Yan, Product Evals in Three Simple Steps** — https://eugeneyan.com/writing/product-evals/ — practitioner guide with concrete sample sizes and a confidence-interval example.
+- **OpenAI, Evaluation best practices** — https://developers.openai.com/api/docs/guides/evaluation-best-practices — vendor guide on eval types and anti-patterns; carries a notice that the OpenAI Evals platform shuts down on 30 Nov 2026.
+- **Langfuse, Core Concepts (evaluation)** — https://langfuse.com/docs/evaluation/core-concepts — official docs for the tracing tool used in the Phase 2 project.
+- **Shankar et al., Who Validates the Validators?** — https://arxiv.org/abs/2404.12272 — the "criteria drift" paper: you only learn what you want from outputs by grading them.
+- **Hamel Husain on the How I AI podcast (video, optional)** — https://youtu.be/PgzOBNse2EA — watch 06:58–22:23 (traces, error analysis, annotation tooling); chapter list at https://www.lennysnewsletter.com/p/evals-error-analysis-and-better-prompts
+
+## Week 3: system design framework and LLMOps (9.1, 10.1)
+- **Hello Interview: Delivery framework** — https://www.hellointerview.com/learn/system-design/in-a-hurry/delivery — step-by-step answer shape with timings, by former big-tech interviewers.
+- **Hello Interview, How to Answer Any System Design Interview (video, 14:22, optional)** — https://www.youtube.com/watch?v=FkLAEAcQXcc — watch 0:51–10:01 and 13:36–end; skip the FAQ at 11:46 on the first pass.
+- **ByteByteGo: A framework for system design interviews** — https://bytebytego.com/courses/system-design-interview/a-framework-for-system-design-interviews — Alex Xu's four steps with do and don't lists.
+- **OpenAI: Optimizing LLM accuracy** — https://developers.openai.com/api/docs/guides/optimizing-llm-accuracy — provider guide on prompting vs RAG vs fine-tuning.
+- **Anthropic: Building effective agents** — https://www.anthropic.com/engineering/building-effective-agents — simplest-solution-first, and the loop and cost risks of agents.
+- **Chip Huyen: Building a generative AI platform** — https://huyenchip.com/2024/07/25/genai-platform.html — builds the architecture up from the simplest design.
+- **Chip Huyen: Common pitfalls when building generative AI applications** — https://huyenchip.com/2025/01/16/ai-engineering-pitfalls.html — over-complexity and weak evals.
+- **Databricks: LLMOps glossary** — https://www.databricks.com/glossary/llmops — vendor definition of LLMOps vs MLOps.
+- **Google Cloud: GenOps** — https://cloud.google.com/blog/products/ai-machine-learning/learn-how-to-build-and-scale-generative-ai-solutions-with-genops — why MLOps alone is not enough for generative AI.
+- **Microsoft: Design and develop a RAG solution** — https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/rag/rag-solution-design-and-evaluation-guide — request flow vs data pipeline.
+- **Chen, Zaharia, Zou: How is ChatGPT's behavior changing over time?** — https://arxiv.org/abs/2307.09009 — measured drift in a hosted service that looks unchanged.
+
+## Week 3: Python functions and scope (P5, P6)
+- **Python tutorial 4.9, More on Defining Functions** — https://docs.python.org/3/tutorial/controlflow.html#more-on-defining-functions — defaults, keyword and positional arguments, special parameters, lambda.
+- **Python tutorial 9.2, Scopes and Namespaces** — https://docs.python.org/3/tutorial/classes.html#python-scopes-and-namespaces — namespaces, lookup order, the global and nonlocal example.
+- **Python language reference, Naming and binding** — https://docs.python.org/3/reference/executionmodel.html#naming-and-binding — normative rules for locals, UnboundLocalError and free variables.
+- **PEP 3102, keyword-only arguments** — https://peps.python.org/pep-3102/ — the Final PEP behind the bare `*`.
+- **PEP 570, positional-only parameters** — https://peps.python.org/pep-0570/ — the Final PEP behind `/` (Python 3.8).
+- **Python Programming FAQ** — https://docs.python.org/3/faq/programming.html — lambdas in a loop, UnboundLocalError and shared defaults.
+
+## Week 3: sliding window (Track B)
+- **Python docs: collections (Counter, deque)** — https://docs.python.org/3/library/collections.html — official reference for the two types the lesson uses.
+- **NeetCode practice list** — https://neetcode.io/practice — the problem list the syllabus follows.
+- **NeetCode videos (optional, only after your own 25-minute attempt)** — Best Time to Buy and Sell Stock https://www.youtube.com/watch?v=1pkOgXD63yU (8:45) · Longest Substring Without Repeating Characters https://www.youtube.com/watch?v=wiGpQwVHdE0 (6:45) · Longest Repeating Character Replacement https://www.youtube.com/watch?v=gqXU1UyA8pk (20:44) · Permutation in String https://www.youtube.com/watch?v=UbyhOgBN834 (19:40) · Minimum Window Substring https://www.youtube.com/watch?v=jSto0O4AJbM (25:41) · Sliding Window Maximum https://www.youtube.com/watch?v=DfljaUwZsOk (15:46)

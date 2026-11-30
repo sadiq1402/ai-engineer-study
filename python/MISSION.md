@@ -20,8 +20,8 @@ Treat as a beginner: never written Python, and don't assume any other programmin
 ### Language core (continues)
 - [x] P3 Core types and syntax (numbers, str, bytes, None, truthiness; indentation)
 - [x] P4 Control flow and comprehensions → lesson 0007
-- [ ] P5 Functions: arguments, *args/**kwargs, keyword-only, defaults evaluated once
-- [ ] P6 Scope: LEGB, closures, `global`/`nonlocal`
+- [x] P5 Functions: arguments, *args/**kwargs, keyword-only, defaults evaluated once → lesson 0008
+- [x] P6 Scope: LEGB, closures, `global`/`nonlocal` → lesson 0009
 - [ ] P7 The iteration protocol: iterables, iterators, generators, `yield` (streaming LLM output)
 - [ ] P8 The data model: dunder methods, how `len()`, `+`, `[]`, `in` work
 - [ ] P9 Classes: attributes, methods, `self`, MRO, dataclasses

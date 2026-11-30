@@ -1,0 +1,293 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sliding Window</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">DSA · Pattern 03 · Sliding window</div>
+<h1>A window that only moves forward turns "longest stretch where…" into one pass</h1>
+<p class="lede">In <a href="0002-two-pointers.html">0002 Two pointers</a> the two indices started at opposite ends and walked inward. Here both start at the left and walk right together, and the stretch between them, the <em>window</em>, is the thing you are measuring. The right edge grows the window one element at a time. Whenever the window breaks a rule, the left edge shrinks it until the rule holds again. It looks like a loop inside a loop, but it is O(n), because the left edge never goes backwards. Counts of what is inside the window live in a <code>Counter</code> from <a href="0001-arrays-and-hashing.html">0001 Arrays &amp; hashing</a>. Keep the <a href="../reference/patterns.html">pattern cheat sheet</a> open.</p>
+<div class="box win"><strong>Your win:</strong> spot a sliding-window problem from its cue, state the property that makes shrinking from the left safe, write the expand-then-shrink loop from a blank file, and solve the first three NeetCode sliding-window problems this week.</div>
+
+<p class="side"><strong>Syntax notes.</strong> A <code>Counter</code> returns <code>0</code> for a key it has never seen, so <code>window[ch] += 1</code> works on the first sight of a character (<a href="https://docs.python.org/3/library/collections.html#collections.Counter">Python docs</a>). <code>s[l]</code> is the character at index <code>l</code>. <code>s[l:r+1]</code> is the slice from <code>l</code> up to <em>and including</em> <code>r</code>, because the end of a slice is excluded. A window from index <code>l</code> to index <code>r</code> inclusive holds <code>r - l + 1</code> items.</p>
+
+<h2>1 · The pattern and its cues</h2>
+<p>A <strong>window</strong> is a contiguous run of the input, written <code>s[l..r]</code>: every element from index <code>l</code> to index <code>r</code>, with no gaps. <em>Contiguous</em> is the word that matters. A <strong>substring</strong> is a contiguous run of a string, a <strong>subarray</strong> is a contiguous run of a list, and a <em>subsequence</em> may skip elements and is <em>not</em> a window. Two kinds of window cover almost every problem:</p>
+<table><tr><th>Kind</th><th>Size</th><th>Loop</th><th>Example</th></tr>
+<tr><td><strong>Fixed</strong></td><td>always <code>k</code></td><td>add the new right element, drop the one that fell off the left, update the answer</td><td>average latency of the last 5 calls</td></tr>
+<tr><td><strong>Variable</strong></td><td>grows and shrinks</td><td>add the new right element; <em>while the window breaks the rule</em>, drop from the left; then update the answer</td><td>longest stretch of turns that fits a token budget</td></tr></table>
+<table><tr><th>Cue in the problem</th><th>Kind</th><th>Problem in this block</th></tr>
+<tr><td>"longest substring / subarray with…" or "at most k…"</td><td>variable, record <em>after</em> shrinking</td><td>Longest Substring Without Repeating Characters, Longest Repeating Character Replacement</td></tr>
+<tr><td>"shortest / minimum window containing…"</td><td>variable, record <em>while</em> shrinking</td><td>Minimum Window Substring</td></tr>
+<tr><td>"substring of length k", "every window of size k", "does s2 contain an anagram of s1"</td><td>fixed</td><td>Permutation in String, Sliding Window Maximum</td></tr>
+<tr><td>"best pair in order" (buy before you sell)</td><td>a window whose left edge jumps</td><td>Best Time to Buy and Sell Stock</td></tr></table>
+<p>The common thread: you are looking at <em>stretches</em> of the input and the answer is a stretch's length, count, sum or contents. If the problem asks about stretches and not about pairs, think window.</p>
+
+<h2>2 · Why shrinking from the left is safe: the invariant</h2>
+<p>Take the first problem: the length of the longest substring with no repeated character. After processing index <code>r</code>, you keep this <a href="../../python/reference/glossary.html#invariant">invariant</a>:</p>
+<div class="box"><strong>Invariant:</strong> <code>s[l..r]</code> has no repeated character, and <code>l</code> is as far left as that allows.</div>
+<p>Here is the argument that lets <code>l</code> only move right. Let <code>L(r)</code> be the smallest start for which <code>s[l..r]</code> has no repeat. Suppose <code>s[l..r+1]</code> is valid. Then its prefix <code>s[l..r]</code> is valid too, since removing a character cannot create a repeat. So any valid start for <code>r+1</code> is also a valid start for <code>r</code>, which means <code>L(r) ≤ L(r+1)</code>: <strong>the best left edge never moves left as <code>r</code> grows</strong>. That is the whole reason the left pointer can be forgotten about and only pushed forward.</p>
+<p>The property you need, in general, is: <em>if a window is invalid, every wider window containing it is invalid too</em> (equivalently, narrowing a valid window keeps it valid). Repeated characters, "sum over budget" with non-negative numbers, "more than k distinct letters" all behave this way. Token counts are never negative, so a turn you add can only push the total up. With numbers that can be negative, adding an element can <em>lower</em> a total, narrowing no longer behaves, and a plain window fails. That case is solved with prefix sums from <a href="0001-arrays-and-hashing.html">0001</a>.</p>
+
+<h2>3 · How it differs from two pointers</h2>
+<table><tr><th></th><th>Two pointers (0002)</th><th>Sliding window</th></tr>
+<tr><td>Start</td><td>opposite ends, walk inward</td><td>both at the left, walk right</td></tr>
+<tr><td>What the pointers mean</td><td>two candidate elements</td><td>the two edges of a stretch, and everything between</td></tr>
+<tr><td>What you remember</td><td>nothing, only <code>a[l]</code> and <code>a[r]</code></td><td>a summary of the window: counts, a running sum</td></tr>
+<tr><td>What decides the move</td><td>comparing two values on sorted input</td><td>whether the window still obeys the rule</td></tr>
+<tr><td>The answer is</td><td>a pair or triplet of indices</td><td>a length, a count or a best window</td></tr></table>
+<p>The shared idea is that both pointers only ever move one way, so the total number of moves is O(n). Ask "am I choosing two elements, or measuring a stretch?" and the pattern follows.</p>
+
+<h2>4 · Full trace: Longest Substring Without Repeating Characters</h2>
+<p>This is <a href="https://leetcode.com/problems/longest-substring-without-repeating-characters/">LeetCode 3</a>, a Medium. The eight steps from the syllabus, once, in full.</p>
+<p><strong>1 · Restate and examples.</strong> Given a string <code>s</code>, return the length of the longest substring with no repeated character. Examples: <code>"abcabcbb" → 3</code> (<code>"abc"</code>), <code>"bbbbb" → 1</code>, <code>"pwwkew" → 3</code> (<code>"wke"</code>: a <em>substring</em>, so <code>"pwke"</code> doesn't count). Edge cases: empty string → 0, one character → 1, and <code>"abba"</code> → 2, where the second <code>a</code> must not drag the left edge backwards.</p>
+<p><strong>2 · Write it as maths.</strong> For each <code>r</code>, let <code>L(r) = min { l : s[l..r] has no repeat }</code>. The answer is max over r of <code>r − L(r) + 1</code>. The section 2 argument shows <code>L</code> never decreases, so a single <code>l</code> that only increases computes it.</p>
+<p><strong>3 · A simpler version and an analogy.</strong> Simpler: is there a window of length 3 with no repeat? Slide a window of exactly 3 along <code>"abcabcbb"</code> and check each. Analogy: Contains Duplicate from 0001 asked "any repeat in the whole array?" with a set. This asks the same question about a <em>moving range</em>, so the set becomes a counter you can also subtract from.</p>
+<p><strong>4 · Brute force aloud.</strong> "Try every start <code>i</code>. Extend <code>j</code> to the right, tracking a set, and stop at the first repeat. That is O(n²) time. Re-checking every substring from scratch would be O(n³)."</p>
+<p><strong>5 · Pattern, then optimisation.</strong> "Longest contiguous stretch, and a repeat stays a repeat when I widen the window, so this is a variable sliding window. A Counter of the window's characters tells me when it is invalid. When <code>s[r]</code> would make a count reach 2, I shrink from the left until the count is back to 1."</p>
+<p><strong>6 · Code it.</strong></p>
+<div class="py box" data-py><textarea>from collections import Counter
+
+def longest_unique(s):                  # O(n) time
+    window = Counter()
+    l = best = 0
+    for r, ch in enumerate(s):
+        window[ch] += 1                 # expand right
+        while window[ch] > 1:           # rule broken: shrink left
+            window[s[l]] -= 1
+            l += 1
+        best = max(best, r - l + 1)     # window is valid here
+    return best
+
+for s in ["abcabcbb", "bbbbb", "pwwkew", "", "a", "abba"]:
+    print(repr(s), longest_unique(s))</textarea></div>
+<p>The three lines of the loop body are the template for every variable-window problem: <strong>add the new right element, shrink while invalid, record the answer.</strong></p>
+<p><strong>7 · Trace by hand.</strong> Step through <code>"abcabcbb"</code>. Faded cells are outside the window. Step 7 shows why the shrink must be a <code>while</code>: one new <code>b</code> forces two removals.</p>
+<div class="pviz box" data-pointer-viz data-steps='{"title":"s = abcabcbb, answer = 3","arr":["a","b","c","a","b","c","b","b"],"steps":[
+{"p":{"L":0,"R":0},"hl":[0,0],"say":"Add <b>a</b>: counts a:1. Valid. Window length 1, best = 1."},
+{"p":{"L":0,"R":1},"hl":[0,1],"say":"Add <b>b</b>: a:1 b:1. Valid. Length 2, best = 2."},
+{"p":{"L":0,"R":2},"hl":[0,2],"say":"Add <b>c</b>: a:1 b:1 c:1. Valid. Length 3, best = 3."},
+{"p":{"L":1,"R":3},"hl":[1,3],"say":"Add <b>a</b>: a becomes 2, so the rule is broken. Remove s[0] = a, L moves to 1. Now a:1. Length 3, best = 3."},
+{"p":{"L":2,"R":4},"hl":[2,4],"say":"Add <b>b</b>: b becomes 2. Remove s[1] = b, L moves to 2. Window <b>cab</b>, length 3."},
+{"p":{"L":3,"R":5},"hl":[3,5],"say":"Add <b>c</b>: c becomes 2. Remove s[2] = c, L moves to 3. Window <b>abc</b>, length 3."},
+{"p":{"L":5,"R":6},"hl":[5,6],"say":"Add <b>b</b>: b becomes 2. Remove s[3] = a: b is still 2, so keep shrinking. Remove s[4] = b: now b:1. L is at 5. Window <b>cb</b>, length 2."},
+{"p":{"L":7,"R":7},"hl":[7,7],"say":"Add <b>b</b>: b becomes 2. Remove s[5] = c, still 2. Remove s[6] = b, now 1. Window is just <b>b</b>. R is at the end: the answer is best = <b>3</b>."}]}'></div>
+<p>Edge cases by hand: <code>""</code> never enters the loop, so <code>best</code> stays 0. <code>"bbbbb"</code> shrinks by one on every step, so the window is always length 1. For <code>"abba"</code>, the second <code>b</code> removes <code>a</code> and then <code>b</code>, leaving <code>l = 2</code>. The final <code>a</code> then finds its count already back at 0, so <code>l</code> stays put. A solution that jumped <code>l</code> to "the last place I saw <code>a</code>, plus one" without a <code>max</code> would drag <code>l</code> backwards here. <strong>Final complexity:</strong> O(n) time, and space is O(the number of distinct characters in the window), bounded by the character set (the problem says letters, digits, symbols and spaces).</p>
+<p><strong>8 · Log it.</strong> One row in <code>../log.md</code>: <em>Longest Substring Without Repeating Characters · sliding window · "longest contiguous substring + a repeat stays a repeat" · e.g. "used <code>if</code> instead of <code>while</code> to shrink" · 20 min</em>.</p>
+
+<h2>5 · Predict the window</h2>
+<p>Trace this by hand before you run it. Where does <code>l</code> end up, and what is <code>best</code>? Watch what the second <code>b</code> does.</p>
+<div class="py box" data-py data-predict><textarea>from collections import Counter
+
+s = "abba"
+window = Counter()
+l = best = 0
+for r, ch in enumerate(s):
+    window[ch] += 1
+    while window[ch] > 1:
+        window[s[l]] -= 1
+        l += 1
+    best = max(best, r - l + 1)
+print(best, l)</textarea></div>
+<p>Now a fixed window. The window never shrinks on a condition. It slides, so the new element goes in and the old one comes out in the same step. <code>total</code> is the sum of the current window and <code>best</code> is the largest sum seen so far. Predict both at the end:</p>
+<div class="py box" data-py data-predict><textarea>xs = [4, 1, 3, 5, 2]
+k = 2
+total = sum(xs[:k])
+best = total
+for r in range(k, len(xs)):
+    total += xs[r] - xs[r - k]
+    best = max(best, total)
+print(total, best)</textarea></div>
+
+<h2>6 · Where it shows up in AI-engineer work</h2>
+<p><strong>Rolling latency.</strong> A fixed window over your last k LLM-call latencies. You keep a running <code>total</code> and update it in O(1): add the new value, subtract the one that fell off. A running sum covers averages and counts. It does not give you a median or a p95, which need a different structure.</p>
+<div class="py box" data-py><textarea>def rolling_avg(ms, k):
+    total = sum(ms[:k])
+    out = [total / k]
+    for r in range(k, len(ms)):
+        total += ms[r] - ms[r - k]
+        out.append(total / k)
+    return out
+
+latency_ms = [120, 80, 400, 90, 100, 110]
+print(rolling_avg(latency_ms, 2))</textarea></div>
+<p><strong>Token budgets.</strong> You have a transcript as a list of per-turn token counts and a context budget. "What is the longest run of consecutive turns that fits?" is a variable window where "rule broken" means <code>total &gt; budget</code>. Real chunkers add overlap and respect sentence boundaries, but this is the core loop. It is valid because token counts are never negative.</p>
+<div class="py box" data-py><textarea>def longest_fit(tokens, budget):
+    l = total = best = 0
+    for r, t in enumerate(tokens):
+        total += t
+        while total &gt; budget:
+            total -= tokens[l]
+            l += 1
+        best = max(best, r - l + 1)
+    return best
+
+turns = [300, 900, 250, 400, 150, 800, 200]
+print(longest_fit(turns, 1000), longest_fit(turns, 100), longest_fit(turns, 2000))</textarea></div>
+<p><strong>Rate-limit windows.</strong> "At most 3 requests in any 10 seconds" is a window over timestamps. Each call first expires the timestamps that fell off the left, then checks the count. A <code>deque</code> is a list built for removing from the front: <code>popleft()</code> is O(1), while <code>list.pop(0)</code> moves every remaining item (<a href="https://docs.python.org/3/library/collections.html#collections.deque">Python docs</a>). Other rate-limiting designs exist; this is the one that is a sliding window.</p>
+<div class="py box" data-py><textarea>from collections import deque
+
+class Limiter:
+    def __init__(self, limit, window_s):
+        self.limit, self.window_s, self.hits = limit, window_s, deque()
+
+    def allow(self, now):
+        while self.hits and self.hits[0] &lt;= now - self.window_s:
+            self.hits.popleft()          # expire from the left
+        if len(self.hits) &lt; self.limit:
+            self.hits.append(now)
+            return True
+        return False
+
+lim = Limiter(3, 10)
+print([lim.allow(t) for t in [0, 1, 2, 3, 9, 10, 11, 12]])</textarea></div>
+
+<h2>7 · Why it is O(n) even though a loop sits inside a loop</h2>
+<p>Count work by what happens to each <em>element</em>, not by loop nesting. Index <code>r</code> enters the window exactly once, when the <code>for</code> reaches it. Index <code>l</code> only ever increases and can never pass <code>r</code>, so each element leaves at most once. The <code>while</code> loop's total work over the <em>whole</em> run is therefore at most n, even though one iteration of the <code>for</code> may do several removals. Total: at most n entries plus at most n exits, so O(n). This kind of averaging over a whole run is what the <a href="../../python/reference/glossary.html#amortised">glossary calls amortised</a>. Measure it instead of trusting it:</p>
+<div class="py box" data-py><textarea>import random
+from collections import Counter
+
+random.seed(0)
+s = "".join(random.choice("abcdefgh") for _ in range(1000))
+window = Counter()
+l = best = enters = leaves = 0
+for r, ch in enumerate(s):
+    window[ch] += 1
+    enters += 1
+    while window[ch] &gt; 1:
+        window[s[l]] -= 1
+        l += 1
+        leaves += 1
+    best = max(best, r - l + 1)
+print(len(s), enters, leaves, best)</textarea></div>
+<p>1000 characters gave 1000 entries and at most 1000 exits. The inner loop never undoes work it has already paid for.</p>
+
+<h2>8 · The two templates, and a preview of the sixth problem</h2>
+<p>Everything in this block is one of these. The difference between <em>longest</em> and <em>shortest</em> is only where you record:</p>
+<table><tr><th>Longest window</th><th>Shortest window</th></tr>
+<tr><td><pre>for r in range(n):
+    add(a[r])
+    while invalid():
+        remove(a[l]); l += 1
+    best = max(best, r - l + 1)</pre></td>
+<td><pre>for r in range(n):
+    add(a[r])
+    while valid():
+        best = min(best, r - l + 1)
+        remove(a[l]); l += 1</pre></td></tr></table>
+<p>For the longest, the window is only legal <em>after</em> shrinking. For the shortest, it is legal <em>before</em> each removal, so you record inside the loop. Minimum Window Substring is the second template, with a <code>Counter</code> of what you still need.</p>
+<p><strong>Preview only, for week 4.</strong> Sliding Window Maximum asks for the max of every window of size k. A running sum can't give you a max, because when the biggest element leaves you need the next biggest. The usual answer keeps a <code>deque</code> of <em>indices</em> whose values are decreasing, so the front is always the current max. You don't need to master it this week. Run it, change <code>k</code>, and see that it works:</p>
+<div class="py box" data-py><textarea>from collections import deque
+
+def window_max(nums, k):
+    dq, out = deque(), []
+    for r, x in enumerate(nums):
+        while dq and nums[dq[-1]] &lt;= x:
+            dq.pop()                     # smaller values can never be a max again
+        dq.append(r)
+        if dq[0] &lt;= r - k:
+            dq.popleft()                 # front index fell out of the window
+        if r &gt;= k - 1:
+            out.append(nums[dq[0]])
+    return out
+
+print(window_max([1, 3, -1, -3, 5, 3, 6, 7], 3))</textarea></div>
+
+<h2>9 · Fix it</h2>
+<p><strong>Fix 1.</strong> This version shrinks with <code>if</code> instead of <code>while</code>. It passes <code>"abcabcbb"</code> but fails on <code>"pwwkew"</code> (it says 4) and <code>"abba"</code> (it says 3). Change one word so it prints <code>3</code> then <code>2</code>:</p>
+<div class="py box" data-py data-expect="3&#10;2"><textarea>from collections import Counter
+
+def longest_unique(s):
+    window = Counter()
+    l = best = 0
+    for r, ch in enumerate(s):
+        window[ch] += 1
+        if window[ch] &gt; 1:
+            window[s[l]] -= 1
+            l += 1
+        best = max(best, r - l + 1)
+    return best
+
+print(longest_unique("pwwkew"))
+print(longest_unique("abba"))</textarea></div>
+<p><strong>Fix 2.</strong> The token-budget function records the answer in the wrong place. With a budget of 100 and no turn that small, the longest fit is 0 turns, and for a budget of 1000 it is 3. Move one line so it prints <code>3</code> then <code>0</code>:</p>
+<div class="py box" data-py data-expect="3&#10;0"><textarea>def longest_fit(tokens, budget):
+    l = total = best = 0
+    for r, t in enumerate(tokens):
+        total += t
+        best = max(best, r - l + 1)
+        while total &gt; budget:
+            total -= tokens[l]
+            l += 1
+    return best
+
+turns = [300, 900, 250, 400, 150, 800, 200]
+print(longest_fit(turns, 1000))
+print(longest_fit(turns, 100))</textarea></div>
+
+<h2>10 · Retrieval practice</h2>
+<div class="q" data-answer="1"><p>1. In the longest-unique-substring loop, why can <code>l</code> only move right?</p>
+<label>Characters are processed strictly in sorted order</label>
+<label>Widening an invalid window never fixes it</label>
+<label>Moving left would double the running time</label>
+<label>The Counter forgets characters it removes</label>
+<div class="why">If s[l..r] has a repeat, every wider window containing it has the repeat too. So no earlier start can ever be valid again, and l never needs to go back.</div></div>
+
+<div class="q" data-answer="3"><p>2. Which cue most strongly suggests a sliding window?</p>
+<label>Find a pair of values summing to target</label>
+<label>Count how many times each word shows up</label>
+<label>Return every possible ordering of the full list</label>
+<label>Report the longest substring with no repeated letters</label>
+<div class="why">"Longest contiguous stretch with a property" is the window cue. Pair sums are hashing or two pointers, counting is a Counter, and orderings are backtracking.</div></div>
+
+<div class="q" data-answer="0"><p>3. For a SHORTEST valid window, when do you record the length?</p>
+<label>Inside the shrink loop, while valid</label>
+<label>After the shrink loop, once invalid</label>
+<label>Before the right pointer moves, always</label>
+<label>Only when the window hits k</label>
+<div class="why">Shrinking a valid window usually breaks it, so the valid moments are before each removal. Recording after the loop would capture an invalid window.</div></div>
+
+<div class="q" data-answer="2"><p>4. Why is a <code>while</code> inside a <code>for</code> still O(n) here?</p>
+<label>The inner loop never runs more than once</label>
+<label>Counter operations are free so loops don't count</label>
+<label>Each index leaves the window at most once</label>
+<label>Python optimises nested loops into a single pass</label>
+<div class="why">l only increases and never passes r, so the shrink steps over the whole run total at most n. The inner loop can run several times in one step, but not over the whole input.</div></div>
+
+<div class="q" data-answer="1"><p>5. What is the main structural difference from two pointers?</p>
+<label>Pointers start together and then move apart</label>
+<label>Both pointers move right, bounding a range</label>
+<label>The input must always be sorted first</label>
+<label>Only one pointer is ever used overall</label>
+<div class="why">A window has both edges moving right and cares about everything between them. Two pointers on pairs start at opposite ends and look only at the two end values.</div></div>
+
+<h2>Spaced review · two pointers, arrays &amp; hashing</h2>
+<div class="q" data-answer="2"><p>Spaced review · 0002: what do two pointers on a pair-sum need?</p>
+<label>Every value must be unique</label>
+<label>All values must be positive</label>
+<label>Values must be in order</label>
+<label>The length must be even</label>
+<div class="why">The argument "a[k] ≥ a[l], so that sum is also too big" only holds when the array is sorted.</div></div>
+
+<div class="q" data-answer="0"><p>Spaced review · 0001: what does <code>Counter("hello")["z"]</code> give?</p>
+<label>0, with no error</label>
+<label>None, with no error</label>
+<label>KeyError, the key's missing</label>
+<label>An empty Counter object</label>
+<div class="why">A Counter returns a zero count for a missing key instead of raising KeyError. That is why <code>window[ch] += 1</code> works the first time you see a character.</div></div>
+
+<h2>Your problems this block</h2>
+<p>Solve these in a plain editor with no autocomplete, using the eight steps for each. Cap each attempt at 25 minutes. Then log it in <a href="../log.md">../log.md</a> (problem, pattern, cue, mistake, time) and re-solve it from scratch after 1 day and after 1 week. Difficulty is as listed on LeetCode.</p>
+<table><tr><th>Week</th><th>Problem</th><th>Level</th><th>Cue it trains</th></tr>
+<tr><td>3</td><td><a href="https://neetcode.io/problems/buy-and-sell-crypto/question">Best Time to Buy and Sell Stock</a></td><td>Easy</td><td>"best pair in order": track the smallest so far; when a lower price shows up, the window's left edge jumps to it</td></tr>
+<tr><td>3</td><td><a href="https://neetcode.io/problems/longest-substring-without-duplicates/question">Longest Substring Without Repeating Characters</a></td><td>Medium</td><td>"longest substring with no repeats": shrink while a count exceeds 1 (traced above, so write it from memory)</td></tr>
+<tr><td>3</td><td><a href="https://neetcode.io/problems/longest-repeating-substring-with-replacement/question">Longest Repeating Character Replacement</a></td><td>Medium</td><td>"longest substring that can be made uniform with at most k changes": the window is valid while its length minus its most frequent letter's count is at most k</td></tr>
+<tr><td>4</td><td><a href="https://neetcode.io/problems/permutation-string/question">Permutation in String</a></td><td>Medium</td><td>fixed window of length len(s1), compare letter counts as it slides</td></tr>
+<tr><td>4</td><td><a href="https://neetcode.io/problems/minimum-window-with-characters/question">Minimum Window Substring</a></td><td>Hard</td><td>"shortest window containing all of t": expand until valid, then record while shrinking</td></tr>
+<tr><td>4</td><td><a href="https://neetcode.io/problems/sliding-window-maximum/question">Sliding Window Maximum</a></td><td>Hard</td><td>fixed window where the answer is a max: needs the monotonic deque previewed in section 8</td></tr></table>
+<p class="side">The NeetCode links use the slugs from <a href="https://neetcode.io/sitemap.xml">neetcode.io/sitemap.xml</a>; the levels and names were checked against LeetCode. The Python note for Permutation in String: since Python 3.10, <code>Counter(a=1) == Counter(a=1, b=0)</code> is true, so comparing two counters directly is safe even if one holds zero counts (<a href="https://docs.python.org/3/library/collections.html#collections.Counter">Python docs</a>).</p>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> the <a href="https://neetcode.io/practice">NeetCode practice list</a>. No video is needed this week: sections 2 and 4 above are the explanation for Longest Substring, and the shrink argument carries over to the rest. If you are still stuck <em>after your 25-minute attempt</em>, read the approach only, close it, and write the code yourself. NeetCode has a video for each of the six if you want one then. Longest Repeating Character Replacement (<a href="https://www.youtube.com/watch?v=gqXU1UyA8pk">20 min 44 s</a>) is the one where the validity rule is least obvious.</div>
+
+<h2>Real-world task</h2>
+<div class="box">Take the longest-run function from section 6 and write it again from a blank file, then use it on a list of per-message token counts for a conversation of your choice. Print the start and end index of the longest run, not just its length. Change the loop to return the <em>indices</em> by tracking where the best window began.</div>
+<p class="side">Questions, such as "why does the while loop not make this O(n²)?" or "when do I use a window and when two pointers?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0002-two-pointers.html">← 0002 Two pointers</a><a href="../reference/patterns.html">Pattern sheet</a><span>Next: Stack (weeks 3–4)</span></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script><script src="../../assets/pointer-viz.js"></script></body></html>

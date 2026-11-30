@@ -1,0 +1,155 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What LLMOps Adds</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">LLMOps · Lesson 0001 · 10.1</div>
+<h1>An LLM release is more than code: prompts, model, retrieval settings, index and tools all change behaviour</h1>
+<p class="lede">In ordinary software, behaviour changes when you deploy code. In an LLM application, the reply can change when you edit one sentence of a prompt, move to a newer model snapshot, change how many chunks you retrieve, rebuild an index, or reword a tool description, and none of those touch your code. LLMOps is the set of habits that make those changes visible, versioned and tested before users see them. This lesson names the problem and gives you one definition to work from: a release is everything that can change what the system says or does.</p>
+<div class="box win"><strong>Your win:</strong> given any change to an LLM application, you can say whether it is a release that needs an evaluation gate, and you can write a minimal release manifest that records every part that can change behaviour.</div>
+
+<h2>1 · LLMOps against MLOps</h2>
+<p><strong>MLOps</strong> (machine learning operations) is the practice of running machine-learning systems in production: data, training, deployment, monitoring. Databricks defines LLMOps as "the practices, techniques and tools used for the operational management of large language models in production environments", and says it builds on MLOps, which still largely applies. It lists what differs: much more compute for fine-tuning, starting from a foundation model instead of training from scratch, human feedback as an evaluation signal, different performance metrics, prompt templates that are "critical for getting accurate, reliable responses", and pipelines that connect several model calls with external systems "rather than building new LLMs". <a href="https://www.databricks.com/glossary/llmops">[Databricks: LLMOps]</a> Google's generative-AI operations post gives five reasons traditional MLOps is not enough: scale, compute, safety, rapid evolution, and unpredictability ("non-deterministic outputs complicate testing and validation"). <a href="https://cloud.google.com/blog/products/ai-machine-learning/learn-how-to-build-and-scale-generative-ai-solutions-with-genops">[Google Cloud: GenOps]</a> Microsoft uses the name GenAIOps and says it is "sometimes called LLMOps". <a href="https://learn.microsoft.com/en-us/azure/machine-learning/prompt-flow/concept-llmops-maturity">[Microsoft: GenAIOps maturity]</a> The names differ. The idea is the same.</p>
+<p>This course splits the topic in two, which is its own framing rather than a quote from those sources:</p>
+<table>
+<tr><th></th><th>Model LLMOps</th><th>Application LLMOps</th></tr>
+<tr><td><strong>You own</strong></td><td>The weights: fine-tuning runs, a model registry, GPU serving</td><td>Everything around a model you call: prompts, retrieval, tools, evals, traces, cost</td></tr>
+<tr><td><strong>Unit of change</strong></td><td>A new model checkpoint</td><td>A prompt edit, a config value, an index rebuild, a model snapshot swap</td></tr>
+<tr><td><strong>Main risk</strong></td><td>Training and serving cost, regressions in the tuned model</td><td>Silent behaviour change, cost per request, broken retrieval and tool calls</td></tr>
+</table>
+<p>Chip Huyen's book <em>AI Engineering</em> describes its subject as building applications with readily available foundation models. <a href="https://huyenchip.com/books/">[Chip Huyen: Books]</a> That is the application side, and it is the one this course teaches.</p>
+
+<h2>2 · Why LLM systems are hard to operate</h2>
+<p><strong>Non-determinism.</strong> The same request can give different replies. OpenAI's cookbook page on reproducible outputs says a seed makes a "best effort to sample deterministically", that <code>system_fingerprint</code> "represents the backend configuration that the model runs with", and that "there is a small chance that responses differ even when request parameters and <code>system_fingerprint</code> match". <a href="https://developers.openai.com/cookbook/examples/reproducible_outputs_with_the_seed_parameter">[OpenAI cookbook]</a> (The page is marked archived, so treat it as background and check the current API reference.) You saw the same warning for temperature 0 in <a href="../../lessons/0006-sampling.html">LLM 0006</a>. The operational consequence: a test that checks for an exact string will fail at random. You need checks that tolerate wording changes, run over many cases and compare a pass rate with a threshold.</p>
+<p><strong>Prompt changes.</strong> A prompt is code that no compiler checks. Chip Huyen wrote in 2023 that natural-language prompts can fail silently: an edited prompt still runs, it just produces different outputs. She calls it "essential to version and track the performance of each prompt". <a href="https://huyenchip.com/2023/04/11/llm-engineering.html">[Chip Huyen: Building LLM applications for production, 2023]</a></p>
+<p><strong>Provider changes.</strong> You do not control the model. A 2023 study of the same hosted service at two dates found that "the behavior of the 'same' LLM service can change substantially in a relatively short amount of time"; for one model, accuracy on a prime-number task fell from 84% to 51% between March and June 2023. <a href="https://arxiv.org/abs/2307.09009">[Chen, Zaharia, Zou: How is ChatGPT's behavior changing over time?]</a> Models are also retired on a schedule. As checked on 29 Nov 2026, Anthropic's deprecations page says it gives at least 60 days' notice before retiring a publicly released model, and that requests to a retired model fail. <a href="https://platform.claude.com/docs/en/about-claude/model-deprecations">[Anthropic: Model deprecations]</a> OpenAI's page says generally available models get at least 6 months' notice, lists dated snapshots as well as other model names, and exposes a <code>shutdown_date</code> field through its models endpoint. <a href="https://developers.openai.com/api/docs/deprecations">[OpenAI: Deprecations]</a> Both pages tell you to test the replacement on your own tasks before the retirement date. Which ids stay frozen and which can move is provider-specific, so read the docs for each one you use (see alias against snapshot in <a href="../../lessons/0010-model-landscape.html">LLM 0010</a>). The habit that follows: pin the dated id, and run your evals on a schedule, not only when you deploy.</p>
+<p><strong>Cost per request.</strong> In a normal service, one more request costs almost nothing. Here every request bills by tokens, so a longer prompt, more retrieved chunks, or an agent that loops twice as long raises the bill with no code change. Chip Huyen puts it bluntly: "the cost of LLMOps is in inference". Anthropic's agent guide says the same about agents: "the autonomous nature of agents means higher costs". <a href="https://www.anthropic.com/engineering/building-effective-agents">[Anthropic: Building effective agents]</a> The estimate in <a href="../../design/lessons/0001-design-framework.html">Design 0001</a> is the tool for sizing it.</p>
+
+<h2>3 · A release is six things, not one</h2>
+<p>Because behaviour comes from all of these, a release means all of these:</p>
+<table>
+<tr><th>Part</th><th>Example</th><th>How it changes behaviour with no code deploy</th></tr>
+<tr><td><strong>Code</strong></td><td>Git commit of the service</td><td>The one most teams already version.</td></tr>
+<tr><td><strong>Prompts</strong></td><td>System prompt, few-shot examples, templates</td><td>One edited sentence changes tone, refusals and format.</td></tr>
+<tr><td><strong>Model version</strong></td><td>Provider, dated model id, sampling settings</td><td>A swap or a provider retirement changes everything downstream.</td></tr>
+<tr><td><strong>Retrieval config</strong></td><td>Top-k, search type, reranker, filters</td><td>More chunks means more cost, latency and noise.</td></tr>
+<tr><td><strong>Index</strong></td><td>Embedding model, chunk size, build date, document count</td><td>A rebuild changes which text the model sees.</td></tr>
+<tr><td><strong>Tools</strong></td><td>Tool names, descriptions, argument schemas</td><td>The model reads the description to decide when and how to call a tool.</td></tr>
+</table>
+<p>The practical rule: every one of these gets a version or a content hash, all of them are recorded in one manifest, and a change to any of them passes an evaluation gate before it ships. Chip Huyen's platform post makes the matching point for traces: observability should be built in "from the beginning rather than added later as an afterthought", with metrics broken down by dimensions including "prompt/chain versions". <a href="https://huyenchip.com/2024/07/25/genai-platform.html">[Chip Huyen: Building a generative AI platform]</a> Lesson 10.2 next week puts the request id, prompt version and model version on every trace.</p>
+<p>A manifest is a record of exactly what was running. One way to give a release an id is to hash the manifest: a hash function turns any text into a short fixed-length fingerprint, and the same text always gives the same fingerprint, and any change almost certainly gives a different one. <code>json.dumps(..., sort_keys=True)</code> turns the dict into text with the keys in a fixed order, so equal dicts give equal text. Predict the output first.</p>
+<div class="py box" data-py data-predict><textarea>import hashlib, json
+
+a = {"prompt": "support-v7", "model": "model-x-2026-06", "top_k": 4}
+b = dict(a)
+c = dict(a)
+c["top_k"] = 8
+ids = []
+for r in (a, b, c):
+    text = json.dumps(r, sort_keys=True)
+    ids.append(hashlib.sha256(text.encode()).hexdigest()[:8])
+print(ids[0] == ids[1], ids[0] == ids[2])
+print(len(ids[0]))</textarea></div>
+<p class="side">Separate lines with " / ", for example <code>False True / 5</code>. <code>dict(a)</code> makes a copy, so changing <code>c</code> leaves <code>a</code> alone (<a href="../../python/lessons/0002-mutability-and-aliasing.html">Python 0002</a>). <code>[:8]</code> keeps the first eight characters, and <code>.encode()</code> turns text into bytes, which is what the hash function reads.</p>
+
+<h2>4 · Operating RAG against operating agents</h2>
+<p>A RAG system has two pipelines. Microsoft's RAG design guide separates the request flow (the query, a search, the top results packed into a prompt, the model's reply) from the data pipeline that supplies grounding data: documents come in, are chunked, enriched with metadata, embedded and persisted to the index. <a href="https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/rag/rag-solution-design-and-evaluation-guide">[Microsoft: Design and develop a RAG solution]</a> An agent is different: Anthropic describes it as an LLM using tools in a loop. The failure lists below follow from those shapes and are this course's reasoning, not quotes.</p>
+<table>
+<tr><th></th><th>RAG</th><th>Agent</th></tr>
+<tr><td><strong>Shape</strong></td><td>A fixed path: retrieve, assemble, generate. A separate data pipeline feeds it.</td><td>A loop: the model chooses a tool, reads the result, chooses again.</td></tr>
+<tr><td><strong>Typical failure</strong></td><td>Stale index: a source document changed and the pipeline did not re-run, so the model confidently quotes the old text. Drift: users start asking about topics your documents or test queries never covered. Partial ingest: some documents silently missing.</td><td>A loop that does not stop. Tool failures: timeouts, bad arguments, an error the model misreads. A retry that repeats a non-idempotent action, such as a refund issued twice. Small errors compounding over many steps.</td></tr>
+<tr><td><strong>What you watch</strong></td><td>Index age, document count against the source count, retrieval hit rate on a fixed set of test questions, share of queries that retrieve nothing.</td><td>Steps per run, tool error rate per tool, cost per run, how often the step cap is hit.</td></tr>
+<tr><td><strong>Guards</strong></td><td>Re-index on change, a freshness check, re-embed everything when the embedding model changes (query and chunk vectors must come from the same model), a retrieval test before release.</td><td>Anthropic suggests stopping conditions such as a maximum number of iterations, "extensive testing in sandboxed environments, along with the appropriate guardrails", and tools designed so mistakes are harder: "poka-yoke your tools".</td></tr>
+</table>
+<p>These two shapes are why the manifest has an index and a tools entry: the index is the part of a RAG system that goes stale on its own, and the tool list is the part of an agent that decides what it can break.</p>
+
+<h2>5 · Practice: which changes are releases?</h2>
+<p>For each change, decide whether it needs an evaluation gate before it ships. A gate means run your eval set (a fast subset on every change, the full suite before a release) and compare with the baseline. Think about whether the change can alter what the model sees, says or does.</p>
+<div class="sorter box" data-stages='["Needs an eval gate","No eval gate"]' data-items='[
+{"out":"1. Reword one sentence in the system prompt to sound friendlier.","ans":0,"why":"The prompt is part of the release. Tone changes can also change refusals, format and length, so run the eval set."},
+{"out":"2. Move from one dated model id to a newer snapshot of the same model family.","ans":0,"why":"A different snapshot behaves differently. Run the full suite on both and compare before switching."},
+{"out":"3. Change retrieval top-k from 4 to 8 in a config file.","ans":0,"why":"It is configuration, not code, but it changes cost, latency and which text the model sees."},
+{"out":"4. Re-chunk the help articles from 300 to 600 tokens and rebuild the index.","ans":0,"why":"A new index changes what retrieval returns. Check retrieval hit rate and answer quality before cutover."},
+{"out":"5. Reword the description of the lookup_order tool so it is clearer to read.","ans":0,"why":"The model reads tool descriptions to decide when to call a tool and with what arguments, so wording changes behaviour."},
+{"out":"6. Change the colour of the chat widget button in the frontend.","ans":1,"why":"It does not touch what the model receives or produces. Normal code review and UI checks apply."},
+{"out":"7. Add request id and prompt version fields to the log lines.","ans":1,"why":"Observability only. Run unit tests, but model behaviour is unchanged. You want this change."},
+{"out":"8. Raise temperature from 0.2 to 0.7 in the config, with no code change.","ans":0,"why":"A sampling setting is part of the model configuration. It changes variety, format stability and failure rate."}
+]'></div>
+<p>Now write the manifest. The code below prints which required parts are missing and which are empty. Edit the dict until both lists are empty, using plausible values for a support assistant: a model id with a date, retrieval settings, the index details (embedding model, chunk size, build date, number of documents) and a tool list. Press the button to check.</p>
+<div class="py box" data-py data-expect="missing: []&#10;empty: []"><textarea>manifest = {
+    "code": "a1b2c3d",
+    "prompts": {"system": "support-v7"},
+    "model": "",
+    "retrieval": {},
+}
+required = ["code", "prompts", "model", "retrieval", "index", "tools"]
+missing = [k for k in required if k not in manifest]
+empty = [k for k in required if k in manifest and not manifest[k]]
+print("missing:", missing)
+print("empty:", empty)</textarea></div>
+<p class="side">The model and index values here are made up. In a real manifest they come from your config and your build job, and you would also store the eval run that passed the gate next to the manifest.</p>
+
+<h2>6 · Retrieval practice</h2>
+<div class="q" data-answer="1"><p>1. Which change counts as a release even though no code is deployed?</p>
+<label>Renaming a variable in a test</label>
+<label>Editing one sentence in the prompt</label>
+<label>Fixing a typo in the README</label>
+<label>Reformatting an unrelated Python source file</label>
+<div class="why">The prompt shapes what the model says. Anything that can change behaviour is part of the release, whether or not it lives in the code repository.</div></div>
+
+<div class="q" data-answer="3"><p>2. Why does an exact-string test on a model reply fail at random?</p>
+<label>Models always reorder words they print</label>
+<label>String comparison is unreliable in Python</label>
+<label>The tokenizer rewrites the expected answer</label>
+<label>Replies can vary between identical requests</label>
+<div class="why">Even with matching parameters there is a small chance of different output. Test pass rates over many cases against a threshold, not single exact strings.</div></div>
+
+<div class="q" data-answer="0"><p>3. A provider announces your model will be retired in four months. What is the best first step?</p>
+<label>Run your eval set on the replacement</label>
+<label>Wait until the final week to switch</label>
+<label>Rewrite the whole application well in advance</label>
+<label>Ignore it unless the requests start failing</label>
+<div class="why">Both providers advise testing the replacement on your own tasks well before the retirement date. Your eval set tells you what changes and how much.</div></div>
+
+<div class="q" data-answer="2"><p>4. A support bot quotes a policy that was updated last week. Which operational failure is most likely?</p>
+<label>The step cap was set too high</label>
+<label>The tool schema had been reworded recently</label>
+<label>The index was not rebuilt after edits</label>
+<label>The sampling temperature slowly drifted over time</label>
+<div class="why">The data pipeline feeds the index. If a source changed and the pipeline did not re-run, retrieval returns the old text with full confidence.</div></div>
+
+<div class="q" data-answer="1"><p>5. An agent times out on a refund tool, retries, and the customer is refunded twice. What would have helped most?</p>
+<label>A bigger model with more reasoning</label>
+<label>Idempotent tools and a retry cap</label>
+<label>A longer system prompt with warnings</label>
+<label>A higher retrieval top-k value setting</label>
+<div class="why">A retry of a non-idempotent action repeats its effect. Make the tool safe to repeat, cap the retries and steps, and trace every call.</div></div>
+
+<h2>Spaced review · from 0006, 0010 and Design 0001</h2>
+<div class="q" data-answer="0"><p>LLM 0006 · You need to reproduce a past reply exactly. What is the reliable way?</p>
+<label>Store the original output text</label>
+<label>Set temperature to zero again</label>
+<label>Set top-p to its maximum</label>
+<label>Rerun with the same seed</label>
+<div class="why">Even temperature 0 does not guarantee identical output. The only way to reproduce a reply is to have saved it.</div></div>
+
+<div class="q" data-answer="3"><p>LLM 0010 · Your app calls an alias that the provider repoints to a newer snapshot. What does that mean?</p>
+<label>Your prompts are re-optimised for you</label>
+<label>Costs stay locked at old prices</label>
+<label>Nothing can ever change for users</label>
+<label>Behaviour can change without a deploy</label>
+<div class="why">An alias is a moving name. Pin a dated id in production so a model change is a release you chose.</div></div>
+
+<div class="q" data-answer="2"><p>Design 0001 · Doubling retrieved chunks per question mainly raises which term in the cost per day formula?</p>
+<label>Requests per day from all agents</label>
+<label>Seconds each request takes to run</label>
+<label>Input tokens sent on each request</label>
+<label>The output price per million tokens</label>
+<div class="why">More chunks mean more input tokens per request. That is why top-k belongs in the release manifest.</div></div>
+
+<h2>Done bar</h2>
+<div class="box"><strong>Done when you can, without notes:</strong> explain aloud in two minutes how LLMOps differs from MLOps, why a prompt edit or a model snapshot swap is a release, and how operating a RAG system differs from operating an agent; list the six parts of a release; and write from a blank file, then run, a release manifest dict and a content-hash release id built with <code>json.dumps</code> and <code>hashlib</code>.</div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Chip Huyen, <a href="https://huyenchip.com/2024/07/25/genai-platform.html"><em>Building a generative AI platform</em></a>. Read the sections on observability and orchestration, with the question "which of the six release parts would I need to see on a trace?". For reading the deprecation notices you will actually receive, see the <a href="https://platform.claude.com/docs/en/about-claude/model-deprecations">Anthropic</a> and <a href="https://developers.openai.com/api/docs/deprecations">OpenAI</a> pages used above.</div>
+<div class="box"><strong>Real-world task (hand-written by you, about 20 min):</strong> take a personal or toy project that calls an LLM, or the support-copilot design from <a href="../../design/lessons/0001-design-framework.html">Design 0001</a>. Open your provider's deprecations page and write down which model ids you use and the retirement or deprecation status of each, with today's date. Then write its release manifest as a Python dict with all six parts. Use no employer data. I will review it.</div>
+<p class="side">Questions, such as "how is a release manifest different from a git tag?" or "do I need an eval gate for an index refresh?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="../../design/lessons/0001-design-framework.html">← Design 0001 Design framework</a><a href="../../reference/design-answer-shape.html">Design cheat sheet</a><span>Next: 10.2 Production-ready apps (week 4)</span></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/stage-sorter.js"></script><script src="../../assets/quiz.js"></script></body></html>

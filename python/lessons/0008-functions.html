@@ -1,0 +1,285 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Functions</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python · Lesson 0008 · P5</div>
+<h1>A function's signature is fixed when <code>def</code> runs, and it decides how every call can be written</h1>
+<p class="lede"><a href="0002-mutability-and-aliasing.html">Lesson 0002</a> gave you two facts about functions: arguments are passed by assignment, and a default value is built once. This lesson finishes the picture. You will see how Python matches the arguments in a call to the parameters in a <code>def</code>, what <code>*args</code> and <code>**kwargs</code> collect, why a signature such as <code>call_llm(prompt, *, model, temperature=0.0)</code> is written that way, and why a function is just another object you can store in a dict and hand to another function. Everything runs against a stub model, so there is no network and no cost.</p>
+<div class="box win"><strong>Your win:</strong> you can read any signature, such as <code>def f(a, /, b, *args, key=None, **kw)</code>, say which calls are legal and what each parameter receives, and you can write helpers that take a function as an argument: a retry wrapper and a tool dispatcher.</div>
+
+<div class="box"><strong>Just enough syntax for today</strong>
+<pre class="mono" style="margin:.5rem 0 0">def add(a, b):        # def makes a function object, binds the name add
+    return a + b      # return hands a value back to the caller
+add(2, 3)             # a call: the values 2 and 3 are the arguments
+try:                  # run this block; on a TypeError, jump to except
+    add(1)
+except TypeError:
+    print("wrong call")
+raise ConnectionError("timeout")   # raise an error yourself (used in section 6)</pre></div>
+
+<h2>1 · <code>def</code> builds a function object; a call assigns arguments to parameters; no <code>return</code> means <code>None</code></h2>
+<p>Two words get mixed up constantly. The official FAQ separates them: <em>"Parameters are defined by the names that appear in a function definition, whereas arguments are the values actually passed to a function when calling it."</em> <a href="https://docs.python.org/3/faq/programming.html#what-is-the-difference-between-arguments-and-parameters">[FAQ: arguments vs parameters]</a> In <code>def count_tokens(text)</code> the name <code>text</code> is a <a href="../reference/glossary.html#parameter">parameter</a>. In <code>count_tokens("hello there")</code> the string is an <a href="../reference/glossary.html#argument">argument</a>.</p>
+<p><code>def</code> is a statement that runs, like <code>=</code>. The reference says <em>"Its execution binds the function name in the current local namespace to a function object"</em>. <a href="https://docs.python.org/3/reference/compound_stmts.html#function-definitions">[reference: function definitions]</a> The function is an <a href="../reference/glossary.html#object">object</a> (<a href="0001-names-and-objects.html">0001</a>) and its name is a label on it. When you call it, the glossary says the arguments <em>"are assigned to the named local variables in a function body"</em>. <a href="https://docs.python.org/3/glossary.html#term-argument">[glossary: argument]</a> That is the <a href="../reference/glossary.html#call-by-assignment">call by assignment</a> from 0002, now seen from the function's side.</p>
+<p>What a function gives back is its <a href="../reference/glossary.html#return-value">return value</a>. The tutorial says <em>"<code>return</code> without an expression argument returns <code>None</code>. Falling off the end of a function also returns <code>None</code>."</em> <a href="https://docs.python.org/3/tutorial/controlflow.html#defining-functions">[tutorial: defining functions]</a> Python will not warn you that you forgot a <code>return</code>. You just get <code>None</code> where you wanted a value.</p>
+<div class="py box" data-py data-predict><textarea>def count_tokens(text):
+    n = len(text.split())
+
+result = count_tokens("what is a closure")
+print(result)
+print(type(count_tokens).__name__, callable(count_tokens))</textarea></div>
+<p class="side"><code>callable(x)</code> says whether <code>x</code> can be called. <a href="https://docs.python.org/3/library/functions.html#callable">[functions: callable]</a> Note that <code>count_tokens</code> without parentheses is the function object. <code>count_tokens("...")</code> with parentheses calls it.</p>
+<p><strong>Fix it</strong> so it prints <code>5</code>. The function computes the right number but never gives it back:</p>
+<div class="py box" data-py data-expect="5"><textarea>def count_tokens(text):
+    n = len(text.split())
+
+print(count_tokens("what is a closure ok"))</textarea></div>
+
+<h2>2 · Matching a call to a signature: by position, by name, and the rules between</h2>
+<p>An argument is <em>positional</em> if it has no name (<code>f(1, 2)</code>) and a <em>keyword argument</em> if you write <code>name=value</code>. <a href="https://docs.python.org/3/glossary.html#term-argument">[glossary: argument]</a> The tutorial lists the rules: <em>"In a function call, keyword arguments must follow positional arguments"</em>, their order among themselves is not important, and <em>"No argument may receive a value more than once."</em> <a href="https://docs.python.org/3/tutorial/controlflow.html#keyword-arguments">[tutorial: keyword arguments]</a> The reference adds the other two failure cases. If a slot is left empty and has no default, or a keyword does not match any parameter (and there is no <code>**</code> catch-all), Python raises a <code>TypeError</code>. <a href="https://docs.python.org/3/reference/expressions.html#calls">[reference: calls]</a></p>
+<p>A parameter written <code>name=value</code> in the <code>def</code> has a <a href="../reference/glossary.html#default-argument">default</a>, so callers may leave it out.</p>
+<div class="py box" data-py data-predict><textarea>def call_llm(prompt, model, temperature=0.0):
+    return f"{model} t={temperature} :: {prompt}"
+
+print(call_llm("hi", "small-1"))
+print(call_llm("hi", temperature=0.7, model="small-1"))
+print(call_llm(model="small-1", prompt="hi", temperature=0.2))
+try:
+    call_llm("hi", "small-1", model="large-1")
+except TypeError:
+    print("TypeError")</textarea></div>
+<p class="side">The first call fills <code>prompt</code> and <code>model</code> by position and leaves <code>temperature</code> at its default. The last call gives <code>model</code> a value twice, once by position and once by name, so the call fails before the function body runs. Python's message says <code>call_llm() got multiple values for argument 'model'</code>. Read these <code>TypeError</code> messages: they name the parameter.</p>
+
+<h2>3 · A default is evaluated once, when <code>def</code> runs, and lives on the function object</h2>
+<p>You met this in 0002 as a trap. Here is the rule behind it. The reference: <em>"Default parameter values are evaluated from left to right when the function definition is executed. This means that the expression is evaluated once, when the function is defined, and that the same 'pre-computed' value is used for each call."</em> <a href="https://docs.python.org/3/reference/compound_stmts.html#function-definitions">[reference: function definitions]</a> It is not about lists specifically. Any expression in a default runs one time, at the <code>def</code> line.</p>
+<div class="py box" data-py data-predict><textarea>def stamp():
+    print("evaluating the default")
+    return "t0"
+
+def log(msg, when=stamp()):
+    return f"{when} {msg}"
+
+print("def finished")
+print(log("a"))
+print(log("b"))
+print(log.__defaults__)</textarea></div>
+<p class="side">A function object stores its defaults in a tuple, <code>__defaults__</code>. <a href="https://docs.python.org/3/reference/datamodel.html#function.__defaults__">[data model: function attributes]</a> The <code>stamp()</code> call ran once, before any call to <code>log</code>. A default such as <code>when=time.time()</code> would therefore freeze the time at which the module was loaded.</p>
+<p>For a mutable default the stored object is shared by every call that omits the argument. Here is the chat-history bug in its most common form, with the default list visible on the function object:</p>
+<div class="py box" data-py data-predict><textarea>def build_messages(user_text, history=[]):
+    history.append({"role": "user", "content": user_text})
+    return history
+
+build_messages("hi")
+second = build_messages("yo")
+print(len(second), second is build_messages.__defaults__[0])</textarea></div>
+<p><strong>Fix it</strong> so two independent requests each print a one-message list, <code>1 1</code>. Use the <code>None</code> <a href="../reference/glossary.html#sentinel">sentinel</a> idiom from the reference and FAQ. <a href="https://docs.python.org/3/faq/programming.html#why-are-default-values-shared-between-objects">[FAQ]</a> Test with <code>is None</code>, not with <code>or</code>: <code>history or []</code> would also replace an empty list you passed in on purpose (truthiness, <a href="0006-core-types.html">0006</a>).</p>
+<div class="py box" data-py data-expect="1 1"><textarea>def build_messages(user_text, history=[]):
+    history.append({"role": "user", "content": user_text})
+    return history
+
+a = build_messages("hi")
+b = build_messages("yo")
+print(len(a), len(b))</textarea></div>
+<p class="side">Even after this fix, a caller who passes their own <code>history</code> still gets it modified, because of call by assignment (0002 section 2). If the function should not touch its input, build a new list inside: <code>[*history, new_msg]</code>.</p>
+
+<h2>4 · <code>*args</code> and <code>**kwargs</code> collect extras; <code>*</code> and <code>**</code> in a call spread them out</h2>
+<p>In a <code>def</code>, a parameter written <code>*name</code> receives <em>"a tuple receiving any excess positional parameters"</em>, and <code>**name</code> receives <em>"a new ordered mapping receiving any excess keyword arguments"</em>. <a href="https://docs.python.org/3/reference/compound_stmts.html#function-definitions">[reference: function definitions]</a> The names <code>args</code> and <code>kwargs</code> are only convention. The glossary calls them <em>var-positional</em> and <em>var-keyword</em> parameters. <a href="https://docs.python.org/3/glossary.html#term-parameter">[glossary: parameter]</a> The tutorial adds that <code>*name</code> must come before <code>**name</code>, and that <em>"Any formal parameters which occur after the <code>*args</code> parameter are 'keyword-only' arguments"</em>. <a href="https://docs.python.org/3/tutorial/controlflow.html#arbitrary-argument-lists">[tutorial: arbitrary argument lists]</a></p>
+<p>The same symbols work in a <em>call</em>, in reverse: <em>"write the function call with the <code>*</code>-operator to unpack the arguments out of a list or tuple"</em>, and <em>"dictionaries can deliver keyword arguments with the <code>**</code>-operator"</em>. <a href="https://docs.python.org/3/tutorial/controlflow.html#unpacking-argument-lists">[tutorial: unpacking argument lists]</a> The reference requires <code>*expression</code> to be an iterable and <code>**expression</code> to be a mapping.</p>
+<div class="py box" data-py data-predict><textarea>def show(*args, **kwargs):
+    print(args, kwargs)
+
+show()
+show(1, "a")
+show(model="small-1", n=2)
+show(1, k=2)
+
+params = {"model": "small-1", "temperature": 0.2}
+extra = ("a", "b")
+show(*extra, **params)
+
+def f(a, *rest, key=None, **opts):
+    print(a, rest, key, opts)
+
+f(1, 2, 3, key="k", z=9)</textarea></div>
+<p>The main use is forwarding. A wrapper that does not care what the wrapped function takes can accept <code>(*args, **kwargs)</code> and pass them straight on with <code>fn(*args, **kwargs)</code>. You will use this shape in section 6 and again when you write decorators in P13.</p>
+
+<h2>5 · Keyword-only <code>*</code> and positional-only <code>/</code>: the signature as a contract</h2>
+<p>A bare <code>*</code> in the parameter list starts the keyword-only parameters. <a href="https://peps.python.org/pep-3102/">PEP 3102</a> (Final, Python 3.0) introduced it for <em>"arguments that can only be supplied by keyword and which will never be automatically filled in by a positional argument"</em>, with the example <code>def compare(a, b, *, key=None)</code>. The tutorial's advice is: <em>"Use keyword-only when names have meaning and the function definition is more understandable by being explicit with names or you want to prevent users relying on the position of the argument being passed."</em> <a href="https://docs.python.org/3/tutorial/controlflow.html#recap">[tutorial: recap]</a></p>
+<p>That is exactly the situation with model settings. <code>call_llm("hi", 0.7, 256)</code> does not say which number is which, and a later reordering of the parameters would silently change its meaning. A keyword-only parameter with no default, such as <code>model</code> below, is also allowed. It is simply required.</p>
+<div class="py box" data-py data-predict><textarea>def call_llm(prompt, *, model, temperature=0.0, max_tokens=256):
+    return {"model": model, "temperature": temperature,
+            "max_tokens": max_tokens, "text": f"[stub reply to {prompt!r}]"}
+
+reply = call_llm("What is a closure?", model="small-1", max_tokens=64)
+print(reply["model"], reply["temperature"], reply["max_tokens"])
+print(reply["text"])
+try:
+    call_llm("hi", "small-1")
+except TypeError:
+    print("model must be named")
+try:
+    call_llm("hi")
+except TypeError:
+    print("model is required")
+print(call_llm.__defaults__, call_llm.__kwdefaults__)</textarea></div>
+<p class="side">Keyword-only defaults live in <code>__kwdefaults__</code>, <em>"a dictionary containing defaults for keyword-only parameters"</em>. <a href="https://docs.python.org/3/reference/datamodel.html#function.__kwdefaults__">[data model]</a> They are evaluated once like any other default.</p>
+<p><strong>Fix it</strong> so the mistake below is caught instead of silently putting <code>0.7</code> into <code>model</code>. Change only the <code>def</code> line, so it prints <code>blocked</code>:</p>
+<div class="py box" data-py data-expect="blocked"><textarea>def call_llm(prompt, model="stub-1", temperature=0.0):
+    return f"{model} t={temperature}: {prompt}"
+
+try:
+    print(call_llm("hi", 0.7))
+except TypeError:
+    print("blocked")</textarea></div>
+<p><strong>Positional-only, briefly.</strong> A <code>/</code> in the list marks everything before it as positional-only. <a href="https://peps.python.org/pep-0570/">PEP 570</a> (Final, Python 3.8) gives the reason: for parameters whose names have no meaning to the caller, <em>"Library authors would have the flexibility to change the name of positional-only parameters without breaking callers."</em> You will mostly meet <code>/</code> when reading documentation. The signature of the built-in is <code>sorted(iterable, /, *, key=None, reverse=False)</code>: <em>"<code>key</code> specifies a function of one argument that is used to extract a comparison key from each element"</em>. <a href="https://docs.python.org/3/library/functions.html#sorted">[functions: sorted]</a> That is why you must write <code>key=</code> and cannot pass it by position. The full order of a signature is positional-only, <code>/</code>, normal, <code>*args</code> (or bare <code>*</code>), keyword-only, <code>**kwargs</code>. <a href="https://docs.python.org/3/tutorial/controlflow.html#special-parameters">[tutorial: special parameters]</a></p>
+<div class="py box" data-py data-predict><textarea>def clip(text, limit, /):
+    return text[:limit]
+
+print(clip("abcdef", 3))
+try:
+    clip("abcdef", limit=3)
+except TypeError:
+    print("limit is positional-only")
+try:
+    sorted(iterable=[2, 1])
+except TypeError:
+    print("iterable is positional-only")
+print(sorted([2, 1], key=lambda n: -n))</textarea></div>
+
+<h2>6 · Functions are objects: store them, pass them, return them</h2>
+<p>The reference puts it in one line: <em>"Functions are first-class objects."</em> <a href="https://docs.python.org/3/reference/compound_stmts.html#function-definitions">[reference: function definitions]</a> A <a href="../reference/glossary.html#first-class-function">first-class</a> function is a value like any other, so you can bind it to another name, keep it in a list or dict, pass it to another function, or return it from one. A function that takes or returns a function is a <a href="../reference/glossary.html#higher-order-function">higher-order function</a>. <a href="https://docs.python.org/3/library/functools.html">[functools]</a></p>
+<div class="py box" data-py data-predict><textarea>def shout(text):
+    return text.upper()
+
+say = shout
+print(say("hi"), say is shout, say.__name__)
+
+ops = {"shout": shout, "len": len}
+print(ops["shout"]("ok"), ops["len"]("ok"))
+
+def pick(name):
+    return ops[name]
+
+print(pick("len")("abc"))</textarea></div>
+<p><strong>Tool dispatch.</strong> When a model asks to use a tool, the request is a tool name plus a dict of arguments, like the <code>tool_use</code> blocks in <a href="0007-control-flow-and-comprehensions.html">0007</a>. A dict from name to function turns that into one lookup and one call. <code>fn(**arguments)</code> spreads the dict into keyword arguments.</p>
+<div class="py box" data-py data-predict><textarea>def search(query, k=3):
+    return f"top {k} docs for {query!r}"
+
+def add(a, b):
+    return a + b
+
+TOOLS = {"search": search, "add": add}
+
+def run_tool(name, arguments):
+    fn = TOOLS.get(name)
+    if fn is None:
+        return f"error: unknown tool {name!r}"
+    return fn(**arguments)
+
+calls = [
+    {"name": "search", "arguments": {"query": "GIL"}},
+    {"name": "add", "arguments": {"a": 2, "b": 3}},
+    {"name": "delete_db", "arguments": {}},
+]
+for c in calls:
+    print(run_tool(c["name"], c["arguments"]))</textarea></div>
+<p class="side">The dict is also an allow-list: a name that is not a key never runs. The model controls the argument <em>names</em> too, so a wrong key gives the <code>TypeError</code> from section 2. In production you would catch it and send the message back to the model as the tool result.</p>
+<p><strong>A function as an argument.</strong> A retry helper does not care what it retries. It takes the function, plus whatever that function needs, and calls it up to <code>attempts</code> times. Because <code>attempts</code> comes after <code>*args</code>, it is keyword-only (section 4). The stub below fails twice, then succeeds, so no network is involved.</p>
+<div class="py box" data-py data-predict><textarea>outcomes = iter([ConnectionError("timeout"), ConnectionError("503"), "final answer"])
+
+def flaky_call(prompt):
+    item = next(outcomes)
+    if isinstance(item, Exception):
+        raise item
+    return item
+
+def retry(fn, *args, attempts=3, **kwargs):
+    for attempt in range(1, attempts + 1):
+        try:
+            return fn(*args, **kwargs)
+        except ConnectionError as err:
+            print(f"attempt {attempt} failed: {err}")
+    raise ConnectionError(f"gave up after {attempts} attempts")
+
+print(retry(flaky_call, "hi"))</textarea></div>
+<p class="side">Note <code>retry(flaky_call, "hi")</code>: <code>flaky_call</code> has no parentheses, so you pass the function itself. Writing <code>retry(flaky_call("hi"))</code> would call it first and hand <code>retry</code> a string. The helper has one limit: a wrapped function that has its own parameter called <code>attempts</code> cannot receive it through <code>**kwargs</code>. Real retry code also waits between tries, which needs a closure; that is the next lesson.</p>
+
+<h2>7 · <code>lambda</code> is a one-expression function, and <code>sorted(key=...)</code> is where you use it</h2>
+<p>The tutorial: <em>"Small anonymous functions can be created with the <code>lambda</code> keyword … They are syntactically restricted to a single expression. Semantically, they are just syntactic sugar for a normal function definition."</em> <a href="https://docs.python.org/3/tutorial/controlflow.html#lambda-expressions">[tutorial: lambda]</a> A lambda cannot contain statements, so no <code>if</code> block or assignment, only an expression. <a href="https://docs.python.org/3/reference/expressions.html#lambda">[reference: lambda]</a> Its main home is a <code>key=</code> argument: <em>"The value of the key parameter should be a function (or other callable) that takes a single argument and returns a key to use for sorting purposes."</em> <a href="https://docs.python.org/3/howto/sorting.html#key-functions">[Sorting HOWTO]</a> You saw <code>sorted</code> in <a href="0005-python-toolkit.html">0005</a>. Now you can read what <code>key</code> is: a function that <code>sorted</code> calls once per item.</p>
+<p>A tuple key sorts by its first element, then breaks ties with the second. Negating a number reverses its order, which gives "score descending, then id ascending". Sorts are <em>"guaranteed to be stable"</em>, so equal keys keep their original order. <a href="https://docs.python.org/3/howto/sorting.html#sort-stability-and-complex-sorts">[Sorting HOWTO]</a></p>
+<div class="py box" data-py data-predict><textarea>hits = [
+    {"id": "c3", "score": 0.77},
+    {"id": "c2", "score": 0.91},
+    {"id": "c1", "score": 0.91},
+]
+ascending = sorted(hits, key=lambda h: h["score"])
+print([h["id"] for h in ascending])
+ranked = sorted(hits, key=lambda h: (-h["score"], h["id"]))
+print([h["id"] for h in ranked])
+
+double = lambda x: x * 2
+print(double(4), double.__name__, type(double).__name__)</textarea></div>
+<p class="side">A lambda is a normal function with the name <code>&lt;lambda&gt;</code>. If you find yourself giving one a name (<code>double = lambda …</code>), write a <code>def</code> instead: it gets a real name in error messages and can hold several statements. <code>operator.itemgetter</code> is a ready-made alternative for <code>lambda h: h[2]</code>. <a href="https://docs.python.org/3/howto/sorting.html#operator-module-functions-and-partial-function-evaluation">[Sorting HOWTO: operator module]</a></p>
+<p><strong>Fix it</strong> so the hits come back highest score first, with ties broken by id (<code>c1</code> before <code>c3</code>), printing <code>['c1', 'c3', 'c2']</code>. Change only the <code>sorted</code> line:</p>
+<div class="py box" data-py data-expect="['c1', 'c3', 'c2']"><textarea>hits = [("c3", 0.91), ("c2", 0.77), ("c1", 0.91)]
+ranked = sorted(hits)
+print([cid for cid, score in ranked])</textarea></div>
+
+<p class="side"><strong>Covered later:</strong> <code>functools.partial</code>, closures and the scope rules behind them (0009), decorators that use <code>(*args, **kwargs)</code> forwarding (P13), type hints on parameters and return values (P12), and <code>yield</code> for functions that return values one at a time (P7).</p>
+
+<h2>8 · Retrieval practice</h2>
+<div class="q" data-answer="1"><p>1. A function body never reaches a <code>return</code>. What does the call give back?</p>
+<label>An empty string value</label>
+<label>The None object itself</label>
+<label>The last evaluated expression</label>
+<label>A NameError at call</label>
+<div class="why">Falling off the end of a function returns <code>None</code>, the same as a bare <code>return</code>. Python does not warn you.</div></div>
+
+<div class="q" data-answer="3"><p>2. Given <code>def call_llm(prompt, *, model, temperature=0.0)</code>, which call raises a <code>TypeError</code>?</p>
+<label><code>call_llm("hi", model="m", temperature=0)</code></label>
+<label><code>call_llm(model="m", prompt="hi", temperature=1)</code></label>
+<label><code>call_llm("hi", temperature=0.5, model="m")</code></label>
+<label><code>call_llm("hi", "m", temperature=0.5)</code></label>
+<div class="why"><code>model</code> sits after the bare <code>*</code>, so it can only be passed by name. Positional order never matters for keyword arguments.</div></div>
+
+<div class="q" data-answer="0"><p>3. A signature contains <code>def f(when=stamp())</code>. How often does <code>stamp()</code> run?</p>
+<label>Once, as def runs</label>
+<label>Once for every call</label>
+<label>Only if when omitted</label>
+<label>Once, at first call</label>
+<div class="why">Defaults are evaluated when the <code>def</code> statement executes. Every later call reuses that one value.</div></div>
+
+<div class="q" data-answer="2"><p>4. What are <code>args</code> and <code>kwargs</code> inside <code>def f(*args, **kwargs)</code> after <code>f(1, k=2)</code>?</p>
+<label><code>[1]</code> and <code>{'k': 2}</code></label>
+<label><code>[1]</code> and <code>('k', 2)</code></label>
+<label><code>(1,)</code> and <code>{'k': 2}</code></label>
+<label><code>(1,)</code> and <code>('k', 2)</code></label>
+<div class="why"><code>*args</code> collects extra positional arguments into a tuple, and <code>**kwargs</code> collects extra keyword arguments into a dict.</div></div>
+
+<div class="q" data-answer="1"><p>5. Why can you write <code>sorted(xs, key=len)</code>?</p>
+<label>len is reserved syntax</label>
+<label>Functions are ordinary objects</label>
+<label>sorted copies the source</label>
+<label>key only accepts lambdas</label>
+<div class="why">A function is a value like any other, so you can pass it. <code>key</code> accepts any callable of one argument, not only lambdas.</div></div>
+
+<h2>Spaced review · from 0002 and 0006</h2>
+<div class="q" data-answer="3"><p>A function runs <code>msgs.append(x)</code> on its parameter. What does the caller's list show?</p>
+<label>Nothing, arguments get copied</label>
+<label>Only if returned back</label>
+<label>An error on append</label>
+<label>The item appears too</label>
+<div class="why">Call by assignment binds the parameter to the caller's object, so mutating it is visible to the caller (0002). Rebinding the parameter would not be.</div></div>
+<div class="q" data-answer="0"><p>Why is <code>temperature = temperature or 0.7</code> risky when <code>0.0</code> is a valid setting?</p>
+<label>Zero is falsy, so replaced</label>
+<label>Zero is None, so skipped</label>
+<label>or only works on strings</label>
+<label>or raises on float values</label>
+<div class="why">Numeric zero is false in a truth test (0006), so <code>or</code> swaps in the fallback. Test <code>if temperature is None:</code> instead.</div></div>
+
+<h2>Done bar</h2>
+<div class="box"><strong>Done when you can, without notes:</strong> explain aloud in two minutes the difference between a parameter and an argument, when a default is evaluated, and what a bare <code>*</code> does in a signature; then write from memory, and run, <code>call_llm(prompt, *, model, temperature=0.0, max_tokens=256)</code>, a <code>build_messages</code> that does not share a default list, a <code>retry(fn, *args, attempts=3, **kwargs)</code>, and a <code>run_tool</code> that dispatches through a dict and rejects unknown names.</div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> the tutorial's <a href="https://docs.python.org/3/tutorial/controlflow.html#more-on-defining-functions">More on Defining Functions</a> (4.9 in the tutorial, from default values through lambda expressions). Read the "Special parameters" recap twice, then try each example in the course's runner above.</div>
+<p class="side">Videos: none needed this week. The tutorial section above is shorter and exact, and every behaviour in this lesson comes from it or from the language reference. This week's Python practice applies the lesson to your expense tracker (see the week plan).</p>
+<p class="side">Questions, such as "why does Python not let me overload a function by argument types?" or "when should I use <code>**kwargs</code> instead of a dict parameter?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0007-control-flow-and-comprehensions.html">← 0007 Control flow</a><a href="../reference/glossary.html">Glossary</a><a href="0009-scope-and-closures.html">Next: 0009 Scope and closures →</a></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

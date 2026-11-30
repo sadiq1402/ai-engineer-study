@@ -27,9 +27,43 @@ for i, x in enumerate(nums):
 groups = defaultdict(list)
 for item in items:
     groups[canon(item)].append(item)</pre></td></tr>
-<tr><td><a href="../lessons/0002-two-pointers.html">Two pointers</a></td><td>Sorted array; palindromes; pairs or triplets; "in place" / O(1) space</td><td>l=0, r=n-1; move one pointer inward per step (sum too small → l++, too big → r--; move the shorter wall; skip duplicates after sorting; track left/right max)</td><td>Invariant: any answer lies within [l, r]; moving a pointer only discards indices that can't be in it</td><td>O(n) time, O(1) space (+O(n log n) if you must sort)</td><td>Valid Palindrome, Two Sum II, 3Sum, Container With Most Water, Trapping Rain Water</td></tr>
+<tr><td><a href="../lessons/0002-two-pointers.html">Two pointers</a></td>
+<td>Sorted array; palindromes; pairs or triplets; "in place" / O(1) space. Block: Valid Palindrome, Two Sum II, 3Sum, Container With Most Water, Trapping Rain Water</td>
+<td>l=0, r=n-1; move one pointer inward per step (sum too small → l++, too big → r--; move the shorter wall; skip duplicates after sorting; track left/right max). Invariant: any answer lies within [l, r]; moving a pointer only discards indices that can't be in it.</td>
+<td>O(n) time, O(1) space (+O(n log n) if you must sort)</td>
+<td>indices, <code>sorted()</code>, <code>str.isalnum()</code></td>
+<td><pre>l, r = 0, len(a) - 1
+while l &lt; r:
+    s = a[l] + a[r]
+    if s == target:
+        return [l, r]
+    if s &lt; target:
+        l += 1
+    else:
+        r -= 1</pre></td></tr>
+<tr><td><a href="../lessons/0003-sliding-window.html">Sliding window</a></td>
+<td>"longest / shortest / maximum contiguous substring or subarray with…", "at most k distinct", "window of size k", "every window", "contains an anagram of". Block: Best Time to Buy and Sell Stock, Longest Substring Without Repeating Characters, Longest Repeating Character Replacement, Permutation in String, Minimum Window Substring, Sliding Window Maximum</td>
+<td>Both edges start at the left and only move right. Expand r every step, add a[r] to a summary (Counter, running sum). Longest: while the window is invalid, drop a[l] and l++, then record. Shortest: while it is valid, record, then drop a[l]. Fixed size k: add a[r], drop a[r-k]. Invariant: a[l..r] is valid after shrinking, and widening an invalid window never makes it valid, so l never moves back. Needs non-negative numbers for sum rules; with negatives use prefix sums.</td>
+<td>O(n) time (each index enters once and leaves at most once), O(k) space for the window summary</td>
+<td><code>Counter</code>, <code>dict</code>, <code>deque</code> (<code>popleft</code> is O(1); also the monotonic queue for window max), <code>enumerate</code>, <code>max</code> / <code>min</code></td>
+<td><pre>window = Counter()
+l = best = 0
+for r, x in enumerate(a):
+    window[x] += 1              # expand
+    while invalid(window):      # shrink
+        window[a[l]] -= 1
+        l += 1
+    best = max(best, r - l + 1) # longest
+
+# shortest: record inside the loop
+# while valid(window):
+#     best = min(best, r - l + 1)
+#     window[a[l]] -= 1; l += 1
+
+# fixed size k
+total += a[r] - a[r - k]</pre></td></tr>
 </table></div>
 
-<p class="side">More rows get added as each pattern is taught: two pointers, sliding window, stack, binary search and the rest. Rows don't appear until their lesson exists.</p>
+<p class="side">More rows get added as each pattern is taught: stack, binary search and the rest. Rows don't appear until their lesson exists.</p>
 <nav class="foot"><a href="../index.html">← DSA course</a><a href="../../python/reference/glossary.html">Glossary</a><a href="../../python/reference/toolkit.html">Toolkit sheet</a><a href="../log.md">Problem log</a></nav>
 </main></body></html>

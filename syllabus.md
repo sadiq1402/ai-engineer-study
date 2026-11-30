@@ -4,7 +4,7 @@ Oct 30, 2026 · @Md Sadiq Hasan Ansari
 
 ## How to use this syllabus
 
-Every topic you need is listed here, in the order to study it, so you don't need to open the roadmap site. The plan takes about 22 weeks, starting Tuesday 17 Nov 2026 and ending Monday 19 Apr 2027 (weeks run Tuesday to Monday), at about 16 hours a week throughout. Start applying in week 9 (from 12 Jan 2027). The core of the plan is done by week 16, so weeks 17–22 go to interviewing.
+Every topic you need is listed here, in the order to study it, so you don't need to open the roadmap site. The plan takes about 22 weeks, starting Tuesday 17 Nov 2026 and ending Monday 19 Apr 2027 (weeks run Tuesday to Monday), at about 16 hours a week until your last working day on 22 Jan 2027 (week 10) and about 40 hours a week after it. Start applying in week 9 (from 12 Jan 2027). The core of the plan is done by week 16, so weeks 17–22 go to interviewing.
 
 **Job switch first.** Since 17 Nov 2026 the plan is cut to what employers actually require. The evidence is 25 AI-engineer job descriptions (Aug–Nov 2026, 14 in India, 11 global): backend and LLM APIs appear in 88% of them, agents and tool calling in 80%, evals in 60%, tracing in 56% and system design in 57% of the Indian ones. Maths (16%), classical ML (12%), fine-tuning (8%) and model serving (4%) rarely do. Nothing was deleted: the full maths books, the from-scratch GPT track and the rest moved to "After the switch", where the longer path toward research-grade depth continues.
 
@@ -14,12 +14,13 @@ Every topic you need is listed here, in the order to study it, so you don't need
 | 1 | 1–2 | LLM 101, API orchestration, prompt engineering | L1–L3 |
 | 2 | 3–8 | Evaluation, observability and agent core (one project) | L7 + eval parts of L10 + core of L5 |
 | 3 | 6–12 | RAG (baseline by week 8) | L4 |
-| 4 | 9–15 | Rest of agents, context engineering, AI security | L5, L6, L8 |
-| 5 | 13–16 | Voice-agent deep dive | L12 voice + extra |
-| 6 | 3–16, threaded | LLMOps; two parts of managed platforms | L10, L11 (part) |
-| Design | 7–16, weekly | AI system design, classic system design, low-level design | L9 + extra |
+| 4 | 11–14 | Rest of agents, context engineering, AI security | L5, L6, L8 |
+| 5 | 15–16 | Voice-agent deep dive | L12 voice + extra |
+| 6 | 3–16, folded in | LLMOps inside the project phases, plus a ship-it block in weeks 15–16; two parts of managed platforms | L10, L11 (part) |
+| Design | 3–16, weekly | AI system design, classic system design, low-level design | L9 + extra |
+| Slice | 12–16 | From-scratch interview slice: micrograd, makemore 1–2, GPT, tokenizer, attention, KV cache, memory arithmetic | extra |
 | Interview | 9 onward | Applications in three waves; interview prep; timed builds from week 7 | L15 |
-| Maths | 2–15 | Only the maths interviews ask: vectors, SVD intuition, metrics, entropy, bootstrap, tests (Track D) | extra |
+| Maths | 2–14 | Folded into the project blocks, about 12 hours in total: vectors, cosine, metrics, bootstrap, tests, entropy, SVD intuition (Track D) | extra |
 | Later | After switch | Full maths books, from-scratch GPT, fine-tuning, inference, CUDA, open source | L13 + extra |
 
 **Applications**
@@ -29,7 +30,9 @@ Every topic you need is listed here, in the order to study it, so you don't need
 - Week 14 (16 Feb): wave 3, big tech and GCCs, whose loops lean on DSA
 - Weeks 17–22: interviewing; study only what interviews expose
 
-You resign on 8 Dec 2026 (week 4) and serve a 90-day notice, so your last working day is about 7 Mar 2027, the end of week 16, when the core plan finishes.
+Your last working day is 22 Jan 2027 (week 10). From week 11 you are free full-time, so weeks 11–22 run at about 40 hours a week, and the first calls from wave 1 arrive about when you leave. Anything that needs employer systems or real data (the real golden set, the MCP server, your production numbers) must be finished by 22 Jan; after that use public or synthetic data, and copy no company data or code.
+
+**What interview loops test (research, 29 Nov 2026).** Application-layer loops combine a defended project, a timed build (often with AI tools allowed), practical coding, DSA at big tech and GCCs, LLM deep dives with 2–4 levels of follow-up, AI and classic system design, production-debugging scenarios and behavioural rounds. Writing attention, a KV cache or backprop from a blank file is tested at labs and in ML-engineer and inference roles, so the core plan carries an interview slice of the from-scratch track, not all of it. The evidence is mostly prep sites and aggregators; confirm each loop's stages with the recruiter.
 
 The week-9 readiness gate and the rest of the strategy are in 15.0.
 
@@ -52,7 +55,7 @@ The bar is high where interviews probe, and lighter everywhere else.
 
 ## Always-on tracks
 
-These tracks run beside whichever phase is active. Tracks A–C take about 4–5 hours a week and Track D (maths) about 1.
+These tracks run beside whichever phase is active. Until week 10, tracks A–C take about 4–5 hours a week (DSA about 4). From week 11 DSA grows to about 10 hours a week. Track D (maths) is folded into the project blocks, about 12 hours in total.
 
 ### A. Coding without AI
 
@@ -63,7 +66,7 @@ These tracks run beside whichever phase is active. Tracks A–C take about 4–5
 
 ### B. DSA (NeetCode 150, 3–4 sessions a week)
 
-About 130 problems by week 20, about 6–7 a week, or roughly two per 30–40 minute session; weeks 21–22 are revision. Bit manipulation, Math & geometry, most of Advanced graphs and the 2-D DP stretch problems moved to after the switch: they rarely come up, even at big tech. If a block runs over, let it run over.
+About 130 problems by week 20, about 6–7 a week, or roughly two per 30–40 minute session; weeks 21–22 are revision. Bit manipulation, Math & geometry, most of Advanced graphs and the 2-D DP stretch problems moved to after the switch: they rarely come up, even at big tech. If a block runs over, let it run over. From week 11 you are full-time: the pace stays, and the extra hours go to the 1-day and 1-week re-solves and a timed mock every week.
 
 How much DSA you need depends on where you apply. Big tech and GCCs in India (Microsoft, Flipkart, Walmart and similar) keep 2–3 LeetCode-medium rounds, so do the full list. AI-native startups mostly replace DSA with a build round; for them the NeetCode 75 subset is enough.
 
@@ -246,9 +249,9 @@ Every project gets a README with the same six parts:
 5. Result: the one takeaway
 6. Reproduce: the exact commands to run it
 
-### D. Maths for ML: only what interviews ask (about 1 hour a week)
+### D. Maths for ML: folded into the project blocks (about 12 hours in total)
 
-Before the switch, maths is cut to the pieces AI-engineer interviews actually probe: the geometry behind embeddings, enough SVD to explain LoRA, the metrics behind evals, the loss behind training, and the statistics behind "is B really better than A?". Read the section, work two exercises by hand, and say the idea aloud. Lessons in `maths/` sit beside each reading. The full track from *Mathematics for Machine Learning*, *All of Statistics* and *Hands-On Machine Learning* is in "After the switch", unchanged.
+Before the switch, maths is folded into the project blocks and cut to the pieces AI-engineer interviews actually probe: the geometry behind embeddings, enough SVD to explain LoRA, the metrics behind evals, the loss behind training, and the statistics behind "is B really better than A?". Read the section, work two exercises by hand, and say the idea aloud. Lessons in `maths/` sit beside each reading. The full track from *Mathematics for Machine Learning*, *All of Statistics* and *Hands-On Machine Learning* is in "After the switch", unchanged.
 
 - **MML:** Deisenroth, Faisal and Ong, *Mathematics for Machine Learning* (Cambridge, 2020). Free PDF: https://mml-book.github.io/
 - **AoS:** Larry Wasserman, *All of Statistics* (Springer, 2004)
@@ -259,15 +262,13 @@ Before the switch, maths is cut to the pieces AI-engineer interviews actually pr
 | Weeks | Reading | Key ideas | Interview question it answers |
 | --- | --- | --- | --- |
 | 2 | Foundations check; MML ch 1 | Functions, exponents and logs, Σ and Π notation, sets, basic derivatives | The notation everything after uses |
-| 3–4 | MML ch 2, vectors, matrices and matrix multiplication only | Vectors, matrices, linear maps | "What is an embedding, as a shape?" |
-| 5 | MML ch 3 Analytic geometry | Norms, inner products, angles, cosine similarity, projections | "Why cosine and not Euclidean distance for vector search?" |
-| 6 | MML ch 4.5 SVD and low-rank approximation, intuition only | A matrix as a sum of rank-1 pieces; keeping the biggest ones | "How does LoRA cut trainable parameters?" |
-| 7–8 | HOML ch 3, the performance-measures part | Confusion matrix, precision, recall, F1, ROC | "How do you score an LLM judge or a guardrail classifier?" |
-| 11 | Entropy, cross-entropy, KL, perplexity (supplement) | Next-token loss; the KL term in RLHF and DPO | "What loss does an LLM train on? What does the KL penalty do?" |
-| 13 | AoS ch 8 The bootstrap | Resampling, confidence intervals | "Your eval score went from 81% to 84%. Is that real?" |
-| 15 | AoS ch 10 Hypothesis testing | p-values, multiple testing | "How would you A/B test two prompts?" |
+| 6 | MML ch 2–3, vectors, matrices, norms, inner products; read with embeddings (4.3–4.4) | Vectors and matrices as shapes, angles, cosine similarity, projections | "What is an embedding, as a shape?" and "Why cosine and not Euclidean distance for vector search?" |
+| 8 | HOML ch 3 performance measures; AoS ch 8 The bootstrap; read while building the eval harness | Confusion matrix, precision, recall, F1, ROC; resampling and confidence intervals | "How do you score an LLM judge or a guardrail?" and "Your eval score went from 81% to 84%. Is that real?" |
+| 12 | AoS ch 10 Hypothesis testing, one page | p-values, multiple testing | "How would you A/B test two prompts?" |
+| 13 | Entropy, cross-entropy, KL, perplexity (supplement); read with makemore 1 | Next-token loss; the KL term in RLHF and DPO | "What loss does an LLM train on? What does the KL penalty do?" |
+| 14 | MML ch 4.5 SVD and low-rank approximation, intuition only; read with the GPT build | A matrix as a sum of rank-1 pieces; keeping the biggest ones | "How does LoRA cut trainable parameters?" |
 
-Until week 13, use the bootstrap in Phase 2 evals as a recipe; week 13 is where you learn why it works. **Supplement** marks topics the books cover thinly; use the source listed in `RESOURCES.md`.
+Each row is read where you use it, so the bootstrap is learned in week 8 while you build the eval harness. **Supplement** marks topics the books cover thinly; use the source listed in `RESOURCES.md`.
 
 ## Phase 0 — Software engineering fundamentals (L0)
 
@@ -340,9 +341,9 @@ Until week 13, use the bootstrap in Phase 2 evals as a recipe; week 13 is where 
 - [ ] Containerising FastAPI and connecting its services
 - [ ] Deploying to a reachable URL; production secrets kept separate
 
-### 0.8 Project — Expense tracker backend (weeks 2–5)
+### 0.8 Project — Expense tracker backend (weeks 2–4)
 
-The roadmap's capstone lists expense tracking as one of its example domains. It allows a coding agent as long as the deployed product has no AI in it. **Your rule is stricter:** hand-write the backend, because the point is to build coding fluency. This is now your main Python practice project, so it runs through week 5. The Android UI waits until after the switch.
+The roadmap's capstone lists expense tracking as one of its example domains. It allows a coding agent as long as the deployed product has no AI in it. **Your rule is stricter:** hand-write the backend, because the point is to build coding fluency. This is now your main Python practice project, so it runs through week 4. Its scope is cut to the Python, FastAPI, Postgres, tests and Docker that later phases reuse; the Android UI waits until after the switch.
 
 Write a one-page design first, covering five decisions:
 
@@ -356,11 +357,10 @@ Then build:
 
 - [ ] FastAPI + PostgreSQL with migrations; tables for raw messages, transactions (unique on UPI ref), accounts and categories
 - [ ] Endpoints to ingest raw messages, list and filter transactions, fix a category, and return dashboard summaries
-- [ ] A background worker that parses, dedupes and categorises
-- [ ] One external API integration called with async
+- [ ] Parsing, deduping and categorising done inside the ingest request; the background worker is cut
 - [ ] Clean handling of validation errors, missing records, external-service failures and unexpected errors
 - [ ] Tests, env-var config, structured logging
-- [ ] Docker Compose locally, then deployment on a private server rather than a public endpoint, since this is your real financial data
+- [ ] Docker Compose locally; no deployment here, since the AWS deploy is practised in the weeks 15–16 ship-it
 - [ ] A README in the Track C format
 
 **Done bar:** it runs from a clean clone with one command, and you can explain every code path without help.
@@ -482,7 +482,7 @@ No separate build. Your production work already covers the L2 capstone (a stream
 
 ## Phase 2 — Evaluation, observability and agent core (L7, eval parts of L10, core of L5)
 
-**Weeks 3–8. All Core.** This is your biggest resume gap, and it's where you can stand out: the roadmap notes that most candidates answer "how would you know your system works?" weakly. Build it on your real voice agents if you can.
+**Weeks 3–8. All Core.** This is your biggest resume gap, and it's where you can stand out: the roadmap notes that most candidates answer "how would you know your system works?" weakly. Build it on your real voice agents if you can, but anything that needs employer systems or real conversations (the golden set, the MCP server, your production numbers) must be finished by 22 Jan (week 10); the public repo uses synthetic or public data.
 
 **Agent core moves here (weeks 5–8).** 80% of the job descriptions require agents and tool calling, and you start applying in week 9, so the core of L5 is learned now and built into this phase's project: 5.1 What an agent is, 5.2 ReAct (the loop by hand), 5.3 Tools, 5.4 MCP and 5.7 LangGraph. They stay listed under Phase 4, marked with these weeks. The rest of L5 follows in Phase 4.
 
@@ -508,18 +508,7 @@ No separate build. Your production work already covers the L2 capstone (a stream
 - [ ] Online pipeline: logging → sampling → dashboards → alerts
 - [ ] Feeding production failures back into the offline set
 
-### 7.4–7.5 Benchmarks — Light
-
-- [ ] Anatomy of a benchmark: dataset, prompts, run config, scoring, aggregation
-- [ ] Pitfalls: contamination, saturation, overfitting, configuration gaming
-- [ ] Knowledge benchmarks: MMLU, TruthfulQA, AGIEval, then GPQA, MMLU-Pro, SimpleQA, Humanity's Last Exam
-
-### 7.6 Custom model evaluation
-
-- [ ] Shortlist models from leaderboards, then test on your own task
-- [ ] Like-for-like comparison: same inputs, prompts, parameters, scoring
-- [ ] Estimating token cost; prompt caching
-- [ ] Choosing on task-specific quality vs latency vs cost
+Benchmarks (7.4–7.5) and custom model evaluation (7.6) are covered by lessons 1.11 and 1.12, so they have no separate topics here.
 
 ### 7.7 Eval suites and regression testing
 
@@ -650,7 +639,7 @@ No separate build. Your production work already covers the L2 capstone (a stream
 - [ ] Citations aren't grounding: the source must actually support the claim
 - [ ] Saying "insufficient information" instead of forcing an answer
 
-### 4.13 Advanced patterns
+### 4.13 Advanced patterns — Light
 
 - [ ] Naive → advanced → adaptive RAG
 - [ ] Self-RAG, Corrective RAG (CRAG), Adaptive RAG
@@ -675,7 +664,7 @@ No separate build. Your production work already covers the L2 capstone (a stream
 - [ ] Compare three chunking strategies, with a recall table
 - [ ] Add citations and abstention
 - [ ] Track latency, tokens and cost; score everything with the Phase 2 harness
-- [ ] Deploy as an API
+- [ ] Deploy it in the weeks 15–16 ship-it block (CI/CD and AWS), not separately here
 
 **Done bar:** a table of recall and faithfulness for each configuration, with a recommendation you can defend.
 
@@ -683,7 +672,7 @@ No separate build. Your production work already covers the L2 capstone (a stream
 
 ## Phase 4 — Agents, context engineering, AI security (L5, L6, L8)
 
-**Weeks 9–15.** Agents are Core: the roadmap rates them 9/10 for interviews, 80% of the job descriptions require them, and terms like tool calling, MCP, LangGraph and multi-agent help you pass resume filters. 5.1–5.4 and 5.7 come earlier, in weeks 5–8, inside the Phase 2 project. Context engineering and security are mostly asked indirectly, inside RAG and agent questions; guardrails and prompt injection are required in 43% of the Indian job descriptions.
+**Weeks 11–14.** Agents are Core: the roadmap rates them 9/10 for interviews, 80% of the job descriptions require them, and terms like tool calling, MCP, LangGraph and multi-agent help you pass resume filters. 5.1–5.4 and 5.7 come earlier, in weeks 5–8, inside the Phase 2 project. Context engineering and security are mostly asked indirectly, inside RAG and agent questions; guardrails and prompt injection are required in 43% of the Indian job descriptions.
 
 ### L5 · AI agents — Core
 
@@ -715,7 +704,7 @@ No separate build. Your production work already covers the L2 capstone (a stream
 - [ ] Building an MCP server over a real system; schemas, transports, auth
 - [ ] Building a client; trust boundaries with untrusted servers
 
-**5.5 Memory**
+**5.5 Memory — Light**
 
 - [ ] History vs state vs short-term vs long-term memory
 - [ ] Storing what's worth keeping; retrieving only relevant memories
@@ -735,7 +724,7 @@ No separate build. Your production work already covers the L2 capstone (a stream
 - [ ] Checkpointing; resuming long runs
 - [ ] Human-in-the-loop interrupts; inspecting state to debug
 
-**5.8 Sandboxed execution**
+**5.8 Sandboxed execution — Light**
 
 - [ ] Never run generated code in-process; E2B, Modal or containers
 - [ ] Restricting filesystem, network, credentials, time and compute
@@ -779,12 +768,12 @@ LangGraph is the one to know well: 43% of the Indian job descriptions name it. T
 - [ ] 8.5 RAG security: retrieval poisoning, document-level permissions, cross-tenant leakage, provenance
 - [ ] 8.6 Privacy: PII redaction, keeping PII out of logs and traces, retention and residency, zero-retention terms, secrets
 - [ ] 8.7 Red-teaming: adversarial suites, attack-success rate, vulnerabilities as regression tests
-- [ ] 8.8 Governance: bias, transparency, human oversight; EU AI Act and India's DPDP; auditability
+- [ ] 8.8 Governance (Light, one page): bias, transparency, human oversight; EU AI Act and India's DPDP; auditability
 - [ ] Tools: one guardrail library (Guardrails AI or NeMo Guardrails), plus Llama Guard as a classifier
 
-### Project — Harden your production agent (covers the L5, L6 and L8 capstones)
+### Project — Harden your production agent (weeks 13–14; covers the L5, L6 and L8 capstones)
 
-The claim-status agent is a good candidate.
+Use a public or synthetic agent. Your real claim-status agent only counts if the work is finished before 22 Jan.
 
 - [ ] At least three tools, explicit state, stopping conditions, failure recovery, visible progress
 - [ ] Step, retry and spend caps; a human approval point for one consequential action
@@ -797,7 +786,7 @@ The claim-status agent is a good candidate.
 
 ## Phase 5 — Voice-agent deep dive (L12 voice + extra)
 
-**Weeks 13–16.** No job description in the sample required voice, but Deepgram, ElevenLabs, Sarvam, Level AI and contact-centre AI companies reward it, and it's your strongest angle with them. Much of 12.8 you already do at work: test yourself aloud and study only the gaps. Vision and the other modalities moved to after the switch. The phase ends with your public portfolio project.
+**Weeks 15–16.** No job description in the sample required voice, but Deepgram, ElevenLabs, Sarvam, Level AI and contact-centre AI companies reward it, and it's your strongest angle with them. Much of 12.8 you already do at work: test yourself aloud and study only the gaps. Vision and the other modalities moved to after the switch. The phase ends with your public portfolio project.
 
 ### Audio and voice — Core
 
@@ -836,14 +825,14 @@ The claim-status agent is a good candidate.
 **Voice additions beyond the roadmap**
 
 - [ ] Telephony basics, enough to discuss in an interview: SIP, 8 kHz narrowband audio, PSTN vs WebRTC
-- [ ] Frameworks: LiveKit Agents, Pipecat
-- [ ] Indic speech providers: Sarvam, Gnani, Smallest.ai vs global ones
+- [ ] Frameworks: LiveKit Agents, the one to know well
+- [ ] Indic speech providers: Sarvam and one other, vs global ones
 - [ ] Hindi and code-mixed WER testing
 - [ ] Business metrics: containment, transfer-to-human rate, cost per call and per minute
 
-### Project — Open-source voice-agent benchmark (covers the L12 capstone)
+### Project — Open-source voice-agent benchmark (weeks 15–16; covers the L12 capstone)
 
-- [ ] Runs scripted test calls against a LiveKit or Pipecat agent
+- [ ] Runs scripted test calls against a LiveKit agent
 - [ ] Reports per-stage latency, task success, handoff correctness and cost per call
 - [ ] Compares one global and one Indic STT/TTS stack on English and Hindi calls
 - [ ] Tests barge-in, silence and a slow tool call
@@ -856,7 +845,7 @@ The claim-status agent is a good candidate.
 
 ## Phase 6 — LLMOps and managed platforms (L10, L11)
 
-**Threaded through weeks 3–16, about 2 hours a week, with a capstone in weeks 14–16.** You already ship on AWS, so each module attaches to whichever phase is active rather than being studied as a separate block. Langfuse is the one observability tool to know well: it covers tracing, prompt versions, experiments and dashboards, so Prometheus, Grafana and MLflow are left out.
+**Folded into the project phases, with a ship-it block in weeks 15–16 (about 10 hours).** Langfuse tracing, DeepEval gates and guardrails are already built inside the Phase 2 and Phase 4 projects, so only CI/CD, the AWS deploy, one rollback and one runbook are new. You already ship on AWS, so each module attaches to whichever phase is active rather than being studied as a separate block. Langfuse is the one observability tool to know well: it covers tracing, prompt versions, experiments and dashboards, so Prometheus, Grafana and MLflow are left out.
 
 ### L10 · LLMOps — Core
 
@@ -898,16 +887,15 @@ The claim-status agent is a good candidate.
 
 - [ ] FastAPI backend with SSE streaming, timeouts, client-disconnect handling
 - [ ] Health and readiness endpoints
-- [ ] Thin Next.js frontend with streaming (about a quarter of the job descriptions ask for some React or TypeScript)
 - [ ] Docker images and Compose; secrets at runtime, not in images
 
-**10.7 CI/CD with GitHub Actions (weeks 14–16)**
+**10.7 CI/CD with GitHub Actions (weeks 15–16)**
 
 - [ ] Unit tests → eval gate → build → commit-tagged image → registry
 - [ ] Pipeline secrets; manual approval for production
 - [ ] Rollback by redeploying a known tag
 
-**10.8 Deployment on AWS (weeks 14–16) — Known**
+**10.8 Deployment on AWS (weeks 15–16) — Known**
 
 You do this at work. Explain each item aloud in two minutes; build only what the capstone needs.
 
@@ -916,14 +904,14 @@ You do this at work. Explain each item aloud in two minutes; build only what the
 - [ ] Load balancer with a longer idle timeout for streaming
 - [ ] Scaling on concurrency, not CPU; provider rate limits usually cap you first
 
-**10.9 Monitoring and observability (weeks 14–16)**
+**10.9 Monitoring and observability (weeks 15–16)**
 
 - [ ] Langfuse dashboards: latency percentiles, errors, tokens, cost, guardrail blocks
 - [ ] One alert on error spikes or daily spend (CloudWatch, which you already use)
 - [ ] Langfuse tracing; online evals on sampled traffic; user feedback
 - [ ] Production failures fed back into the eval suite
 
-**10.10 Incidents and change management (weeks 14–16)**
+**10.10 Incidents and change management (weeks 15–16)**
 
 - [ ] LLM incidents: provider outage, silent model update, prompt regression, stale index, runaway agent, cost spike
 - [ ] Matching each to its fix: model fallback, prompt rollback, image rollback, index rebuild, spend cap
@@ -936,15 +924,15 @@ Only two parts before the switch; the rest is in "After the switch". Cloud platf
 - [ ] 11.2 Bedrock vs Vertex AI vs Azure AI Foundry: catalogs, unified invoke APIs, shared vocabulary
 - [ ] 11.7 Routers and gateways: OpenRouter, Portkey, LiteLLM; failover, virtual keys, caching; the gateway on your critical path
 
-### Project — LLMOps capstone (weeks 14–16)
+### Project — LLMOps capstone (weeks 15–16)
 
-Take your Phase 3 RAG or Phase 4 agent through the full lifecycle:
+Take your Phase 3 RAG or Phase 4 agent (public or synthetic data) through the full lifecycle:
 
 - [ ] Versioned prompts in a registry; tracked experiments
 - [ ] A CI gate shown blocking a deliberately regressed prompt
 - [ ] Guardrails with logged blocks
 - [ ] Streaming stack in Docker Compose
-- [ ] GitHub Actions → AWS deploy with Secrets Manager; a thin Next.js UI in front
+- [ ] GitHub Actions → AWS deploy with Secrets Manager
 - [ ] Langfuse traces and dashboards; one working CloudWatch alert
 - [ ] One rollback demonstrated; one runbook written
 - [ ] Optional L11 extra: route model calls through LiteLLM with a working fallback
@@ -953,11 +941,11 @@ Take your Phase 3 RAG or Phase 4 agent through the full lifecycle:
 
 ## AI system design (L9)
 
-**Weeks 7–16, two 1-hour sessions a week. Core.** The roadmap rates this 9/10 for interviews, and 57% of the Indian job descriptions require system design; big-tech loops in India nearly always have a design round, and Flipkart- and Swiggy-style loops add a machine-coding round. Starting in week 7 gives you about eight hours of practice before your first likely design round in week 11.
+**Weeks 3–16, 1 hour a week until week 10, then about 5 hours a week. Core.** The roadmap rates this 9/10 for interviews, and 57% of the Indian job descriptions require system design; big-tech loops in India nearly always have a design round, and Flipkart- and Swiggy-style loops add a machine-coding round. Starting in week 3 gives you about eight hours of practice before the first wave-1 interviews and about 40 by the end of week 16.
 
-Each week: one session on that week's AI design topic (9.1 in week 7, 9.2 in week 8, and so on), and one on classic system design (weeks 7–9) or low-level design (weeks 10–14). Weeks 15–16 are practice designs.
+Weeks 3–10: one 1-hour session a week, on classic system design (weeks 3–6) with 9.1 in week 3 and 9.2 in week 8. From week 11 you have about 5 hours a week for the other AI topics (9.3–9.8 in weeks 11–14), low-level design (weeks 13–16) and practice designs (weeks 15–16).
 
-### Classic system design (weeks 7–9) — Core
+### Classic system design (weeks 3–6) — Core
 
 - [ ] Load balancing, horizontal scaling, stateless services with stateful stores
 - [ ] Caching layers; queues and async jobs (your SQS work)
@@ -968,52 +956,52 @@ Each week: one session on that week's AI design topic (9.1 in week 7, 9.2 in wee
 - [ ] Message queues vs pub/sub vs streams; at-least-once delivery and idempotent consumers
 - [ ] The standard answer shape: requirements → estimates → API → data model → high-level design → deep dive → bottlenecks
 
-### Low-level design and machine coding (weeks 10–14) — Core
+### Low-level design and machine coding (weeks 13–16) — Core
 
-A 60–90 minute round where you design classes for a small system and write working code. Practise one problem a week, timed, in Python.
+A 60–90 minute round where you design classes for a small system and write working code. Practise five problems, timed, in Python: two in weeks 13–14 and three in weeks 15–16.
 
 - [ ] Object-oriented design in Python: classes, abstract base classes, composition over inheritance, encapsulation
 - [ ] SOLID principles, with one example of each from your own code
 - [ ] Patterns that come up: strategy, factory, observer, state, singleton, adapter
 - [ ] Method: clarify requirements → entities → relationships → class diagram → interfaces → code → extend for a new requirement
 - [ ] Thread safety where the problem needs it: a lock around a shared booking or counter
-- [ ] Practice, one a week: parking lot, LRU cache with TTL, rate limiter, Splitwise, elevator or BookMyShow
+- [ ] Practice, timed: parking lot, LRU cache with TTL, rate limiter, Splitwise, elevator or BookMyShow
 
-### 9.1 Design framework
+### 9.1 Design framework (week 3)
 
 - [ ] Start from requirements: use case, success criteria, traffic, latency, quality, privacy, budget
 - [ ] Prompting vs RAG vs agents vs fine-tuning, or a mix
 - [ ] Quality vs latency vs cost, plus complexity and reliability
 - [ ] A simple baseline before anything sophisticated
 
-### 9.2 Context and knowledge
+### 9.2 Context and knowledge (week 8)
 
 - [ ] Where knowledge comes from: model, prompt, RAG, memory, tools
 - [ ] Ingestion → retrieval → reranking → assembly → generation
 - [ ] Vector, keyword and graph retrieval combined where justified
 - [ ] Freshness, access control, scale, provenance
 
-### 9.3 Model routing and gateways
+### 9.3 Model routing and gateways (week 11)
 
 - [ ] Routing by task, capability, latency, context length, cost, modality, risk
 - [ ] Model cascades: cheap model first, strong model for hard cases
 - [ ] Provider fallbacks and the quality risk of switching
 - [ ] Centralised auth, usage tracking, retries, rate limits
 
-### 9.4 Latency
+### 9.4 Latency (week 12)
 
 - [ ] Breaking latency into retrieval, TTFT, generation, tool calls, network
 - [ ] Streaming; parallelising independent calls
 - [ ] Smaller models, context reduction, batching
 - [ ] Throughput and utilisation at scale
 
-### 9.5 Caching
+### 9.5 Caching (week 12)
 
 - [ ] Exact-response, prompt/context, retrieval and semantic caching
 - [ ] What's safe to cache; expiry and invalidation
 - [ ] Measuring the actual hit rate and savings
 
-### 9.6 Reliability and graceful degradation
+### 9.6 Reliability and graceful degradation (week 13)
 
 - [ ] Designing for provider outages, tool failures, rate limits, malformed output
 - [ ] Timeouts, retries, circuit breakers, queues
@@ -1021,13 +1009,13 @@ A 60–90 minute round where you design classes for a small system and write wor
 - [ ] Degrading gracefully: simpler model, cached answer, human escalation
 - [ ] SLOs for availability, latency and quality
 
-### 9.7 Pipeline orchestration
+### 9.7 Pipeline orchestration (week 14)
 
 - [ ] Deterministic vs model-delegated decisions
 - [ ] Sync vs async vs queued vs long-running workflows
 - [ ] Avoiding needless agentic complexity; clear component boundaries
 
-### 9.8 Monitoring and feedback
+### 9.8 Monitoring and feedback (week 14)
 
 - [ ] Evals, traces, metrics and user feedback built into the architecture
 - [ ] Explicit and implicit feedback signals
@@ -1065,9 +1053,38 @@ Classic designs, for big-tech loops:
 
 **Further reading:** *AI Engineering* by Chip Huyen.
 
+## From scratch: the interview slice
+
+**Weeks 12–16, about 40 hours, Core.** Lab, ML-engineer and inference loops ask you to write attention, a KV cache or backprop from a blank file, and application loops ask for the arithmetic behind latency and cost ("how much memory does a 70B model need at a 128k context?"). This slice is cut from the full "From scratch" track in "After the switch" and taught first because it pays off in interviews and in debugging your own systems. Karpathy's *Zero to Hero* videos are the source (https://karpathy.ai/zero-to-hero.html). The rest of the track (makemore 3–5 and the GPT capstone) stays after the switch.
+
+**Each build:** watch the video and code along (first pass), close it and rebuild the core from a blank file (second pass), then explain it to a beginner in a short write-up.
+
+### Builds (weeks 12–14) — Core
+
+| Weeks | Build | Done bar | Paper |
+| --- | --- | --- | --- |
+| 12 | micrograd: a scalar autograd engine and a small neural net, from the first derivative up | Your Value class and a one-hidden-layer net rebuilt from a blank file, with a finite-difference gradient check | Rumelhart, Hinton & Williams 1986 (backprop) |
+| 12–13 | makemore 1: a bigram character model; counting vs training; negative log-likelihood | Rebuilt from a blank file; the counted and trained models reach the same loss | |
+| 13 | makemore 2: an MLP language model; embeddings, train/val/test splits, learning-rate search | Your MLP trains and beats the bigram on validation loss | Bengio et al. 2003 |
+| 13–14 | Let's build GPT: self-attention, multi-head attention, a small transformer trained on your own text | Causal multi-head attention rebuilt from a blank file in 30 minutes, with a masking test | Vaswani et al. 2017 |
+| 14 | The tokenizer video: byte-pair encoding from scratch | BPE training, encode and decode rebuilt from a blank file; you can explain why Hindi and numbers cost more tokens | Sennrich et al. 2016; Radford et al. 2019 (GPT-2) |
+
+### Inference arithmetic and measurement (weeks 15–16) — Core
+
+- [ ] The KV-cache memory formula (2 × layers × KV heads × head dimension × bytes per element, per token), the effect of grouped-query attention, and concurrent users per GPU for a 7B and a 70B model at 8k and 128k context
+- [ ] Prefill vs decode, why decode is memory-bound, and a one-page roofline note on it
+- [ ] KV-cached decoding with GQA written from a blank file, with a test that cached output equals full recomputation
+- [ ] A sampling module (temperature, top-k, top-p) written from a blank file, with tests
+- [ ] Measured tokens per second against batch size on a small open model, written up in the Track C format and tied to your voice latency budget
+- [ ] Explain aloud in two minutes each: how attention works, what the KV cache stores and costs, and why a longer context makes decoding slower
+
+**Done bar:** attention, a KV cache and a sampler rebuilt cold, and a memory-and-throughput write-up with your own measurements.
+
+**Resume line to earn:** "Implemented attention, a KV cache with GQA and a sampler from scratch, and measured decode throughput against batch size on \[model\]."
+
 ## Interview prep (L15)
 
-**From week 9, two 1-hour sessions a week, alongside applications; timed builds start in week 7.** This level doesn't teach new concepts. It turns what you know into answers you can give under pressure.
+**From week 9: 2 hours a week until week 10, then about 10 hours a week of scenario drills, mocks and builds alongside interviews; timed builds start in week 7.** This level doesn't teach new concepts. It turns what you know into answers you can give under pressure. From week 11, sections 15.2–15.6 run as one weekly scenario-drill session, answered aloud against the clock.
 
 ### 15.0 Applications and the readiness gate (from week 9)
 
@@ -1078,10 +1095,10 @@ Classic designs, for big-tech loops:
 - [ ] Wave 3, week 14 (16 Feb): big tech and GCCs (Microsoft, Flipkart, Walmart and similar); their DSA rounds land around weeks 16–17, after 1-D DP
 - [ ] Referrals before cold applications: ask your voice-AI network first
 - [ ] An application log: company, date, stage, outcome, and what each interview exposed; turn every exposed gap into next week's study
-- [ ] Before 8 Dec: write down your work achievements with numbers (latency, containment, cost per call, scale) while you still have easy access; copy no company data or code
-- [ ] Resign on Tue 8 Dec 2026 and serve the 90-day notice; get the last working day (about 7 Mar 2027) and the relieving and experience letters confirmed in writing
-- [ ] From wave 1, tell recruiters "serving notice, last day 7 March"; if an offer needs you sooner, ask for early release or a buyout then
-- [ ] Anything you build on employer systems for the projects has to be finished before your last day; public versions use synthetic or public data
+- [ ] Before 22 Jan: write down your work achievements with numbers (latency, containment, cost per call, scale) while you still have easy access; copy no company data or code
+- [ ] Your last working day is 22 Jan 2027; get the relieving and experience letters, and any early release or notice buyout, confirmed in writing
+- [ ] From wave 1, tell recruiters "last day 22 January, available immediately after"
+- [ ] Anything you build on employer systems for the projects has to be finished by 22 Jan; public versions use synthetic or public data
 - [ ] Weeks 17–22: interviewing comes first; study only what interviews exposed
 
 ### 15.1 Strategy and positioning
@@ -1121,6 +1138,7 @@ Classic designs, for big-tech loops:
 - [ ] Incidents across APIs, self-hosted inference, retrieval, queues, caches, rate limits, tools
 - [ ] Latency spikes, outages, cost explosions, capacity limits, quality drops
 - [ ] Reading monitoring signals; what triggers an alert, a rollback or an investigation
+- [ ] Debugging labs: planted-bug versions of your own RAG pipeline and agent (a retrieval regression, a looping tool call, a stale index, a prompt change that fixes one case and breaks three) that you must locate, measure and fix one change at a time
 
 ### 15.6 System-design interviews
 
@@ -1160,13 +1178,13 @@ Classic designs, for big-tech loops:
 
 AI-native startups increasingly replace DSA with a build round: Sarvam runs a 2.5-hour proctored build with AI assistants allowed, and others use take-homes presented afterwards. 36% of the job descriptions require fluency with AI coding tools.
 
-- [ ] Every other week from week 7, and weekly from week 17, build a small working AI feature in 2–3 hours with Claude Code: spec first, working end to end, one test, a short README. The time comes out of that week's project hours
+- [ ] Every other week from week 7, and weekly from week 11, build a small working AI feature in 2–3 hours with Claude Code: spec first, working end to end, one test, a short README. The time comes out of that week's project hours
 - [ ] Rotate briefs: RAG over a PDF with citations; a tool-calling agent with two tools; an eval script comparing two prompts; a FastAPI streaming endpoint; a voice turn with STT → LLM → TTS
 - [ ] Afterwards, explain every line without notes; anything you can't explain goes into Track A practice
 
 ## After the switch: maths, from scratch, fine-tuning, inference, CUDA, open source
 
-These tracks build long-term depth rather than get you hired in the next five months. Everything cut on 17 Nov 2026 is kept here. Pick them up once you're settled in the new role, in this order: the full maths track and the from-scratch track together (each build starts after the maths step it needs), then fine-tuning, deep inference, and CUDA and open source. The smaller items at the end can go anywhere. One exception: fine-tuning *concepts* are asked often in interviews (the roadmap rates L13 7/10 for interviews and 3/10 for daily work), so learn the items marked **Before interviews** in Phase 4's weeks.
+These tracks build long-term depth rather than get you hired in the next five months. Everything cut on 17 Nov 2026 is kept here. Pick them up once you're settled in the new role, in this order: the full maths track and the from-scratch track together (each build starts after the maths step it needs), then fine-tuning, deep inference, and CUDA and open source. The smaller items at the end can go anywhere. The interview slice of the from-scratch track (weeks 12–16) is already in the core plan; see "From scratch: the interview slice". One exception: fine-tuning *concepts* are asked often in interviews (the roadmap rates L13 7/10 for interviews and 3/10 for daily work), so learn the items marked **Before interviews** in Phase 4's weeks.
 
 ### Maths for ML, the full track (about 4 hours a week)
 
@@ -1203,6 +1221,8 @@ The full track, as planned before the cut. The rows already covered in Track D (
 ### From scratch: Karpathy's *Neural Networks: Zero to Hero* (about 4–5 hours a week)
 
 Build every piece of a language model yourself, from an autograd engine to a GPT, following Andrej Karpathy's free course (https://karpathy.ai/zero-to-hero.html). Each build starts after the maths step it needs.
+
+**Pulled forward:** steps 1, 2, 3, 6 and 7 are taught in "From scratch: the interview slice" (weeks 12–16), so after the switch only steps 4, 5 and the capstone remain.
 
 **Each build:** watch the video and code along (first pass) → close it and rebuild from a blank file (second pass) → explain it to a beginner in a short write-up → read the paper listed.
 **Done bar per build:** your blank-file rebuild runs and matches the video's results, and your write-up explains every line that matters.

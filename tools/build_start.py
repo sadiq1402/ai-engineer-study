@@ -24,6 +24,7 @@ COURSE_DIRS = [
     ("Phase 4", "agents/lessons/"),
     ("Phase 5", "voice/lessons/"),
     ("Phase 6", "llmops/lessons/"),
+    ("From scratch", "scratch/lessons/"),
     ("AI system design", "design/lessons/"),
     ("Interview prep", "interview/lessons/"),
     ("After the switch", "later/lessons/"),
@@ -177,7 +178,7 @@ def build():
             if section.startswith("AI system design") and m and not parse_weeks(s[4:]):
                 weeks = (6 + int(m.group(1)),) * 2  # one design topic per week, 9.1 in week 7
             if section.startswith("Phase 6") and h3_weeks == section_weeks:
-                weeks = (14, 16)  # unscheduled Phase 6 reading goes in the capstone weeks
+                weeks = (15, 16)  # unscheduled Phase 6 reading goes in the ship-it weeks
             start_unit(s[4:], weeks, "h3")
             i += 1
             continue
@@ -294,43 +295,65 @@ def build():
         if rel not in mapped:
             problems.append(f"not in lesson-map.json: {rel}")
 
-    rows = [
-        ("Phase 0", "SE fundamentals, Python", 1, 5, "c1", "Phase 0"),
-        ("Phase 1", "LLM 101, APIs, prompting", 1, 2, "c1", "Phase 1"),
-        ("Phase 2", "Evals + agent core", 3, 8, "c2", "Phase 2"),
-        ("Phase 3", "RAG", 6, 12, "c3", "Phase 3"),
-        ("Phase 4", "Agents, context, security", 9, 15, "c4", "Phase 4"),
-        ("Phase 5", "Voice agents", 13, 16, "c5", "Phase 5"),
-        ("Phase 6", "LLMOps, threaded", 3, 16, "c6", "Phase 6"),
-        ("Design", "AI, classic & low-level design", 7, 16, "c7", "AI system design"),
-        ("Interview", "Applications & interview prep", 9, 22, "c8", "Interview prep"),
-        ("Track B", "DSA · NeetCode", 1, 22, "c9", "b-dsa-neetcode-150-3-4-sessions-a-week"),
-        ("Track D", "Maths · interview essentials", 2, 15, "cm", "d-maths-for-ml-only-what-interviews-ask-about-1-hour-a-week"),
+    # Lanes: one thing at a time per lane, so nothing overlaps. (label, sub-label, [(from, to, text, color, target)])
+    lanes = [
+        ("Main build", "one project at a time", [
+            (1, 2, "Basics", "c1", "Phase 1"),
+            (3, 8, "Evals + agent", "c2", "Phase 2"),
+            (9, 12, "Hybrid RAG", "c3", "Phase 3"),
+            (13, 14, "Agents", "c4", "Phase 4"),
+            (15, 16, "Voice", "c5", "Phase 5"),
+            (17, 22, "Take-homes, gap-fill", "c8", "Interview prep")]),
+        ("From scratch", "interview slice", [(12, 16, "Attention, KV cache", "c5", "From scratch")]),
+        ("DSA", "NeetCode, every week", [
+            (1, 6, "Basics", "c9", "b-dsa-neetcode-150-3-4-sessions-a-week"),
+            (7, 10, "Trees, heaps", "c9", "trees"),
+            (11, 14, "Backtrack, graphs", "c9", "graphs"),
+            (15, 18, "DP", "c9", "1-d-dynamic-programming"),
+            (19, 20, "Greedy", "c9", "greedy"),
+            (21, 22, "Revise", "c9", "b-dsa-neetcode-150-3-4-sessions-a-week")]),
+        ("System design", "classic, then AI", [
+            (3, 6, "Classic", "c7", "classic-system-design"),
+            (8, 14, "AI design topics", "c7", "AI system design")]),
+        ("Machine coding", "low-level design", [(13, 16, "5 problems", "c7", "low-level-design-and-machine-coding")]),
+        ("Applications", "three waves", [
+            (9, 10, "Wave 1", "c8", "15-0-applications-and-the-readiness-gate"),
+            (11, 13, "Wave 2", "c8", "15-0-applications-and-the-readiness-gate"),
+            (14, 22, "Wave 3, then interviews", "c8", "15-0-applications-and-the-readiness-gate")]),
     ]
 
     def anchor(ref):
+        if ref in units:
+            return ref
         for sid, t in toc:
             if t.startswith(ref):
                 return sid
         return ref
 
-    g = ['<div class="gantt" role="img" aria-label="22-week timeline of phases and tracks">',
+    LAST_DAY_WEEK = 10  # last day at work: 22 Jan 2027
+    g = ['<div class="gantt" role="img" aria-label="22-week timeline: one main build at a time, with DSA, design and applications beside it">',
          '<div class="g-lab"></div>' + "".join(
              f'<div class="g-wk" data-wk="{w}" style="grid-column:{w + 1}">{w}<small>{wdate(w)}</small></div>' for w in range(1, WEEKS + 1))]
     r = 2
-    for code, name, a, b, c, ref in rows:
-        link = anchor(ref)
-        g.append(f'<a class="g-lab" style="grid-row:{r}" href="#{link}"><b>{code}</b><span>{name}</span></a>')
-        g.append(f'<a class="g-bar {c}" style="grid-row:{r};grid-column:{a + 1}/{b + 2}" href="#{link}" title="{code}: weeks {a}–{b}">{a}–{b}</a>')
+    g.append(f'<div class="g-lab" style="grid-row:{r}"><b>Your hours</b><span>a week</span></div>')
+    g.append(f'<div class="g-band" style="grid-row:{r};grid-column:2/{LAST_DAY_WEEK + 2}">about 16 h · still at work</div>')
+    g.append(f'<div class="g-band full" style="grid-row:{r};grid-column:{LAST_DAY_WEEK + 2}/{WEEKS + 2}">about 40 h · full-time from 26 Jan</div>')
+    r += 1
+    for name, sub, segs in lanes:
+        g.append(f'<div class="g-lab" style="grid-row:{r}"><b>{name}</b><span>{sub}</span></div>')
+        for a_, b_, text, c, ref in segs:
+            link = anchor(ref)
+            g.append(f'<a class="g-bar {c}" style="grid-row:{r};grid-column:{a_ + 1}/{b_ + 2}" href="#{link}" title="{html.escape(name)}: {text}, weeks {a_}–{b_}">{html.escape(text)}</a>')
         r += 1
-    g.append(f'<div class="g-lab" style="grid-row:{r}"><b>Maths path</b><span>chapter by week</span></div>')
+    g.append(f'<div class="g-lab" style="grid-row:{r}"><b>Maths</b><span>about 12 h in all</span></div>')
     for uid, u in topics.items():
         if uid.startswith("maths-") and u["weeks"]:
-            a, b = u["weeks"]
-            short = re.sub(r"^(MML|AoS) ch ([\d–]+).*", r"\1 \2", u["title"].split(";")[0])[:9]
-            g.append(f'<a class="g-chip" href="#{uid}" style="grid-row:{r};grid-column:{a + 1}/{b + 2}" title="Weeks {a}–{b}: {html.escape(u["title"])}">{html.escape(short)}</a>')
-    g.append(f'<div class="g-now" style="grid-row:1/{r + 1};grid-column:2"></div>')
-    g.append(f'<div class="g-mark" style="grid-row:1/{r + 1};grid-column:{APPLY_WEEK + 1}"></div></div>')
+            a_, b_ = u["weeks"]
+            g.append(f'<a class="g-dot" href="#{uid}" style="grid-row:{r};grid-column:{a_ + 1}/{b_ + 2}" title="Week {a_}: {html.escape(u["title"])}"><i></i></a>')
+    r += 1
+    g.append(f'<div class="g-now" style="grid-row:1/{r};grid-column:2"></div>')
+    g.append(f'<div class="g-last" style="grid-row:1/{r};grid-column:{LAST_DAY_WEEK + 1}"></div>')
+    g.append(f'<div class="g-mark" style="grid-row:1/{r};grid-column:{APPLY_WEEK + 1}"></div></div>')
 
     week_pages = " · ".join(f'<a href="weeks/{p.name}">{int(p.stem.split("-")[1])}</a>' for p in sorted((ROOT / "weeks").glob("week-*.html")))
     nav = "\n".join(f'<a href="#{sid}">{inline(t)}</a>' for sid, t in toc)
@@ -399,6 +422,12 @@ a.g-lab:hover b {{ color: var(--accent); }}
 .g-chip {{ margin: 5px 1px; border: 1px solid var(--cm); color: var(--cm); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; white-space: nowrap; overflow: hidden; z-index: 1; background: var(--surface); text-decoration: none; }}
 .g-now {{ border-left: 2px solid var(--cm); margin-left: 50%; pointer-events: none; z-index: 2; }}
 .g-mark {{ border-left: 2px dashed var(--muted); pointer-events: none; opacity: .7; }}
+.g-last {{ border-right: 2px solid var(--c3); pointer-events: none; z-index: 2; }}
+.g-band {{ margin: 5px 2px; border: 1px solid var(--rule); border-radius: 4px; color: var(--muted); display: flex; align-items: center; justify-content: center; font-size: 10px; white-space: nowrap; overflow: hidden; }}
+.g-band.full {{ color: var(--ink); border-color: var(--c3); }}
+.g-dot {{ display: flex; align-items: center; justify-content: center; z-index: 1; text-decoration: none; }}
+.g-dot i {{ width: 12px; height: 12px; border-radius: 50%; background: var(--cm); display: block; }}
+.g-dot:hover i {{ outline: 2px solid var(--ink); outline-offset: 1px; }}
 
 /* This week */
 .wk-nav {{ display: flex; align-items: center; gap: 8px; font: 500 13px var(--mono); }}
@@ -493,6 +522,7 @@ dialog button.primary {{ background: var(--accent); border-color: var(--accent);
     <span>End <b>Mon 19 Apr 2027</b></span>
     <span>Now <b id="now-wk">week 1</b></span>
     <span>Applications from <b>12 Jan 2027</b> (week 9)</span>
+    <span>Last day at work <b>22 Jan 2027</b> (week 10)</span>
     <span><b>{n_ready}</b> of <b>{n_topics}</b> topics have lessons</span>
     <span>Week plans {week_pages}</span>
     <span><a href="index.html">LLM</a> · <a href="python/index.html">Python</a> · <a href="dsa/index.html">DSA</a> · <a href="maths/index.html">Maths</a></span>
@@ -509,9 +539,10 @@ dialog button.primary {{ background: var(--accent); border-color: var(--accent);
 
 <div class="panel">
   <div class="panel-h"><h2>Timeline</h2>
-    <div class="legend"><span><i style="background:var(--cm)"></i>this week</span><span><i style="border-left:2px dashed var(--muted);width:2px"></i>applications open</span><span>tap a bar to jump to it</span></div>
+    <div class="legend"><span><i style="background:var(--cm)"></i>this week</span><span><i style="border-left:2px dashed var(--muted);width:2px"></i>applications open</span><span><i style="border-left:2px solid var(--c3);width:2px"></i>last day at work, 22 Jan</span><span>tap a bar to jump to it</span></div>
   </div>
   <div class="scroll">{gantt}</div>
+  <p class="legend" style="margin-top:10px">Follow the <b>This week</b> panel above. Python and the small backend (weeks 3–4), DSA, design and maths run beside the main build.</p>
 </div>
 
 <div class="layout">

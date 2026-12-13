@@ -1,0 +1,244 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PostgreSQL from FastAPI</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python · Lesson 0013 · Data and persistence, part 2</div>
+<h1>Give each request its own database session, keep the password out of the code, and change the schema with migrations</h1>
+<p class="lede"><a href="0012-sql-and-relational-modelling.html">Lesson 0012</a> taught the tables and the SQL on SQLite. This lesson connects the same design to PostgreSQL from a FastAPI app. The questions are practical: which library talks to the database, how a request gets a connection and gives it back, where the password lives, how you change a table after real data exists, and how you notice when a query is slow. You write the expense tracker yourself, so this lesson shows small illustrative snippets and a decision table, never a finished backend.</p>
+<div class="box win"><strong>Your win:</strong> you can choose between a plain driver and an ORM toolkit and defend it; explain what a per-request session dependency does and why it closes the session; configure the connection from an environment variable; say what an Alembic migration is and run the three commands that matter; and spot an N+1 query and an unindexed filter.</div>
+<div class="box"><strong>Checked 13 Dec 2026.</strong> Versions I installed and ran everything against: FastAPI 0.168.0, SQLAlchemy 2.1.10, SQLModel 0.0.50, psycopg 3.3.10, psycopg_pool 3.3.4, Alembic 1.20.1, and a PostgreSQL 18.7 server in Docker. Python-only cells below run in your browser. The FastAPI, PostgreSQL and Alembic listings cannot (a browser has no PostgreSQL server), so they are read-only listings, and I ran each of them on my machine and give the output I saw. Versions change quickly; check the docs linked beside each claim before you copy a command. <strong>Time:</strong> about 40 minutes.</div>
+
+<div class="box"><strong>Decision for you, with my recommendation.</strong> Use <strong>SQLAlchemy 2.x with the psycopg 3 driver, and Alembic for migrations</strong>. Declare your tables as SQLAlchemy models, let Alembic generate migrations from them, and write the ingest dedupe (<code>ON CONFLICT DO NOTHING</code>) and the dashboard aggregates (<code>GROUP BY</code>) with SQLAlchemy's <code>select</code> and <code>insert</code> constructs, so you still think in SQL. The reasons: (1) Alembic is built to compare your models with your database, so a SQLAlchemy model gives you migrations nearly free; (2) the same SQLAlchemy skills appear in most FastAPI job descriptions and tutorials; (3) SQLModel adds a layer on top of SQLAlchemy and you still need the SQLAlchemy docs for anything beyond basics. Choose plain psycopg instead if your main goal is SQL practice: it is the thinnest layer, but you will map rows to objects and write migration files by hand. This recommendation is this course's reasoning, not a source's. It is your call; section 1 has the comparison.</div>
+
+<h2>1 · Three ways to talk to PostgreSQL</h2>
+<p>A <strong>driver</strong> is the library that speaks PostgreSQL's network protocol and sends your SQL text. psycopg 3 is the current PostgreSQL driver for Python; its docs list support for PostgreSQL 10 to 19 and Python 3.11 to 3.15. <a href="https://www.psycopg.org/psycopg3/docs/basic/install.html">[psycopg: Installation]</a> An <strong>ORM</strong> (object-relational mapper) lets you describe tables as Python classes and then reads and writes rows as objects, generating SQL for you. SQLAlchemy has two layers: Core builds SQL statements from Python expressions, and the ORM sits on top of it. SQLModel is a "thin layer on top of Pydantic and SQLAlchemy, carefully designed to be compatible with both", from the same author as FastAPI. <a href="https://sqlmodel.tiangolo.com/">[SQLModel]</a></p>
+<table>
+<tr><th></th><th>psycopg 3 (driver only)</th><th>SQLAlchemy 2.x</th><th>SQLModel</th></tr>
+<tr><td>You write</td><td>SQL strings with <code>%s</code> placeholders; rows come back as tuples or dicts</td><td>Models and <code>select()</code> / <code>insert()</code> expressions, or raw SQL with <code>text()</code></td><td>One class that is both a table and a Pydantic model</td></tr>
+<tr><td>Migrations</td><td>Write them by hand (Alembic can still run raw SQL)</td><td>Alembic generates drafts from your models</td><td>Same as SQLAlchemy; the FastAPI docs point you to Alembic</td></tr>
+<tr><td>Learning cost</td><td>Lowest: SQL plus a small API</td><td>Highest: sessions, mapping, loading strategies</td><td>Lower on day one, then you meet SQLAlchemy anyway</td></tr>
+<tr><td>Risk</td><td>Repeated boilerplate, easy to forget to close</td><td>N+1 queries hidden behind attribute access (section 6)</td><td>Version 0.0.x so far; fewer answers online</td></tr>
+<tr><td>Fits the tracker when</td><td>You want maximum SQL practice</td><td>You want models, migrations and later tests to share one structure</td><td>You want the shortest path from the official tutorial</td></tr>
+</table>
+<p class="side">The "Risk" row for SQLModel (a 0.0.x version number) is my observation from installing it, not a claim from its docs. The "highest learning cost" ranking is this course's judgement.</p>
+<p><strong>What FastAPI's own docs do.</strong> The official SQL databases tutorial uses SQLModel, installed with <code>uv add sqlmodel</code>, and starts on SQLite because it needs no server; it says PostgreSQL is a likely choice for production and that FastAPI works with any database SQLAlchemy supports. It creates tables at startup with <code>SQLModel.metadata.create_all(engine)</code> and says production apps would probably run a migration script before starting, using Alembic. <a href="https://fastapi.tiangolo.com/tutorial/sql-databases/">[FastAPI: SQL databases]</a> So the official path is SQLModel on SQLAlchemy, and Alembic for real schemas. My recommendation is the same stack with the SQLModel layer removed. Note one trap in <code>create_all</code>: it creates missing tables but does not alter existing ones, which is exactly the gap migrations fill (section 5). That behaviour is from my memory of SQLAlchemy; I did not find a sentence for it in the pages I read, so check the <code>create_all</code> docs yourself.</p>
+
+<h2>2 · One session per request: a dependency that opens and closes</h2>
+<p>A <strong>connection</strong> is a live conversation with the database server. A SQLAlchemy <strong>Session</strong> sits on top: it borrows a connection, tracks the objects you loaded and runs one transaction at a time (lesson 0012 section 9). Two rules from the SQLAlchemy docs shape the FastAPI code. A Session "cannot be shared among concurrent threads or asyncio tasks without careful synchronization", so you want one per request. And using it as <code>with Session(engine) as session:</code> closes it automatically at the end of the block; if an exception is raised inside, a rollback happens. <a href="https://docs.sqlalchemy.org/en/20/orm/session_basics.html">[SQLAlchemy: Session basics]</a> A FastAPI <strong>dependency</strong> is a function you list with <code>Depends(...)</code>, and FastAPI calls it for every request and passes the result to your endpoint. If the dependency uses <code>yield</code>, the code before the <code>yield</code> runs first and the code after runs once the request is finished: "Normally the exit code of dependencies with <code>yield</code> is executed after the response is sent to the client." <a href="https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/">[FastAPI: Dependencies with yield]</a> The official SQLModel tutorial uses exactly this shape; here it is for SQLAlchemy (read-only, ran on SQLAlchemy 2.1.10 and PostgreSQL 18.7):</p>
+<pre class="out">engine = create_engine(os.environ["DATABASE_URL"])
+
+def get_session() -&gt; Iterator[Session]:
+    with Session(engine) as session:
+        yield session
+
+SessionDep = Annotated[Session, Depends(get_session)]
+
+@app.get("/accounts")
+def accounts(session: SessionDep):
+    rows = session.scalars(select(Account).order_by(Account.id)).all()
+    return [{"name": a.name} for a in rows]</pre>
+<p>The <code>Annotated[..., Depends(...)]</code> alias is how the FastAPI docs write it, so you type the dependency once and reuse <code>SessionDep</code> everywhere. The same shape with plain psycopg and a pool (also run):</p>
+<pre class="out">pool = ConnectionPool(DATABASE_URL, open=False)
+
+def get_conn() -&gt; Iterator[psycopg.Connection]:
+    with pool.connection() as conn:
+        yield conn
+
+Conn = Annotated[psycopg.Connection, Depends(get_conn)]</pre>
+<p>psycopg's docs say the connection block commits when it exits normally, rolls back when an exception is raised, and then closes the connection (for a pool's <code>connection()</code>, the connection goes back to the pool instead). <a href="https://www.psycopg.org/psycopg3/docs/basic/usage.html">[psycopg: Usage]</a> <a href="https://www.psycopg.org/psycopg3/docs/advanced/pool.html">[psycopg: Pool]</a> Here is the lifecycle in plain Python, with <code>contextmanager</code> standing in for FastAPI's handling. Predict the single printed list, then notice that <code>close</code> appears even when the handler raised.</p>
+<div class="py box" data-py data-predict><textarea>from contextlib import contextmanager
+
+log = []
+
+
+@contextmanager
+def get_conn():
+    log.append("open")
+    try:
+        yield "conn"
+    finally:
+        log.append("close")
+
+
+def handler(fail):
+    with get_conn():
+        log.append("handler")
+        if fail:
+            raise ValueError("bad input")
+
+
+for fail in (False, True):
+    try:
+        handler(fail)
+    except ValueError:
+        log.append("error")
+print(log)</textarea></div>
+<p class="side">Each request opens, runs the handler and closes, in that order; on the failing request <code>close</code> still comes before <code>error</code>, because the <code>finally</code> block runs as the exception passes through. That guarantee is why a leaked connection is a bug in your dependency, not a mystery. FastAPI's docs also warn that if you catch an exception in a <code>yield</code> dependency you should re-raise it, or the client gets a 500 and the server logs nothing.</p>
+
+<h2>3 · A connection pool, in two sentences</h2>
+<p>Opening a connection takes time, so a <strong>pool</strong> keeps a few open and lends them out. SQLAlchemy's engine uses <code>QueuePool</code> by default, which keeps <code>pool_size</code> (5) connections and allows <code>max_overflow</code> (10) extra under load, so at most 15 at once; <a href="https://docs.sqlalchemy.org/en/20/core/pooling.html">[SQLAlchemy: Connection pooling]</a> with psycopg alone you add the separate <code>psycopg_pool</code> package, installed as <code>psycopg[pool]</code>. <a href="https://www.psycopg.org/psycopg3/docs/advanced/pool.html">[psycopg: Pool]</a> You will rarely tune it, but you must remember PostgreSQL has its own limit on connections, so many app processes times pool size can exceed it. That last point is this course's reasoning; I did not check the server's default limit.</p>
+
+<h2>4 · Credentials come from the environment</h2>
+<p>The Twelve-Factor App defines config as "everything that is likely to vary between deploys", says to store it in environment variables, and gives a test: could the codebase "be made open source at any moment, without compromising any credentials". <a href="https://12factor.net/config">[Twelve-Factor: Config]</a> A database URL with a password inside fails that test the moment you commit it. Read it once at startup:</p>
+<pre class="out">DATABASE_URL = os.environ["DATABASE_URL"]</pre>
+<p>Use square brackets, not <code>os.environ.get(...)</code> with a default: if the variable is missing you get <code>KeyError: 'DATABASE_URL'</code> at startup, which I confirmed, instead of an app that starts and quietly talks to the wrong database. The URL has the form <code>postgresql+psycopg://user:password@host:port/dbname</code>. In SQLAlchemy the <code>+psycopg</code> part selects psycopg 3: the docs say the psycopg2 dialect "is SQLAlchemy's default" for plain <code>postgresql://</code>. <a href="https://docs.sqlalchemy.org/en/20/dialects/postgresql.html">[SQLAlchemy: PostgreSQL dialects]</a> Plain psycopg takes <code>postgresql://user:password@host:port/dbname</code> without the <code>+psycopg</code>. Keep any <code>.env</code> file out of git (add it to <code>.gitignore</code> and commit a <code>.env.example</code> with fake values), and give the container the real value at run time (lesson 0.7 in the syllabus covers that).</p>
+
+<h2>5 · Migrations with Alembic</h2>
+<p>A <strong>migration</strong> is a small versioned script that changes the database schema from one state to the next, with a way back. You need them because a real database already holds data, so "drop everything and recreate" is not an option, and because the schema on your laptop, in tests and in production must be changed the same way, in the same order. Alembic is SQLAlchemy's migration tool; it records the current version in a table named <code>alembic_version</code>. <a href="https://alembic.sqlalchemy.org/en/latest/tutorial.html">[Alembic: Tutorial]</a> The commands, in the order you use them (all ran on Alembic 1.20.1):</p>
+<table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>alembic init migrations</code></td><td>Once per project: creates <code>alembic.ini</code> and a <code>migrations/</code> folder with <code>env.py</code> and <code>versions/</code></td></tr>
+<tr><td><code>alembic revision --autogenerate -m "create accounts"</code></td><td>Compares your models with the database and writes a draft script with <code>upgrade()</code> and <code>downgrade()</code></td></tr>
+<tr><td><code>alembic upgrade head</code></td><td>Applies every pending migration</td></tr>
+<tr><td><code>alembic downgrade -1</code></td><td>Undoes the latest one</td></tr>
+<tr><td><code>alembic current</code> and <code>alembic history</code></td><td>Show which version the database is at, and the chain</td></tr>
+</table>
+<p>One edit to <code>migrations/env.py</code> is needed so autogenerate can see your models: set <code>target_metadata = Base.metadata</code> after importing your declarative base. <a href="https://alembic.sqlalchemy.org/en/latest/autogenerate.html">[Alembic: Autogenerate]</a> I also set the URL from the environment there instead of writing a password into <code>alembic.ini</code>:</p>
+<pre class="out"># migrations/env.py, after the generated imports
+import os
+from models import Base
+
+config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
+target_metadata = Base.metadata</pre>
+<p>With one <code>Account</code> model, autogenerate logged <code>Detected added table 'accounts'</code> and wrote a script whose <code>upgrade()</code> calls <code>op.create_table('accounts', ...)</code> and whose <code>downgrade()</code> calls <code>op.drop_table('accounts')</code>. After <code>upgrade head</code> the database had <code>accounts</code> and <code>alembic_version</code>. I then added a column to the model, autogenerated again (<code>Detected added column 'accounts.kind'</code>), upgraded, and <code>downgrade -1</code> took it back. <strong>Always read the draft.</strong> The Alembic docs say autogenerate "is not intended to be perfect": it cannot detect a renamed table or column, which comes out as a drop plus an add, and that would delete your data if you ran it. <a href="https://alembic.sqlalchemy.org/en/latest/autogenerate.html">[Alembic: Autogenerate]</a> Commit the migration files to git; they are part of the code.</p>
+
+<h2>6 · N+1 queries, indexes and EXPLAIN</h2>
+<p>The <strong>N+1 problem</strong>: you load a list of N objects with one query, then touch a related attribute on each, and the ORM quietly runs one more query per object. The SQLAlchemy docs: "for any N objects loaded, accessing their lazy-loaded attributes means there will be N+1 SELECT statements emitted"; the usual fix is eager loading such as <code>selectinload</code>, which fetches all the related rows in a second query, and <code>raiseload</code> turns an accidental lazy load into an error so you notice. <a href="https://docs.sqlalchemy.org/en/20/orm/queryguide/relationships.html">[SQLAlchemy: Relationship loading]</a> With two accounts, I counted statements while calling two endpoints against PostgreSQL:</p>
+<pre class="out">/accounts        looped over account.transactions        queries: 3   (1 + N, N = 2)
+/accounts-fixed  select(Account).options(selectinload(Account.transactions))   queries: 2</pre>
+<p>With 200 accounts the first is 201 queries and the second is still 2. If all you need is a count, a single <code>GROUP BY</code> with a left join is 1 query, as in lesson 0012. Run the same idea with <code>sqlite3</code>, which can log every statement it executes. Predict both lines; the dictionary prints in insertion order.</p>
+<div class="py box" data-py data-predict><textarea>import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE accounts (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE transactions (
+    id INTEGER PRIMARY KEY,
+    account_id INTEGER NOT NULL REFERENCES accounts(id),
+    amount_paise INTEGER NOT NULL
+);
+INSERT INTO accounts (name) VALUES ('a'), ('b'), ('c'), ('d'), ('e');
+INSERT INTO transactions (account_id, amount_paise) VALUES (1, 100), (1, 200), (3, 300);
+""")
+db.commit()
+
+queries = []
+db.set_trace_callback(queries.append)
+
+accounts = db.execute("SELECT id, name FROM accounts").fetchall()
+counts = {}
+for acc_id, name in accounts:
+    row = db.execute("SELECT COUNT(*) FROM transactions WHERE account_id = ?", (acc_id,))
+    counts[name] = row.fetchone()[0]
+print(len(queries), counts)
+
+queries.clear()
+sql = """
+SELECT a.name, COUNT(t.id)
+FROM accounts a
+LEFT JOIN transactions t ON t.account_id = a.id
+GROUP BY a.id
+ORDER BY a.id
+"""
+grouped = dict(db.execute(sql).fetchall())
+print(len(queries), grouped == counts)</textarea></div>
+<p class="side">The loop runs one query for the account list plus five counts, so <code>6</code>, and the grouped query is <code>1</code>; the second field says both give the same answer. Same data, six round trips against one. Over a network to a database server each round trip costs real milliseconds, which is why this matters far more with PostgreSQL than it does in this in-memory demo.</p>
+<p><strong>Indexes and <code>EXPLAIN</code>.</strong> What an index is, what it costs on writes and how to read a plan are in <a href="../../design/lessons/0002-classic-system-design.html">Design 0002, section 3</a>; I do not repeat them here. What this lesson adds is the check on your own table. <code>EXPLAIN</code> in front of a query shows the plan without running it. I loaded 100,000 rows into the lesson 0012 <code>transactions</code> table on PostgreSQL 18.7 and asked for one account's transactions on one day:</p>
+<pre class="out">EXPLAIN SELECT * FROM transactions WHERE account_id = 1 AND paid_on = '2026-06-01';
+
+ Seq Scan on transactions  (cost=0.00..2531.09 rows=165 width=48)
+   Filter: ((account_id = 1) AND (paid_on = '2026-06-01'::date))
+
+CREATE INDEX transactions_account_paid_on_idx ON transactions (account_id, paid_on);
+ANALYZE transactions;
+
+ Bitmap Heap Scan on transactions  (cost=5.99..445.93 rows=166 width=48)
+   ->  Bitmap Index Scan on transactions_account_paid_on_idx  (cost=0.00..5.95 ...)
+         Index Cond: ((account_id = 1) AND (paid_on = '2026-06-01'::date))</pre>
+<p>The estimated cost fell from about 2,531 to about 446 and the plan changed from a sequential scan (read every row) to an index scan, here a bitmap scan, which PostgreSQL chose for a query returning a few hundred rows. Costs are the planner's estimates in arbitrary units, not milliseconds. <code>ANALYZE</code> refreshes the table statistics the planner uses. Also from this run: the <code>UNIQUE</code> constraint on <code>upi_ref</code> already created an index, so a lookup by UPI reference showed <code>Index Scan using transactions_upi_ref_key</code> with no extra work. The rule from Design 0002 stays: add an index for a query you actually run, check with <code>EXPLAIN</code>, and remember each index slows writes. In SQLAlchemy you declare one with <code>Index(...)</code> in the model or <code>index=True</code> on a column and let Alembic generate the migration.</p>
+
+<h2>7 · Run this on your machine</h2>
+<p>A checklist, not a tutorial. Every command below worked for me on 13 Dec 2026; the Docker Hub page for the <code>postgres</code> image says <code>POSTGRES_PASSWORD</code> is the one required variable and, for PostgreSQL 18 and later, to mount the volume at <code>/var/lib/postgresql</code> (older versions use <code>/var/lib/postgresql/data</code>). <a href="https://hub.docker.com/_/postgres">[Docker Hub: postgres]</a> I tested with port 55432 on my side because 5432 was taken; use 5432 if it is free, and I did not test the named volume.</p>
+<div class="checklist box"><ul class="plan" data-plan="python-0013-machine">
+<li><label><input type="checkbox" data-k="docker"> Start PostgreSQL: <code>docker run -d --name expenses-db -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=expenses -p 5432:5432 -v expenses-pg:/var/lib/postgresql postgres:18</code></label></li>
+<li><label><input type="checkbox" data-k="psql"> Check it answers: <code>docker exec -it expenses-db psql -U postgres expenses -c "select version()"</code></label></li>
+<li><label><input type="checkbox" data-k="env"> Export the URL (not in a committed file): <code>export DATABASE_URL="postgresql+psycopg://postgres:devpass@localhost:5432/expenses"</code></label></li>
+<li><label><input type="checkbox" data-k="uv"> In your project: <code>uv add "fastapi[standard]" sqlalchemy alembic "psycopg[binary]"</code> (the FastAPI docs show the quoted <code>"fastapi[standard]"</code> form)</label></li>
+<li><label><input type="checkbox" data-k="alembic"> <code>uv run alembic init migrations</code>, edit <code>env.py</code> as in section 5, then <code>uv run alembic revision --autogenerate -m "first tables"</code>, read the draft, <code>uv run alembic upgrade head</code></label></li>
+<li><label><input type="checkbox" data-k="serve"> Start the app: <code>uv run fastapi dev</code>, then open <code>/docs</code></label></li>
+<li><label><input type="checkbox" data-k="stop"> When finished: <code>docker stop expenses-db</code> (data stays in the volume; <code>docker rm expenses-db</code> removes the container)</label></li>
+</ul><div data-progress="python-0013-machine" class="side"></div></div>
+<p class="side">What I could not execute for this lesson: nothing in the listings above was skipped, but I did not run the named-volume form of the <code>docker run</code> command, and I ran the dev server only through FastAPI's test client, not with <code>fastapi dev</code> and a browser.</p>
+
+<h2>Retrieval practice</h2>
+<div class="q" data-answer="1"><p>1. In a <code>yield</code> dependency that opens a session, when does the code after <code>yield</code> run?</p>
+<label>Before the endpoint function ever starts</label>
+<label>After the request ends, errors included</label>
+<label>Only after the endpoint returns normally</label>
+<label>Once, when the server first starts</label>
+<div class="why">The exit code runs after the request is finished, and an exception raised in the endpoint is passed back through it. That is why the session or connection is closed on both paths.</div></div>
+
+<div class="q" data-answer="3"><p>2. Why does <code>os.environ["DATABASE_URL"]</code> beat <code>os.environ.get("DATABASE_URL", "...")</code> here?</p>
+<label>It runs measurably faster at app startup</label>
+<label>It hides the password from the logs</label>
+<label>It reads the value from a file</label>
+<label>It fails loudly if it is unset</label>
+<div class="why">A missing variable raises KeyError at startup instead of letting the app run against a default database. The speed is identical, and neither form hides or reads from a file.</div></div>
+
+<div class="q" data-answer="0"><p>3. You rename a model column and run autogenerate. What does Alembic most likely write?</p>
+<label>A column drop plus an add</label>
+<label>A clean rename of the column</label>
+<label>No script, because renames are ignored</label>
+<label>An error that halts the run</label>
+<div class="why">Alembic's docs say it cannot detect renames, so the draft contains a drop and an add. Run as written, that deletes the column's data, so read every draft and edit it into a rename.</div></div>
+
+<div class="q" data-answer="2"><p>4. A list endpoint loads 50 accounts, then reads <code>account.transactions</code> for each one. How many statements run?</p>
+<label>Exactly one for everything</label>
+<label>Two, one per table</label>
+<label>Fifty-one with lazy loading</label>
+<label>Fifty, one per account</label>
+<div class="why">One query loads the list and each lazy attribute access adds one more, which is N+1. A selectinload option would cut it to two.</div></div>
+
+<div class="q" data-answer="1"><p>5. Which command applies every pending Alembic migration?</p>
+<label>alembic history --verbose</label>
+<label>alembic upgrade head</label>
+<label>alembic downgrade base</label>
+<label>alembic init migrations</label>
+<div class="why">upgrade head moves the database to the newest version. history only lists versions, downgrade base undoes everything, and init sets up the folder once.</div></div>
+
+<div class="q" data-answer="0"><p>6. Why does the recommendation pick SQLAlchemy over plain psycopg for this project?</p>
+<label>Models let Alembic draft migrations</label>
+<label>Plain psycopg cannot do upserts</label>
+<label>SQLAlchemy needs no SQL knowledge</label>
+<label>psycopg lacks a connection pool</label>
+<div class="why">Alembic compares models with the database, so models give you migrations nearly free. psycopg does support ON CONFLICT and has a pool package. This is the course's reasoning, and plain psycopg stays a fair choice for SQL practice.</div></div>
+
+<h2>Spaced review · from Python 0004, DSA 0001 and Design 0002</h2>
+<div class="q" data-answer="2"><p>0004 · Which pair of Python operations mirrors a sequential scan versus an index lookup?</p>
+<label>sort versus sorted on lists</label>
+<label>append versus extend on lists</label>
+<label>list versus set membership checks</label>
+<label>pop(0) versus pop() on lists</label>
+<div class="why">Membership in a list checks items one by one, O(n), like reading every row. A set (like an index) jumps straight to the answer on average, O(1).</div></div>
+
+<div class="q" data-answer="3"><p>DSA 0001 · Two Sum drops from checking every pair to one pass using a dict. What is the database parallel?</p>
+<label>Add a CHECK constraint to it</label>
+<label>Store every amount as a float</label>
+<label>Run one query for each row</label>
+<label>Fetch all rows in one query</label>
+<div class="why">Both replace many repeated lookups with one pass over the data. A query per row is the N+1 version of checking every pair.</div></div>
+
+<div class="q" data-answer="1"><p>Design 0002 · In the PostgreSQL manual's EXPLAIN example, a very broad condition went back to a full scan. Why?</p>
+<label>The index had become corrupted somehow</label>
+<label>The index no longer helped much</label>
+<label>The table had been locked then</label>
+<label>The planner never uses an index</label>
+<div class="why">When a condition matches most of the table, reading through an index costs more than scanning, so the planner chooses the sequential scan. An index helps selective filters.</div></div>
+
+<h2>Done bar</h2>
+<div class="box"><strong>Done when you can, without notes:</strong> write the <code>get_session</code> dependency and the <code>SessionDep</code> alias from memory; say what each of <code>init</code>, <code>revision --autogenerate</code> and <code>upgrade head</code> does and why you read the draft; explain N+1 with a number; read a <code>Seq Scan</code> versus an index scan in <code>EXPLAIN</code> output; and state your choice of driver or toolkit in two sentences with one reason against the alternative.</div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> the FastAPI tutorial <a href="https://fastapi.tiangolo.com/tutorial/sql-databases/">SQL (Relational) Databases</a>, then SQLAlchemy's <a href="https://docs.sqlalchemy.org/en/20/orm/session_basics.html">Session Basics</a> and the Alembic <a href="https://alembic.sqlalchemy.org/en/latest/tutorial.html">tutorial</a>. The Twelve-Factor page on <a href="https://12factor.net/config">config</a> is short and worth reading whole.</div>
+<div class="box"><strong>Real-world task (hand-written by you, about 40 min):</strong> write your tracker's one-page persistence decision, from memory and in your own words, before you write any backend code: which of the three options you chose and the one reason against each of the other two; the exact name of the environment variable that holds the database URL and where each of your machine and your deployed container will get it from; and the first three migrations you expect to write, each with a sentence on how you would undo it. Then, on your machine, run the checklist in section 7 as far as <code>alembic upgrade head</code> with a single hand-written model of your own. Send me the page and I will review it.</div>
+<p class="side">Questions, such as "what does <code>expire_on_commit</code> do?" or "when would I need async SQLAlchemy?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0012-sql-and-relational-modelling.html">← 0012 SQL and relational modelling</a><a href="../reference/glossary.html">Glossary</a><a href="../../design/lessons/0002-classic-system-design.html">Design 0002</a></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/checklist.js"></script><script src="../../assets/quiz.js"></script></body></html>

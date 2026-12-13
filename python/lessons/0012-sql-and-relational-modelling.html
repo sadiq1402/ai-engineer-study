@@ -1,0 +1,325 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SQL and Relational Modelling</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python · Lesson 0012 · Data and persistence, part 1</div>
+<h1>Store each fact once, link rows with keys, and let the database refuse bad data</h1>
+<p class="lede">Your expense tracker has to remember bank transactions after the server restarts, never store the same UPI payment twice, and answer questions such as "how much did I spend on food this month?". A relational database does all three if you describe your data as tables with rules. This lesson teaches the design (tables, keys, relationships) and the small amount of SQL the tracker needs, using the <code>sqlite3</code> module that ships with Python, running in your browser. <a href="0013-postgres-from-fastapi.html">Lesson 0013</a> then moves the same ideas to PostgreSQL behind FastAPI.</p>
+<div class="box win"><strong>Your win:</strong> you can sketch the tracker's tables with primary keys, foreign keys and constraints; write a <code>SELECT</code> with <code>WHERE</code>, <code>GROUP BY</code> and a <code>LEFT JOIN</code>; make a repeated bank message harmless with <code>INSERT ... ON CONFLICT</code>; and name the places where SQLite and PostgreSQL behave differently enough to bite you.</div>
+<div class="box"><strong>Checked 13 Dec 2026</strong> against the PostgreSQL manual (the "current" pages, which showed version 19), the SQLite documentation, the Python 3 <code>sqlite3</code> docs, and Pyodide 0.26.4, the version this course's cells load. Every statement below was also run: the SQLite cells with local Python (SQLite 3.54.0) and again inside Pyodide 0.26.4 (which bundles SQLite 3.39.0, new enough for ON CONFLICT and RETURNING), and the PostgreSQL versions against a real PostgreSQL 18.7 server in Docker. <strong>Time:</strong> about 40 minutes.</div>
+
+<h2>1 · Tables, keys and the two shapes of relationship</h2>
+<p>A <strong>table</strong> is a grid: each <strong>row</strong> is one thing (one transaction), each <strong>column</strong> is one fact about it (its amount). A <strong>primary key</strong> is the column that names a row uniquely; the PostgreSQL manual says it requires "the values be both unique and not null". <a href="https://www.postgresql.org/docs/current/ddl-constraints.html">[PostgreSQL: Constraints]</a> A <strong>foreign key</strong> is a column whose values must match a row in another table: "the values in a column (or a group of columns) must match the values appearing in some row of another table." Same page. Think of the primary key as a person's ID number and the foreign key as writing that number on a form instead of copying the person's name and address onto it.</p>
+<p><strong>One-to-many</strong> is the common shape: one account has many transactions, and each transaction belongs to one account. You store it with a foreign key on the "many" side: <code>transactions.account_id</code>. <strong>Many-to-many</strong> needs a third table. A transaction can carry several tags ("work", "reimbursable") and a tag applies to many transactions, so no single column on either side can hold the link. A <strong>junction table</strong> holds one row per pair, and its primary key is the pair itself, which also stops the same pair being stored twice. You will run one in section 6.</p>
+<table>
+<tr><th>Relationship</th><th>Example in the tracker</th><th>How it is stored</th></tr>
+<tr><td>One-to-many</td><td>An account has many transactions</td><td><code>transactions.account_id</code> references <code>accounts.id</code></td></tr>
+<tr><td>Optional one-to-many</td><td>A category has many transactions, but a new transaction has no category yet</td><td><code>transactions.category_id</code>, allowed to be <code>NULL</code></td></tr>
+<tr><td>Many-to-many</td><td>Transactions and tags</td><td>Junction table <code>transaction_tags(transaction_id, tag_id)</code></td></tr>
+</table>
+<p><strong>Why normalise.</strong> Normalising means organising tables so each fact lives in one place. Microsoft's guide gives the reason: "Redundant data wastes disk space and creates maintenance problems", because data that exists in two places must be changed in both. Its example is a customer address stored once instead of on every order. <a href="https://learn.microsoft.com/en-us/office/troubleshoot/access/database-normalization-description">[Microsoft Learn: Database normalization]</a> In the tracker, that is why the account name is not copied onto every transaction row: renaming "HDFC savings" would mean updating thousands of rows, and missing one leaves the data contradicting itself. The same guide gives the first three rules (no repeating groups such as <code>tag1, tag2, tag3</code> columns; a separate table for each set of related data; only facts about the key in a row) and says third normal form "isn't always practical" because many small tables may hurt performance.</p>
+<p><strong>When not to.</strong> Two cases matter for you, and both are this course's reasoning, not quotes from a source. First, keep the raw message exactly as received (the SMS text) in its own column or table, even though the amount and merchant parsed from it are also stored: the parser will have bugs, and the original is the only way to re-parse later. Second, a read-heavy report that joins five tables on every request is a reason to store a precomputed summary, but only after you have measured the slow query (<a href="0013-postgres-from-fastapi.html">lesson 0013</a> shows how). Normalise by default, copy data on purpose, and write down why.</p>
+
+<h2>2 · Money is stored as integers</h2>
+<p>Python's tutorial explains why a float is wrong for money: "most decimal fractions cannot be represented exactly as binary fractions", so <code>0.1 + 0.1 + 0.1 == 0.3</code> is <code>False</code>; for exact decimal work it points to the <code>decimal</code> module. <a href="https://docs.python.org/3/tutorial/floatingpoint.html">[Python: Floating-point arithmetic]</a> PostgreSQL says the same about its floating-point types: values "are stored as approximations", and "If you require exact storage and calculations (such as for monetary amounts), use the <code>numeric</code> type instead." <a href="https://www.postgresql.org/docs/current/datatype-numeric.html">[PostgreSQL: Numeric types]</a> The tracker uses the simplest exact option: <strong>integer paise</strong> (Rs 123.45 is stored as 12345). Integers add exactly, sort and compare correctly, and need no conversion inside the database. <code>NUMERIC</code> in PostgreSQL is the other correct choice; the manual notes its arithmetic is "very slow compared to the integer types", which would not matter at this scale. Preferring integers is this course's reasoning. Convert only at the edges: rupees in, paise stored, rupees out for display. Predict all four lines.</p>
+<div class="py box" data-py data-predict><textarea>print(0.1 + 0.2 == 0.3)
+print(round(0.1 + 0.2, 2) == 0.3)
+print(10 + 20 == 30)
+paise = 12345
+print(f"Rs {paise // 100}.{paise % 100:02d}")</textarea></div>
+<p class="side">Lines 1 and 2 show the problem and a rounding patch. The patch hides the error at one comparison but the stored value is still inexact. Line 4 is the display step: <code>//</code> gives whole rupees and <code>%</code> the paise, with <code>:02d</code> padding to two digits.</p>
+
+<h2>3 · SQLite in your browser, and the schema</h2>
+<p>SQLite is a database that lives in one file, or in memory, with no server to install. Python includes it as the <code>sqlite3</code> module. In Pyodide, the in-browser Python this course uses, <code>sqlite3</code> is a standard-library module that is not in the first download; it is fetched when a cell imports it. <a href="https://pyodide.org/en/0.26.4/usage/wasm-constraints.html">[Pyodide 0.26.4: unvendored stdlib modules]</a> The first run takes a few seconds longer. <strong>The cells on this page share one Python session</strong>, so run the next cell first: later cells use its <code>db</code> and <code>fresh()</code>. If you reload the page, run it again.</p>
+<p>Read the schema before you run it. Each line is a rule the database enforces for you:</p>
+<ul>
+<li><code>PRIMARY KEY</code>: unique and not null. SQLite fills in the id if you leave it out. <a href="https://www.sqlite.org/lang_createtable.html">[SQLite: CREATE TABLE, section 5]</a></li>
+<li><code>NOT NULL</code>: the column must have a value. <code>UNIQUE</code>: no two rows may share the value.</li>
+<li><code>CHECK (amount_paise &gt; 0)</code>: any condition you can write. Careful: PostgreSQL's manual says a check "is satisfied if the check expression evaluates to true or the null value", so a CHECK alone does not forbid <code>NULL</code>; add <code>NOT NULL</code> too. SQLite behaves the same. <a href="https://www.postgresql.org/docs/current/ddl-constraints.html">[PostgreSQL]</a> <a href="https://www.sqlite.org/lang_createtable.html">[SQLite, section 3.7]</a></li>
+<li><code>REFERENCES accounts(id)</code>: a foreign key. The parent column must be a primary key or unique. <a href="https://www.sqlite.org/foreignkeys.html">[SQLite: Foreign keys]</a></li>
+</ul>
+<p>The <code>category_id</code> column has no <code>NOT NULL</code> on purpose: a transaction can be saved before it is categorised. The <code>upi_ref</code> column is <code>UNIQUE</code>, the idempotency key from your project design. The cell also defines <code>fresh()</code>, which copies the database so later cells can change data without breaking each other. The <code>?</code> placeholders carry values separately from the SQL text. Never build SQL with an f-string: the Python docs warn that string operations make queries "vulnerable to SQL injection attacks". <a href="https://docs.python.org/3/library/sqlite3.html">[Python: sqlite3]</a></p>
+<div class="py box" data-py><textarea>import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("PRAGMA foreign_keys = ON")
+db.executescript("""
+CREATE TABLE accounts (
+    id   INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE
+);
+CREATE TABLE categories (
+    id   INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE
+);
+CREATE TABLE transactions (
+    id           INTEGER PRIMARY KEY,
+    account_id   INTEGER NOT NULL REFERENCES accounts(id),
+    category_id  INTEGER REFERENCES categories(id),
+    upi_ref      TEXT NOT NULL UNIQUE,
+    amount_paise INTEGER NOT NULL CHECK (amount_paise &gt; 0),
+    merchant     TEXT NOT NULL,
+    paid_on      TEXT NOT NULL
+);
+""")
+db.executemany("INSERT INTO accounts (id, name) VALUES (?, ?)",
+               [(1, "HDFC savings"), (2, "SBI card")])
+db.executemany("INSERT INTO categories (id, name) VALUES (?, ?)",
+               [(1, "food"), (2, "travel"), (3, "bills"), (4, "health")])
+db.executemany(
+    "INSERT INTO transactions"
+    " (account_id, category_id, upi_ref, amount_paise, merchant, paid_on)"
+    " VALUES (?, ?, ?, ?, ?, ?)",
+    [(1, 1, "U001", 25000, "Swiggy", "2026-12-01"),
+     (1, 1, "U002", 18000, "Zomato", "2026-12-02"),
+     (1, 2, "U003", 45000, "Uber", "2026-12-02"),
+     (2, 3, "U004", 129900, "Airtel", "2026-12-03"),
+     (2, None, "U005", 9900, "Corner shop", "2026-12-04"),
+     (1, 1, "U006", 31000, "Swiggy", "2026-12-05")])
+db.commit()
+
+
+def fresh():
+    copy = sqlite3.connect(":memory:")
+    db.backup(copy)
+    copy.execute("PRAGMA foreign_keys = ON")
+    return copy
+
+
+for row in db.execute("SELECT id, merchant, amount_paise, upi_ref FROM transactions"):
+    print(row)</textarea></div>
+<p class="side">It prints the six seeded rows. Amounts are paise: 129900 is Rs 1,299.00. Note the <code>db.commit()</code> near the end of the cell: <code>sqlite3</code> opens a transaction when you run an INSERT, and rows that were never committed disappear on a rollback (section 9).</p>
+<p>Now try to break the rules. Run this and read each message. The database, not your Python code, said no.</p>
+<div class="py box" data-py><textarea>c = fresh()
+insert = ("INSERT INTO transactions"
+          " (account_id, upi_ref, amount_paise, merchant, paid_on)"
+          " VALUES (?, ?, ?, 'test', '2026-12-06')")
+attempts = [
+    (1, "U007", None),
+    (1, "U007", -5),
+    (1, "U001", 500),
+    (99, "U007", 500),
+]
+for params in attempts:
+    try:
+        c.execute(insert, params)
+    except sqlite3.IntegrityError as e:
+        print(e)</textarea></div>
+<p class="side">You should see four <code>IntegrityError</code> messages: NOT NULL, CHECK, UNIQUE, FOREIGN KEY. The fourth works only because the schema cell ran <code>PRAGMA foreign_keys = ON</code>. SQLite's docs say "Foreign key constraints are disabled by default" and must be enabled for each connection. <a href="https://www.sqlite.org/foreignkeys.html">[SQLite: Foreign keys]</a> PostgreSQL always enforces them. More on the differences in section 8.</p>
+<div class="sorter box" data-stages='["NOT NULL","UNIQUE","CHECK","FOREIGN KEY"]' data-items='[
+{"out":"Two bank messages carry the same UPI reference. Only one transaction may exist.","ans":1,"why":"Uniqueness across rows is what UNIQUE enforces. It is the same job as the seen-set in DSA 0001, kept by the database so it survives restarts."},
+{"out":"A parser bug produced an amount of -250 paise.","ans":2,"why":"A rule about the value itself is a CHECK. NOT NULL would accept -250 because it is not null."},
+{"out":"A row arrives with no merchant at all.","ans":0,"why":"Missing values are what NOT NULL refuses."},
+{"out":"A transaction names account 42, and there is no account 42.","ans":3,"why":"A value that must exist in another table is a foreign key."},
+{"out":"Two accounts must never share the same name.","ans":1,"why":"Again uniqueness across rows, this time on accounts.name."},
+{"out":"The amount column has CHECK (amount_paise > 0), but a row with no amount at all must also be refused. Which rule does that?","ans":0,"why":"A CHECK passes when its expression is NULL, so NOT NULL is the rule that refuses a missing amount."}
+]'></div>
+
+<h2>4 · SELECT: choose rows, order them, cap them</h2>
+<p><code>SELECT</code> picks columns, <code>FROM</code> names the table, <code>WHERE</code> keeps rows that match, <code>ORDER BY</code> sorts and <code>LIMIT</code> keeps the first few. One rule trips everyone: <code>NULL</code> means "unknown", and nothing equals unknown, not even another <code>NULL</code>, so you test it with <code>IS NULL</code>. <code>COUNT(*)</code> counts rows but <code>COUNT(column)</code> skips the <code>NULL</code>s. Predict the four lines.</p>
+<div class="py box" data-py data-predict><textarea>rows = db.execute(
+    "SELECT merchant, amount_paise FROM transactions"
+    " WHERE amount_paise &gt; ? ORDER BY amount_paise DESC LIMIT 3",
+    (20000,),
+).fetchall()
+print([r[0] for r in rows])
+print(db.execute("SELECT merchant FROM transactions WHERE category_id IS NULL").fetchall())
+print(db.execute("SELECT merchant FROM transactions WHERE category_id = NULL").fetchall())
+print(db.execute("SELECT COUNT(*), COUNT(category_id) FROM transactions").fetchone())</textarea></div>
+<p class="side">The first line is a list of three merchants, the second a list with one tuple, the third an empty list, the fourth a tuple. If <code>= NULL</code> surprised you: I got the same empty result in PostgreSQL 18.7. The comparison produces NULL, not true, so no row is kept.</p>
+
+<h2>5 · GROUP BY: one output row per group</h2>
+<p><code>GROUP BY</code> collapses rows that share a value into one row, and aggregate functions (<code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, <code>MAX</code>) summarise each group. <code>WHERE</code> filters rows before grouping; <code>HAVING</code> filters groups after. This is what <code>Counter</code> from <a href="0005-python-toolkit.html">lesson 0005</a> does in memory, done where the data lives. The uncategorised rows form their own group, with <code>category_id</code> <code>NULL</code>. Predict the three rows, in order.</p>
+<div class="py box" data-py data-predict><textarea>q = """
+SELECT category_id, COUNT(*) AS n, SUM(amount_paise) AS total
+FROM transactions
+GROUP BY category_id
+HAVING SUM(amount_paise) &gt; 40000
+ORDER BY total DESC
+"""
+for row in db.execute(q):
+    print(row)</textarea></div>
+<p class="side">Bills (category 3) has one transaction of 129900, food (category 1) has three totalling 74000, travel (category 2) has one of 45000. The uncategorised group (9900) is removed by <code>HAVING</code>, and the sort puts the largest total first.</p>
+
+<h2>6 · JOIN: bring two tables side by side</h2>
+<p>A join pairs rows from two tables by a condition. An <strong>inner join</strong> keeps only the pairs that match. A <strong>left join</strong> keeps every row of the left table: PostgreSQL's tutorial says that when there is no right-hand match, "empty (null) values are substituted for the right-table columns". <a href="https://www.postgresql.org/docs/current/tutorial-join.html">[PostgreSQL: Joins]</a> For a dashboard, the difference decides whether an unused category (health) shows as 0 or vanishes. <code>COALESCE(x, 0)</code> returns the first non-null value, turning a missing sum into 0. Predict all three lines; the last counts how many transaction rows survive the inner join.</p>
+<div class="py box" data-py data-predict><textarea>inner = """
+SELECT c.name, SUM(t.amount_paise)
+FROM transactions t
+JOIN categories c ON c.id = t.category_id
+GROUP BY c.name
+ORDER BY c.name
+"""
+left = """
+SELECT c.name, COALESCE(SUM(t.amount_paise), 0)
+FROM categories c
+LEFT JOIN transactions t ON t.category_id = c.id
+GROUP BY c.name
+ORDER BY c.name
+"""
+print([row[0] for row in db.execute(inner)])
+print(db.execute(left).fetchall())
+print(db.execute("SELECT COUNT(*) FROM transactions t JOIN categories c ON c.id = t.category_id").fetchone())</textarea></div>
+<p class="side">The inner join drops "health" (no transactions) and the uncategorised row (no category to join to), so only 5 of the 6 transactions survive. Silent row loss in an inner join is a classic dashboard bug: the category totals stop adding up to the account total.</p>
+<p>Many-to-many in practice: run the junction table. Its primary key is the pair, so linking the same two things twice is refused.</p>
+<div class="py box" data-py><textarea>c = fresh()
+c.executescript("""
+CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+CREATE TABLE transaction_tags (
+    transaction_id INTEGER NOT NULL REFERENCES transactions(id),
+    tag_id         INTEGER NOT NULL REFERENCES tags(id),
+    PRIMARY KEY (transaction_id, tag_id)
+);
+INSERT INTO tags (id, name) VALUES (1, 'work'), (2, 'reimbursable');
+INSERT INTO transaction_tags VALUES (3, 1), (3, 2), (1, 2);
+""")
+q = """
+SELECT t.merchant, g.name
+FROM transactions t
+JOIN transaction_tags tt ON tt.transaction_id = t.id
+JOIN tags g ON g.id = tt.tag_id
+ORDER BY t.merchant, g.name
+"""
+print(c.execute(q).fetchall())
+try:
+    c.execute("INSERT INTO transaction_tags VALUES (3, 1)")
+except sqlite3.IntegrityError as e:
+    print(e)</textarea></div>
+
+<h2>7 · INSERT ... ON CONFLICT: an idempotent write</h2>
+<p>An operation is idempotent if doing it twice leaves the same state as doing it once (<a href="../../design/lessons/0002-classic-system-design.html">Design 0002</a>, section 4, covers the idea for queues and APIs). Banks resend alerts, and a statement CSV overlaps the SMS messages you already stored. With a <code>UNIQUE</code> column, <code>ON CONFLICT (upi_ref) DO NOTHING</code> turns the second insert into a no-op instead of an error. SQLite's docs: an UPSERT makes "the INSERT ... behave as an UPDATE or a no-op if the INSERT would violate a uniqueness constraint", and it needs SQLite 3.24.0 or later. <a href="https://www.sqlite.org/lang_upsert.html">[SQLite: UPSERT]</a> PostgreSQL has the same clause: "<code>ON CONFLICT DO NOTHING</code> simply avoids inserting a row". <a href="https://www.postgresql.org/docs/current/sql-insert.html">[PostgreSQL: INSERT]</a> The alternative, "SELECT first, then INSERT", leaves a gap between the two steps in which another request can insert the same reference; the single statement closes it. That last point is this course's reasoning. Predict the four lines (<code>rowcount</code> is the number of rows the statement changed).</p>
+<div class="py box" data-py data-predict><textarea>c = fresh()
+sql = """
+INSERT INTO transactions (upi_ref, account_id, amount_paise, merchant, paid_on)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (upi_ref) DO NOTHING
+"""
+resent = ("U003", 1, 45000, "Uber", "2026-12-02")
+new = ("U007", 1, 7000, "Chai", "2026-12-06")
+print(c.execute(sql, resent).rowcount)
+print(c.execute(sql, new).rowcount)
+print(c.execute(sql, new).rowcount)
+print(c.execute("SELECT COUNT(*) FROM transactions").fetchone())</textarea></div>
+<p class="side">The resent Uber message changes nothing (<code>0</code>), the new Chai row is stored once (<code>1</code>), sending it again changes nothing (<code>0</code>), and the table ends with <code>(7,)</code> rows. Your ingest endpoint can use this count to report "new" versus "duplicate".</p>
+<p><code>DO UPDATE SET ...</code> exists for "insert or update", and the special name <code>excluded</code> holds the row you tried to insert. For a dedupe you almost always want <code>DO NOTHING</code>: a re-sent message should not overwrite a category you corrected by hand. In PostgreSQL, <code>ON CONFLICT DO NOTHING RETURNING id</code> returns no row for a skipped duplicate, so "no row back" means "already existed": the manual says only rows "successfully inserted, updated, or selected" are returned. <a href="https://www.postgresql.org/docs/current/sql-insert.html">[PostgreSQL: INSERT]</a> I ran that on SQLite 3.54 and PostgreSQL 18.7 and both returned nothing for the duplicate. <code>UNIQUE</code> is backed by an index (PostgreSQL's <code>EXPLAIN</code> showed an index scan on the <code>upi_ref</code> constraint), so lookups by reference are fast; indexes and their write cost are in <a href="../../design/lessons/0002-classic-system-design.html">Design 0002</a>, section 3.</p>
+
+<h2>8 · SQLite is not PostgreSQL</h2>
+<p>You learn the SQL on SQLite because it is free and instant, and you ship on PostgreSQL. Most of this lesson transfers unchanged. These are the differences that change behaviour, each checked against the manuals and run on both:</p>
+<table>
+<tr><th>Topic</th><th>SQLite</th><th>PostgreSQL</th></tr>
+<tr><td>Column types</td><td>"Flexible typing is a feature of SQLite, not a bug": a type name is a preference (affinity). I stored <code>'abc'</code> in an <code>INTEGER</code> column and it was accepted. <code>STRICT</code> tables (3.37.0 and later) enforce types. <a href="https://www.sqlite.org/datatype3.html">[SQLite: Datatypes]</a></td><td>Types are enforced. The same insert fails with <code>invalid input syntax for type integer</code>.</td></tr>
+<tr><td>Foreign keys</td><td>Off by default; run <code>PRAGMA foreign_keys = ON</code> on every connection. <a href="https://www.sqlite.org/foreignkeys.html">[SQLite]</a></td><td>Always enforced. <code>ON DELETE RESTRICT</code> or <code>CASCADE</code> choose what happens to child rows. <a href="https://www.postgresql.org/docs/current/ddl-constraints.html">[PostgreSQL]</a></td></tr>
+<tr><td>Auto ids</td><td><code>INTEGER PRIMARY KEY</code> fills itself in.</td><td>Use <code>bigint GENERATED ALWAYS AS IDENTITY</code>, the SQL-standard form; the manual calls <code>serial</code> "a PostgreSQL-specific way" to do the same job. <a href="https://www.postgresql.org/docs/current/datatype-numeric.html">[PostgreSQL: Numeric types]</a> <a href="https://www.postgresql.org/docs/current/ddl-identity-columns.html">[Identity columns]</a></td></tr>
+<tr><td>Dates</td><td>"does not have a storage class set aside for storing dates and/or times"; you store text such as <code>2026-12-01</code>. <a href="https://www.sqlite.org/datatype3.html">[SQLite]</a></td><td>Real <code>date</code> and <code>timestamptz</code> types. I used <code>date</code> in the PostgreSQL schema below.</td></tr>
+<tr><td>Upsert</td><td><code>ON CONFLICT</code> since 3.24.0. <a href="https://www.sqlite.org/lang_upsert.html">[SQLite]</a></td><td><code>ON CONFLICT</code>, same shape; <code>DO UPDATE</code> requires a conflict target. <a href="https://www.postgresql.org/docs/current/sql-insert.html">[PostgreSQL]</a></td></tr>
+<tr><td>Placeholders in Python</td><td><code>?</code> or <code>:name</code> in <code>sqlite3</code>.</td><td><code>%s</code> in psycopg (<a href="0013-postgres-from-fastapi.html">lesson 0013</a>).</td></tr>
+</table>
+<p>Two more things I saw when running both, which the manuals do not stress. Integer division truncates in both (<code>7/2</code> is <code>3</code>). And in PostgreSQL, rejected inserts and skipped duplicates still use up identity numbers: after six rows, two skipped duplicates and three rejected inserts, the next id would have been 12, not 7. Gaps in ids are normal, so never rely on ids being consecutive. Here is the tracker's table for PostgreSQL (read-only; it ran as written on PostgreSQL 18.7):</p>
+<pre class="out">CREATE TABLE transactions (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    account_id   bigint NOT NULL REFERENCES accounts(id),
+    category_id  bigint REFERENCES categories(id),
+    upi_ref      text   NOT NULL UNIQUE,
+    amount_paise bigint NOT NULL CHECK (amount_paise &gt; 0),
+    merchant     text   NOT NULL,
+    paid_on      date   NOT NULL
+);</pre>
+
+<h2>9 · Transactions, in one paragraph</h2>
+<p>A <strong>transaction</strong> bundles several statements into one unit. PostgreSQL's tutorial: it "bundles multiple steps into a single, all-or-nothing operation", you wrap the commands in <code>BEGIN</code> and <code>COMMIT</code>, and <code>ROLLBACK</code> cancels everything so far. <a href="https://www.postgresql.org/docs/current/tutorial-transactions.html">[PostgreSQL: Transactions]</a> In Python's <code>sqlite3</code>, using a connection in a <code>with</code> block commits on success and rolls back on an exception; the Python docs add that it "neither implicitly opens a new transaction on entry nor closes the connection". <a href="https://docs.python.org/3/library/sqlite3.html">[Python: sqlite3]</a> For the tracker, ingesting one SMS may insert a raw message and a transaction: either both exist or neither does. Predict what the corner shop's category is after this block fails halfway:</p>
+<div class="py box" data-py data-predict><textarea>c = fresh()
+try:
+    with c:
+        c.execute("UPDATE transactions SET category_id = 2 WHERE upi_ref = 'U005'")
+        c.execute("UPDATE transactions SET category_id = 99 WHERE upi_ref = 'U001'")
+except sqlite3.IntegrityError as e:
+    print("rolled back:", e)
+print(c.execute("SELECT category_id FROM transactions WHERE upi_ref = 'U005'").fetchone())</textarea></div>
+<p class="side">The first UPDATE succeeded, the second hit the foreign key and raised, and the <code>with</code> block rolled both back. So the output is <code>rolled back: FOREIGN KEY constraint failed</code>, then <code>(None,)</code>: the corner shop is still uncategorised. A transaction does not mean a write can never fail; it means a failure leaves no half-done work.</p>
+
+<h2>Practice: fix the query</h2>
+<p>A dashboard should list every account with its transaction count, including an account with none. This query forgets accounts without transactions. Change one word so it prints the three expected lines, starting with <code>('Cash wallet', 0)</code>.</p>
+<div class="py box" data-py data-expect="('Cash wallet', 0)&#10;('HDFC savings', 4)&#10;('SBI card', 2)"><textarea>c = fresh()
+c.execute("INSERT INTO accounts (name) VALUES ('Cash wallet')")
+sql = """
+SELECT a.name, COUNT(t.id)
+FROM accounts a
+JOIN transactions t ON t.account_id = a.id
+GROUP BY a.name
+ORDER BY a.name
+"""
+for row in c.execute(sql):
+    print(row)</textarea></div>
+
+<h2>Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. Every transaction row stores a copy of the account's name. What problem does this create?</p>
+<label>Joins to accounts stop working</label>
+<label>Foreign keys lose their meaning</label>
+<label>A rename needs many updates</label>
+<label>Primary keys stop being unique</label>
+<div class="why">Redundant data must be changed everywhere it appears, and a missed row leaves the data contradicting itself. Normalising stores the name once, in accounts.</div></div>
+
+<div class="q" data-answer="0"><p>2. What does <code>WHERE category_id = NULL</code> return?</p>
+<label>No rows at all</label>
+<label>The uncategorised rows only</label>
+<label>Every table row, unfiltered</label>
+<label>A syntax error instead</label>
+<div class="why">NULL means unknown, and nothing equals unknown, so the comparison is never true. Use <code>IS NULL</code> to find uncategorised rows.</div></div>
+
+<div class="q" data-answer="3"><p>3. A report must list all four categories, with 0 for unused ones. Which join does it?</p>
+<label>INNER JOIN from transactions</label>
+<label>INNER JOIN from categories</label>
+<label>LEFT JOIN from transactions</label>
+<label>LEFT JOIN from categories</label>
+<div class="why">A left join keeps every row of the table on the left, here categories, and fills the missing sums with NULL, which COALESCE turns into 0. Starting from transactions would never show a category that has none.</div></div>
+
+<div class="q" data-answer="1"><p>4. A bank resends a message whose <code>upi_ref</code> is already stored. With <code>ON CONFLICT (upi_ref) DO NOTHING</code>, what happens?</p>
+<label>The existing row is overwritten silently</label>
+<label>The duplicate is skipped without error</label>
+<label>The statement raises an IntegrityError anyway</label>
+<label>Both rows are stored, ids differ</label>
+<div class="why">DO NOTHING avoids inserting the row and raises no error, so a retry leaves the state unchanged. That is what makes the write idempotent. Overwriting would need DO UPDATE.</div></div>
+
+<div class="q" data-answer="2"><p>5. Which statement about foreign keys is true?</p>
+<label>PostgreSQL ignores them until you enable them</label>
+<label>Both databases check them only at commit</label>
+<label>SQLite ignores them until you enable them</label>
+<label>Neither database checks them without an index</label>
+<div class="why">SQLite's docs say foreign keys are disabled by default and must be enabled for each connection with PRAGMA foreign_keys. PostgreSQL always enforces them.</div></div>
+
+<div class="q" data-answer="0"><p>6. Which choice avoids rounding errors and still lets SQL add the amounts up?</p>
+<label>An integer column holding paise</label>
+<label>A float column holding rupees</label>
+<label>A text column holding digits</label>
+<label>A float column holding paise</label>
+<div class="why">Integers are exact and SUM works on them. Floats store approximations, even when they hold whole numbers, and a text column cannot be summed without converting it. PostgreSQL NUMERIC is the other exact choice.</div></div>
+
+<h2>Spaced review · from Python 0005, DSA 0001 and Design 0002</h2>
+<div class="q" data-answer="1"><p>0005 · You counted tokens with <code>Counter</code>. Which SQL pair does the same job over rows?</p>
+<label>ORDER BY with LIMIT</label>
+<label>GROUP BY with COUNT</label>
+<label>WHERE with IS NULL</label>
+<label>LEFT JOIN with ON</label>
+<div class="why">Both map each distinct key to how many times it appears. Counter does it in Python memory; GROUP BY does it where the rows are stored.</div></div>
+
+<div class="q" data-answer="3"><p>DSA 0001 · A set answered "have I seen this before?". Which feature plays that role for <code>upi_ref</code>?</p>
+<label>A CHECK constraint on it</label>
+<label>A FOREIGN KEY on it</label>
+<label>An ORDER BY on it</label>
+<label>A UNIQUE constraint on it</label>
+<div class="why">UNIQUE refuses a second row with the same value, like a set refusing a repeat, and it survives restarts.</div></div>
+
+<div class="q" data-answer="0"><p>Design 0002 · The lesson said every index has a price. What is it?</p>
+<label>Writes must keep it updated</label>
+<label>Reads must rebuild it first</label>
+<label>Joins stop using primary keys</label>
+<label>Queries lose their sort order</label>
+<div class="why">Design 0002 quotes the PostgreSQL manual: the system has to keep an index synchronized with the table, so each write does extra work. A UNIQUE constraint is backed by an index, which is why it is fast and also why it is not free.</div></div>
+
+<h2>Done bar</h2>
+<div class="box"><strong>Done when you can, without notes:</strong> draw the tracker's tables with keys and name the relationship between each pair; write from memory the <code>CREATE TABLE</code> for transactions with all four constraint types; write the per-category total query with a <code>LEFT JOIN</code>, <code>COALESCE</code> and <code>GROUP BY</code>; write the idempotent insert; and say in two sentences why amounts are integers and what a transaction guarantees.</div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> the PostgreSQL manual's <a href="https://www.postgresql.org/docs/current/tutorial-sql.html">SQL tutorial</a> (the chapters on joins, aggregates and transactions), then <a href="https://www.postgresql.org/docs/current/ddl-constraints.html">Constraints</a> in full. For SQLite's behaviour, read its <a href="https://www.sqlite.org/datatype3.html">Datatypes</a> page once; it explains the strange parts.</div>
+<div class="box"><strong>Real-world task (hand-written by you, about 40 min):</strong> in a plain text file, write the schema for your own expense tracker: accounts, categories, raw messages and transactions, with every constraint you think each column needs and a one-line reason for each. Then write, without running anything, the three queries the dashboard needs (spend per category this month, the ten largest transactions, the count of uncategorised transactions) and the insert your ingest endpoint will use. Afterwards, paste the schema into a SQLite cell above and fix whatever the database rejects. Send me the file and I will review it.</div>
+<p class="side">Questions, such as "when would I use a many-to-many table in the tracker?" or "what does NUMERIC(12,2) mean?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0011-exceptions-and-context-managers.html">← 0011 Exceptions and context managers</a><a href="../reference/glossary.html">Glossary</a><a href="../../design/lessons/0002-classic-system-design.html">Design 0002</a></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/stage-sorter.js"></script><script src="../../assets/quiz.js"></script></body></html>

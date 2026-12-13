@@ -1,0 +1,381 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exceptions and Context Managers</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python · Lesson 0011 · P10</div>
+<h1>An exception is an object that unwinds the call stack until something handles it, and <code>with</code> guarantees the cleanup</h1>
+<p class="lede">Every real program meets failures: a number that will not parse, a missing key, an API call that times out, a database write that fails halfway. This lesson shows how Python reports them (exceptions), how to catch the ones you expect with <code>try</code>/<code>except</code>, how to raise your own, and how to turn a low-level error into a clean error for your caller. Then it covers <code>with</code>, the statement that guarantees cleanup such as closing a file or rolling back a transaction, and how to write your own context manager two ways. The examples are the structure of a retry loop around a flaky LLM call, a timer, a database transaction, and an expense-tracker error that must never leak a stack trace. Sources were checked on 13 Dec 2026.</p>
+<div class="box win"><strong>Your win:</strong> you can predict the order in which <code>try</code>, <code>except</code>, <code>else</code> and <code>finally</code> run, catch only what you can handle, write a custom exception and re-raise it with <code>from</code>, explain why a bare <code>except:</code> is dangerous, and write a context manager as a class and as a generator.</div>
+
+<h2>1 · An exception is an object that interrupts normal flow until something catches it</h2>
+<p>The tutorial separates two kinds of error: <em>"There are (at least) two distinguishable kinds of errors: syntax errors and exceptions."</em> A syntax error stops the file from running at all. An <a href="../reference/glossary.html#exception">exception</a> happens while the code runs, and <em>"Errors detected during execution are called exceptions and are not unconditionally fatal"</em>. <a href="https://docs.python.org/3/tutorial/errors.html">[tutorial: errors and exceptions]</a> When one is raised, the current function stops, then the function that called it stops, and so on up the call stack until a <code>try</code> statement handles it. If nothing does, the program ends with a traceback. An exception is an ordinary object with a type (<code>ValueError</code>, <code>KeyError</code>) and a message.</p>
+<p>The <code>try</code> statement names what you expect. In the tutorial's words, <em>"If no exception occurs, the except clause is skipped"</em> and an exception that does not match is <em>"passed on to outer try statements"</em>. <a href="https://docs.python.org/3/tutorial/errors.html#handling-exceptions">[tutorial: handling exceptions]</a></p>
+<div class="py box" data-py data-predict><textarea>def parse_temperature(text):
+    return float(text)
+
+for s in ["0.7", "hot"]:
+    try:
+        print(parse_temperature(s))
+    except ValueError:
+        print("bad value:", s)
+
+try:
+    {"model": "small-1"}["temperature"]
+except ValueError:
+    print("not reached")
+except KeyError as err:
+    print("missing key", err)</textarea></div>
+<p class="side"><code>except KeyError as err</code> binds the exception object to the name <code>err</code>, and <code>print(err)</code> shows the key. The <code>ValueError</code> clause does not match a <code>KeyError</code>, so Python moves on to the next clause. The reference says a clause matches <em>"the class or a non-virtual base class of the exception object"</em>, or a tuple containing one, so a parent class catches its children too. <a href="https://docs.python.org/3/reference/compound_stmts.html#the-try-statement">[reference: try]</a> Write several types as a tuple: <code>except (KeyError, IndexError):</code>.</p>
+
+<h2>2 · <code>else</code> runs on success and <code>finally</code> always runs</h2>
+<p>A <code>try</code> can have four parts. <code>else</code> is <em>"useful for code that must be executed if the try clause does not raise an exception"</em>, and it matters because it <em>"avoids accidentally catching an exception that wasn't raised by the code being protected"</em>. <a href="https://docs.python.org/3/tutorial/errors.html#handling-exceptions">[tutorial]</a> <code>finally</code> is the cleanup part: <em>"The finally clause runs whether or not the try statement produces an exception."</em> It also runs just before a <code>return</code>, and when an exception is unhandled it runs and then <em>"the exception is re-raised after the finally clause has been executed."</em> <a href="https://docs.python.org/3/tutorial/errors.html#defining-clean-up-actions">[tutorial: clean-up actions]</a> Predict the order:</p>
+<div class="py box" data-py data-predict><textarea>def attempt(value):
+    try:
+        n = int(value)
+    except ValueError:
+        print("except")
+        return None
+    else:
+        print("else")
+        return n
+    finally:
+        print("finally")
+
+print(attempt("5"))
+print(attempt("x"))</textarea></div>
+<p class="side">Each call prints its stage names first and then the returned value, because <code>print(attempt(...))</code> prints only after <code>attempt</code> returns. Keep the <code>try</code> body small. PEP 8: <em>"limit the try clause to the absolute minimum amount of code necessary."</em> <a href="https://peps.python.org/pep-0008/#programming-recommendations">[PEP 8]</a> One warning from the tutorial: a <code>return</code> inside <code>finally</code> replaces any earlier result and discards the exception, so do not put one there.</p>
+
+<h2>3 · Catch the specific exception you can handle, never a bare <code>except:</code></h2>
+<p>The tutorial: <em>"it is good practice to be as specific as possible with the types of exceptions"</em>. <a href="https://docs.python.org/3/tutorial/errors.html#handling-exceptions">[tutorial]</a> Exceptions form a family tree, which is why a parent catches its children. <code>KeyError</code> and <code>IndexError</code> are children of <code>LookupError</code>, and <code>ZeroDivisionError</code> is a child of <code>ArithmeticError</code>. <a href="https://docs.python.org/3/library/exceptions.html#exception-hierarchy">[exception hierarchy]</a></p>
+<p>A bare <code>except:</code> sits at the very top of the tree. PEP 8: <em>"A bare except: clause will catch SystemExit and KeyboardInterrupt exceptions"</em>, which means it blocks Ctrl-C and <code>sys.exit()</code>. Those two inherit from <code>BaseException</code> <em>"so as to not be accidentally caught by code that catches Exception"</em>. <a href="https://peps.python.org/pep-0008/#programming-recommendations">[PEP 8]</a> <a href="https://docs.python.org/3/library/exceptions.html#KeyboardInterrupt">[exceptions: KeyboardInterrupt]</a> The second harm is quieter: it hides your own bugs, as the second cell shows.</p>
+<div class="py box" data-py data-predict><textarea>print(issubclass(KeyError, LookupError), issubclass(ValueError, LookupError))
+print(issubclass(KeyboardInterrupt, Exception), issubclass(KeyboardInterrupt, BaseException))
+
+def run():
+    raise KeyboardInterrupt
+
+try:
+    run()
+except Exception:
+    print("caught by Exception")
+except BaseException:
+    print("only BaseException sees it")
+
+def score(hit):
+    try:
+        return hit["score"] * wieght
+    except:
+        return 0
+
+print(score({"score": 3}))
+try:
+    hit = {"score": 3}
+    hit["score"] * wieght
+except NameError as err:
+    print("NameError:", err)</textarea></div>
+<p class="side"><code>score</code> returns <code>0</code> and nothing tells you that <code>wieght</code> is a typo. An <code>except KeyError</code> there would have let the real <code>NameError</code> through. If you truly want a catch-all, write <code>except Exception:</code> (PEP 8: <em>"to catch all exceptions that signal program errors"</em>), and log what you caught. The library exists for very narrow cases too: <code>contextlib.suppress</code> <em>"should be used only to cover very specific errors"</em>. <a href="https://docs.python.org/3/library/contextlib.html#contextlib.suppress">[contextlib.suppress]</a></p>
+
+<h2>4 · EAFP and LBYL are two styles, and Python prefers trying first</h2>
+<p>The glossary names both. <a href="../reference/glossary.html#eafp">EAFP</a> is <em>"Easier to ask for forgiveness than permission."</em>, which means try the operation and handle the failure. <a href="../reference/glossary.html#lbyl">LBYL</a> <em>"explicitly tests for pre-conditions before making calls or lookups."</em> <a href="https://docs.python.org/3/glossary.html#term-EAFP">[glossary: EAFP]</a> <a href="https://docs.python.org/3/glossary.html#term-LBYL">[glossary: LBYL]</a> A check can be wrong or incomplete. Here a validity test written by hand rejects a number that <code>int()</code> accepts:</p>
+<div class="py box" data-py data-predict><textarea>def lbyl(text):
+    if text.isdigit():
+        return int(text)
+    return None
+
+def eafp(text):
+    try:
+        return int(text)
+    except ValueError:
+        return None
+
+for s in ["42", "-5", " 7 ", "4.5"]:
+    print(repr(s), lbyl(s), eafp(s))
+
+settings = {"model": "small-1"}
+print(settings.get("timeout", 30))</textarea></div>
+<p class="side">The check duplicates the rules <code>int()</code> already knows, and gets them wrong for <code>"-5"</code> and <code>" 7 "</code>. For a missing dict key the shortest form is neither: <code>.get(key, default)</code>. The other reason for EAFP, which is this course's reasoning rather than a quote: between the check and the use, the world can change (a file can vanish after you checked it exists), while <code>try</code> handles the failure at the point it happens. LBYL is fine when the check is cheap, complete and nothing can change in between.</p>
+
+<h2>5 · Raise your own exceptions, and make custom classes for your domain</h2>
+<p><code>raise</code> starts an exception. <em>"If an exception class is passed, it will be implicitly instantiated by calling its constructor with no arguments"</em>, so <code>raise ValueError("msg")</code> is the normal form. A bare <code>raise</code> inside an <code>except</code> block re-raises the current exception, for when you want to log and then let it continue. <a href="https://docs.python.org/3/tutorial/errors.html#raising-exceptions">[tutorial: raising exceptions]</a></p>
+<p>A custom exception is a class (lesson <a href="0010-classes-and-dataclasses.html">0010</a>) that inherits from <code>Exception</code>: <em>"Exceptions should typically be derived from the Exception class, either directly or indirectly."</em> <a href="https://docs.python.org/3/tutorial/errors.html#user-defined-exceptions">[tutorial: user-defined exceptions]</a> Make one base error for your application and children for each failure, so a caller can catch the whole family or one member. For the expense tracker it might look like this:</p>
+<div class="py box" data-py data-predict><textarea>class ExpenseError(Exception):
+    pass
+
+class InvalidAmount(ExpenseError):
+    def __init__(self, amount):
+        super().__init__(f"amount must be positive, got {amount}")
+        self.amount = amount
+
+class UnknownCategory(ExpenseError):
+    pass
+
+def add_expense(amount, category):
+    if amount <= 0:
+        raise InvalidAmount(amount)
+    if category not in {"food", "travel"}:
+        raise UnknownCategory(category)
+    return (amount, category)
+
+for args in [(500, "food"), (-5, "food"), (100, "toys")]:
+    try:
+        print(add_expense(*args))
+    except InvalidAmount as err:
+        print(type(err).__name__, err, err.amount)
+    except ExpenseError as err:
+        print("other expense error:", type(err).__name__, err)</textarea></div>
+<p class="side">Order matters: the specific <code>InvalidAmount</code> clause comes first. Python tries clauses top to bottom, and the first match wins, so putting <code>ExpenseError</code> first would catch both.</p>
+
+<h2>6 · <code>raise ... from</code> keeps the cause and lets you swap a low-level error for a clean one</h2>
+<p>Your database layer may raise a <code>KeyError</code> or a driver error, and nobody calling your API should see those. You want to translate: catch the low-level exception and raise a domain exception in its place. If you raise inside an <code>except</code> block, Python chains the two automatically ("During handling of the above exception, another exception occurred"). Writing <code>raise New(...) from exc</code> says that the new one is a <em>direct consequence</em> of the old, and <code>from None</code> is the idiom for <em>"disabling automatic exception chaining"</em>. <a href="https://docs.python.org/3/tutorial/errors.html#exception-chaining">[tutorial: exception chaining]</a> PEP 8 recommends the <code>from</code> form <em>"to indicate explicit replacement without losing the original traceback."</em> <a href="https://peps.python.org/pep-0008/#programming-recommendations">[PEP 8]</a> The old exception is stored on the new one: <code>__cause__</code> for <code>from exc</code>, and <code>__context__</code> automatically. Setting a cause also sets <code>__suppress_context__</code>, so the traceback shows only the cause. <a href="https://docs.python.org/3/library/exceptions.html#exception-context">[exceptions: context]</a></p>
+<div class="py box" data-py data-predict><textarea>class StorageError(Exception):
+    pass
+
+ROWS = {1: "lunch"}
+
+def load(row_id):
+    try:
+        return ROWS[row_id]
+    except KeyError as exc:
+        raise StorageError(f"expense {row_id} not found") from exc
+
+try:
+    load(2)
+except StorageError as err:
+    print(err, "|", repr(err.__cause__))
+
+def load_quiet(row_id):
+    try:
+        return ROWS[row_id]
+    except KeyError:
+        raise StorageError("not found") from None
+
+try:
+    load_quiet(2)
+except StorageError as err:
+    print(err.__cause__, err.__suppress_context__, repr(err.__context__))</textarea></div>
+<p>Where do you stop an exception? At the edge of your system. The learner's FastAPI expense tracker will return a clean JSON error to its caller and must never send a stack trace. FastAPI itself is a later lesson, so here is only the shape: one function at the boundary catches your domain errors and turns them into a plain message, while the full detail stays in your logs. (Keeping a traceback out of the response is this course's design rule, not a quoted source.) Anything not caught there is a bug you want to see in the logs, not hide.</p>
+<div class="py box" data-py data-predict><textarea>class StorageError(Exception):
+    pass
+
+ROWS = {1: "lunch"}
+
+def load(row_id):
+    try:
+        return ROWS[row_id]
+    except KeyError as exc:
+        raise StorageError(f"expense {row_id} not found") from exc
+
+def handle(row_id):
+    try:
+        return {"ok": load(row_id)}
+    except StorageError as err:
+        return {"error": str(err)}
+
+print(handle(1))
+print(handle(2))</textarea></div>
+<p class="side">The caller of <code>handle</code> gets a dict, never an exception object or a traceback. A real boundary also logs <code>err</code> with its <code>__cause__</code> before returning.</p>
+
+<h2>7 · Retrying a flaky call: the structure</h2>
+<p>An LLM API call can fail for a moment (a timeout, a rate-limit reply) and work on the next try. The loop below shows only the structure, with a fake call that fails a set number of times and no network. Two rules. Retry only the <em>transient</em> error type, because a <code>ValueError</code> from a bad prompt will fail again every time. And when you give up, raise a clear error and chain the last failure with <code>from</code>. The reference notes that a name bound with <code>as</code> is <em>"cleared at the end of the except clause"</em>, so copy it to another variable if you need it afterwards. <a href="https://docs.python.org/3/reference/compound_stmts.html#the-try-statement">[reference: try]</a></p>
+<div class="py box" data-py data-predict><textarea>class TransientError(Exception):
+    pass
+
+class RetriesExhausted(Exception):
+    pass
+
+def flaky(fail_times):
+    state = {"calls": 0}
+    def call():
+        state["calls"] += 1
+        if state["calls"] <= fail_times:
+            raise TransientError(f"attempt {state['calls']} failed")
+        return "ok"
+    return call
+
+def with_retries(fn, attempts=3):
+    last = None
+    for attempt in range(1, attempts + 1):
+        try:
+            return fn()
+        except TransientError as exc:
+            last = exc
+            print("retry", attempt)
+            # a real version sleeps here, using the backoff closure from 0009
+    raise RetriesExhausted(f"gave up after {attempts} tries") from last
+
+print(with_retries(flaky(2)))
+try:
+    with_retries(flaky(5))
+except RetriesExhausted as err:
+    print(err, "|", err.__cause__)</textarea></div>
+<p class="side">Two details: <code>return fn()</code> inside <code>try</code> leaves the loop on success, and the closure <code>flaky</code> keeps the call count in a mutable dict, the 0009 pattern that needs no <code>nonlocal</code>.</p>
+
+<h2>8 · <code>with</code> guarantees that cleanup runs, and a context manager is the object that does it</h2>
+<p>Cleanup such as closing a file, releasing a lock or ending a transaction must run even when the code in the middle fails. You could write <code>try/finally</code> each time, or let an object carry the cleanup. The glossary: a <a href="../reference/glossary.html#context-manager">context manager</a> is <em>"An object which implements the context management protocol and controls the environment seen in a with statement."</em> <a href="https://docs.python.org/3/glossary.html#term-context-manager">[glossary]</a> The tutorial's file example: <em>"After the statement is executed, the file f is always closed, even if a problem was encountered"</em>. <a href="https://docs.python.org/3/tutorial/errors.html#predefined-clean-up-actions">[tutorial: predefined clean-up actions]</a></p>
+<p>The reference lists what <code>with</code> does, in order: evaluate the expression to get the manager, call its <code>__enter__()</code>, bind the result to the <code>as</code> name, run the body, call <code>__exit__()</code>. The guarantee: <em>"if the __enter__() method returns without an error, then __exit__() will always be called."</em> If the body raised, its type, value and traceback are passed to <code>__exit__</code>, otherwise <em>"three None arguments are supplied."</em> A false return value re-raises the exception, and <em>"If the return value was true, the exception is suppressed"</em>. <a href="https://docs.python.org/3/reference/compound_stmts.html#the-with-statement">[reference: with]</a> The two methods are the <em>context management protocol</em>.</p>
+<p><strong>As a class.</strong> A database transaction: begin on entry, commit on a clean exit, roll back on an error. The list stands in for the database so the order is visible.</p>
+<div class="py box" data-py data-predict><textarea>class Transaction:
+    def __init__(self, log):
+        self.log = log
+
+    def __enter__(self):
+        self.log.append("BEGIN")
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.log.append("ROLLBACK" if exc_type else "COMMIT")
+        return False
+
+log = []
+with Transaction(log):
+    log.append("insert 1")
+
+try:
+    with Transaction(log):
+        log.append("insert 2")
+        raise ValueError("bad row")
+except ValueError as err:
+    print("caller saw:", err)
+
+print(log)</textarea></div>
+<p class="side">Returning <code>False</code> (or <code>None</code>, the default of a function with no <code>return</code>) lets the error continue to the caller, which is almost always right. Returning <code>True</code> swallows it, so reserve that for a manager whose whole purpose is to suppress one kind of error.</p>
+<p>A real database connection works the same way, with one trap the standard library documents. The <code>sqlite3</code> connection used in a <code>with</code> <em>"automatically commits or rolls back open transactions"</em> but <em>"neither implicitly opens a new transaction on entry nor closes the connection."</em> The docs recommend <code>contextlib.closing()</code> when you need it closed. <a href="https://docs.python.org/3/library/sqlite3.html#how-to-use-the-connection-context-manager">[sqlite3: connection context manager]</a> <a href="https://docs.python.org/3/library/contextlib.html#contextlib.closing">[contextlib.closing]</a></p>
+<pre>with closing(sqlite3.connect("app.db")) as con:   # closes the connection
+    with con:                                      # commit or roll back
+        con.execute("INSERT INTO ...")</pre>
+
+<h2>9 · <code>@contextmanager</code> writes the same thing as a short generator</h2>
+<p>A class is verbose for something this small. <code>contextlib.contextmanager</code> turns a generator function into a context manager. The code before <code>yield</code> is <code>__enter__</code>, the code after it is <code>__exit__</code>. The rules from the docs: <em>"This iterator must yield exactly one value"</em>, and if the body raises, the exception is <em>"reraised inside the generator at the point where the yield occurred."</em> So cleanup needs <code>try</code>/<code>finally</code> around the <code>yield</code>, and a handler that only logs must re-raise. <a href="https://docs.python.org/3/library/contextlib.html#contextlib.contextmanager">[contextlib.contextmanager]</a> (Generators get their own lesson in P7; here you only need "<code>yield</code> pauses the function while the <code>with</code> body runs".)</p>
+<p>A timer is the classic example. This one records into a dict even when the body fails, which is what <code>finally</code> gives you. It prints no times, because they change from run to run.</p>
+<div class="py box" data-py data-predict><textarea>from contextlib import contextmanager
+from time import perf_counter
+
+@contextmanager
+def timer(label, results):
+    start = perf_counter()
+    try:
+        yield
+    finally:
+        results[label] = perf_counter() - start
+
+results = {}
+with timer("embed", results):
+    sum(range(10_000))
+
+try:
+    with timer("failing", results):
+        raise RuntimeError("boom")
+except RuntimeError:
+    print("error passed through")
+
+print(list(results), all(v >= 0 for v in results.values()))</textarea></div>
+<p>The transaction again, this time as a generator. Compare it with the class: the same three events, in a quarter of the lines. The <code>except Exception:</code> branch re-raises, which the docs require.</p>
+<div class="py box" data-py data-predict><textarea>from contextlib import contextmanager
+
+@contextmanager
+def transaction(log):
+    log.append("BEGIN")
+    try:
+        yield log
+    except Exception:
+        log.append("ROLLBACK")
+        raise
+    else:
+        log.append("COMMIT")
+
+log = []
+with transaction(log) as tx:
+    tx.append("insert 1")
+try:
+    with transaction(log):
+        raise ValueError("bad row")
+except ValueError:
+    pass
+print(log)</textarea></div>
+<p><strong>Fix it.</strong> This manager forgets <code>try</code>/<code>finally</code>, so "close" is never logged when the body fails. Add the missing lines so the output is <code>['open', 'close']</code>.</p>
+<div class="py box" data-py data-expect="['open', 'close']"><textarea>from contextlib import contextmanager
+
+@contextmanager
+def opened(log):
+    log.append("open")
+    yield
+    log.append("close")
+
+log = []
+try:
+    with opened(log):
+        raise ValueError("boom")
+except ValueError:
+    pass
+print(log)</textarea></div>
+<p class="side">Class or generator? Use the generator for a short setup and teardown around one block. Use a class when the manager needs several methods, more state, or must be reused. Both guarantee the cleanup. <strong>Left for later:</strong> exception groups and <code>except*</code> (briefly in the tutorial), <code>ExitStack</code> for combining managers, and async context managers (P14).</p>
+
+<h2>10 · Retrieval practice</h2>
+<div class="q" data-answer="1"><p>1. In <code>try</code>/<code>except</code>/<code>else</code>/<code>finally</code>, when does <code>else</code> run?</p>
+<label>Only when an error occurs</label>
+<label>Only when no error occurs</label>
+<label>Always after finally has run</label>
+<label>Always before try has run</label>
+<div class="why">The <code>else</code> block runs if the try body did not raise, and its own errors are not caught by the earlier <code>except</code> clauses. <code>finally</code> is the part that always runs.</div></div>
+
+<div class="q" data-answer="3"><p>2. Why is a bare <code>except:</code> a bad habit?</p>
+<label>It runs slower than others</label>
+<label>It only catches syntax errors</label>
+<label>It cannot be used twice</label>
+<label>It hides bugs and Ctrl-C</label>
+<div class="why">A bare <code>except:</code> catches <code>KeyboardInterrupt</code>, <code>SystemExit</code> and your own typos. Name the exception you can handle, or use <code>except Exception:</code> and log it.</div></div>
+
+<div class="q" data-answer="0"><p>3. What does <code>raise StorageError("x") from exc</code> record?</p>
+<label>The original as the cause</label>
+<label>A retry counter for exc</label>
+<label>The caller's whole stack frame</label>
+<label>A copy of every local</label>
+<div class="why">The old exception is stored as <code>__cause__</code> on the new one, so the traceback shows both and nothing is lost.</div></div>
+
+<div class="q" data-answer="2"><p>4. A <code>with</code> body raises, and <code>__exit__</code> returns <code>False</code>. What happens next?</p>
+<label>The error is silently swallowed</label>
+<label>The program exits at once</label>
+<label>The error continues to propagate</label>
+<label>The body runs once more</label>
+<div class="why">A false return value means the exception is not suppressed, so it is re-raised after <code>__exit__</code> has done its cleanup. A true value would suppress it.</div></div>
+
+<div class="q" data-answer="1"><p>5. In an <code>@contextmanager</code> function, where must the cleanup go?</p>
+<label>Right before the yield statement</label>
+<label>In finally around the yield</label>
+<label>In a separate exit method</label>
+<label>Just after the with statement</label>
+<div class="why">An error in the body is raised at the <code>yield</code> point inside the generator, so only a <code>finally</code> (or a re-raising <code>except</code>) is certain to run the cleanup.</div></div>
+
+<div class="q" data-answer="0"><p>6. What does the EAFP style recommend for converting <code>"-5"</code> to an integer?</p>
+<label>Call int, then handle ValueError</label>
+<label>Check isdigit first, then call</label>
+<label>Strip signs first, then compare</label>
+<label>Look up a table entry</label>
+<div class="why">EAFP means try it and handle the failure. It avoids duplicating the rules of <code>int()</code>, and the <code>isdigit()</code> check wrongly rejects <code>"-5"</code>.</div></div>
+
+<h2>Spaced review · from 0008, 0009 and DSA 0003</h2>
+<div class="q" data-answer="3"><p>A function ends without reaching any <code>return</code>. What does the call give back?</p>
+<label>An empty string back</label>
+<label>The last value computed</label>
+<label>The number zero back</label>
+<label>The None object back</label>
+<div class="why">A function with no <code>return</code> gives back <code>None</code> (0008). It is also why an <code>__exit__</code> that forgets to return anything lets the exception propagate.</div></div>
+<div class="q" data-answer="2"><p>Inside a closure you write <code>delay *= factor</code> on a variable from the enclosing function. What is needed?</p>
+<label>A global statement</label>
+<label>A default argument</label>
+<label>A nonlocal statement</label>
+<label>A return statement</label>
+<div class="why">Augmented assignment rebinds the name, so without <code>nonlocal</code> it would be a local and raise <code>UnboundLocalError</code> (0009). The retry sketch in this lesson leaves a place for that backoff.</div></div>
+<div class="q" data-answer="1"><p>A sliding window loop grows on the right. When does the left edge move?</p>
+<label>After each and every step</label>
+<label>While the rule is broken</label>
+<label>Only at the very end</label>
+<label>Never, it just stays fixed</label>
+<div class="why">The window shrinks from the left only while it breaks the rule, so the left edge never moves backwards and the loop stays O(n) (DSA 0003).</div></div>
+
+<h2>Done bar</h2>
+<div class="box"><strong>Done when you can, without notes:</strong> predict the printed order of a <code>try</code> with <code>except</code>, <code>else</code> and <code>finally</code>, including a <code>return</code>; write from memory a custom exception hierarchy for the expense tracker, a function that translates a <code>KeyError</code> into a domain error with <code>from</code>, a <code>with_retries</code> helper that retries one exception type, and the same transaction manager as a class and as an <code>@contextmanager</code> generator. Then explain in one minute why a bare <code>except:</code> is dangerous and what <code>__exit__</code>'s return value means.</div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> the tutorial's <a href="https://docs.python.org/3/tutorial/errors.html">Errors and Exceptions</a> chapter, then the <a href="https://docs.python.org/3/library/contextlib.html">contextlib</a> page down to <code>closing</code>.<br><strong>Your task (30 to 45 minutes, hand-written):</strong> in a scratch file, write an <code>ExpenseError</code> family (invalid amount, unknown category, storage failure). Write a function <code>parse_expense(line)</code> that takes text like <code>"lunch,12.50,food"</code>, uses EAFP to convert the amount, and raises your errors <em>from</em> the low-level <code>ValueError</code>. Write a <code>report(lines)</code> that calls it on a list of lines, collects each error's message instead of crashing, and returns the good expenses and the messages. Then wrap the whole run in a <code>timer</code> context manager you wrote yourself, and test it with one deliberately broken line.</div>
+<p class="side">Questions, such as "when should I retry and when should I fail fast?" or "how does the interpreter find the matching except?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0010-classes-and-dataclasses.html">← 0010 Classes and dataclasses</a><a href="../reference/glossary.html">Glossary</a><span>Next: SQL and Postgres</span></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

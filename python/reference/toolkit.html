@@ -50,6 +50,23 @@
 <li>A closure sees a variable's value at call time. Functions made in a loop need <code>partial</code>, a default argument or a factory.</li>
 </ul>
 
+<h2>Classes, dataclasses, try and with</h2>
+<p class="side">Taught in <a href="../lessons/0010-classes-and-dataclasses.html">0010</a> and <a href="../lessons/0011-exceptions-and-context-managers.html">0011</a>. <a href="https://docs.python.org/3/library/dataclasses.html">[dataclasses]</a> <a href="https://docs.python.org/3/tutorial/errors.html">[tutorial: errors]</a> <a href="https://docs.python.org/3/library/contextlib.html">[contextlib]</a></p>
+<div style="overflow-x:auto"><table class="tk">
+<tr><th>Form</th><th>Meaning</th><th>Example</th></tr>
+<tr><td>Class</td><td>State in <code>__init__</code> on <code>self</code>; shared constants in the class body</td><td><code>class RateLimiter:</code> with <code>def __init__(self, limit)</code></td></tr>
+<tr><td><code>@dataclass</code></td><td>Writes <code>__init__</code>, <code>__repr__</code>, <code>__eq__</code> from fields</td><td><code>@dataclass(frozen=True, order=True)</code> then <code>cents: int</code></td></tr>
+<tr><td><code>default_factory</code></td><td>Fresh mutable default per instance</td><td><code>tags: list = field(default_factory=list)</code></td></tr>
+<tr><td><code>try</code> statement</td><td><code>except</code> handles, <code>else</code> on success, <code>finally</code> always</td><td><code>except (KeyError, IndexError) as err:</code></td></tr>
+<tr><td>Translate an error</td><td>New domain exception, old one kept as the cause</td><td><code>raise StorageError("not found") from exc</code></td></tr>
+<tr><td><code>with</code></td><td>Cleanup guaranteed once <code>__enter__</code> succeeds</td><td><code>with transaction(log):</code></td></tr>
+<tr><td><code>@contextmanager</code></td><td>Generator: setup, one <code>yield</code>, cleanup in <code>finally</code></td><td><code>try: yield</code> then <code>finally: results[label] = ...</code></td></tr>
+</table></div>
+<ul>
+<li>A list or dict assigned in a class body is shared by every instance. Create it in <code>__init__</code> or with <code>default_factory</code>.</li>
+<li>Never write a bare <code>except:</code>. Name the exception, or use <code>except Exception:</code> and log it.</li>
+</ul>
+
 <p class="side">Sources: <a href="https://docs.python.org/3/library/collections.html">collections</a> · <a href="https://docs.python.org/3/library/heapq.html">heapq</a> · <a href="https://docs.python.org/3/library/bisect.html">bisect</a> · <a href="https://docs.python.org/3/howto/sorting.html">Sorting HOWTO</a> · <a href="https://docs.python.org/3/library/functools.html">functools</a> · <a href="https://docs.python.org/3/library/stdtypes.html#common-sequence-operations">stdtypes</a> · <a href="https://docs.python.org/3/tutorial/controlflow.html#more-on-defining-functions">More on Defining Functions</a> · <a href="https://docs.python.org/3/tutorial/classes.html#python-scopes-and-namespaces">Scopes and Namespaces</a></p>
 <nav class="foot"><a href="../lessons/0005-python-toolkit.html">← 0005 Python toolkit</a><a href="glossary.html">Glossary</a></nav>
 </main></body></html>

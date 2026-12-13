@@ -358,11 +358,13 @@ def build():
     week_pages = " · ".join(f'<a href="weeks/{p.name}">{int(p.stem.split("-")[1])}</a>' for p in sorted((ROOT / "weeks").glob("week-*.html")))
     nav = "\n".join(f'<a href="#{sid}">{inline(t)}</a>' for sid, t in toc)
     ready = sum(1 for u in topics.values() if u["lessons"])
+    week_tasks = {int(p.stem.split("-")[1]): p.read_text().count("data-k=") for p in (ROOT / "weeks").glob("week-*.html")}
 
     page = TEMPLATE.format(
         gantt="\n".join(g), nav=nav, body=page_body, week_pages=week_pages,
         n_topics=len(topics), n_ready=ready,
         data=json.dumps(data, ensure_ascii=False).replace("</", "<\\/"),
+        week_tasks=json.dumps(week_tasks),
         start=START.isoformat(), weeks=WEEKS,
     )
     OUT.write_text(page)
@@ -534,6 +536,7 @@ dialog button.primary {{ background: var(--accent); border-color: var(--accent);
     <div class="wk-nav"><button type="button" id="wk-prev" aria-label="Previous week">‹</button><span class="lbl" id="wk-lbl"></span><button type="button" id="wk-next" aria-label="Next week">›</button></div>
   </div>
   <p class="wk-sum" id="wk-sum"></p>
+  <p class="wk-sum" id="wk-plan"></p>
   <div class="wk-grid" id="wk-grid"></div>
 </section>
 
@@ -561,6 +564,7 @@ dialog button.primary {{ background: var(--accent); border-color: var(--accent);
 <script>
 const TOPICS = {data};
 const START = new Date('{start}T00:00:00'), WEEKS = {weeks};
+const WEEK_TASKS = {week_tasks};
 const STORE = 'dash:items';
 let done = {{}};
 try {{ done = JSON.parse(localStorage.getItem(STORE) || '{{}}'); }} catch (e) {{}}
@@ -629,9 +633,18 @@ function renderWeek() {{
     box.append(ul); grid.append(box);
   }});
   document.getElementById('wk-sum').textContent = `${{fmt(a)}} – ${{fmt(b)}} · ${{ids.length}} topics · ${{ready}} lessons ready · ${{finished}} finished`;
+  const plan = document.getElementById('wk-plan'), total = WEEK_TASKS[shown];
+  if (total) {{
+    let st = {{}};
+    try {{ st = JSON.parse(localStorage.getItem('teach:week-' + String(shown).padStart(2, '0')) || '{{}}'); }} catch (e) {{}}
+    const n = Object.values(st).filter(Boolean).length;
+    plan.replaceChildren('Week plan: ' + n + ' / ' + total + ' tasks done · ', el('a', {{ href: 'weeks/week-' + String(shown).padStart(2, '0') + '.html' }}, 'open week ' + shown));
+  }} else plan.textContent = 'No week plan page for week ' + shown + ' yet.';
   document.getElementById('wk-prev').disabled = shown <= 1;
   document.getElementById('wk-next').disabled = shown >= WEEKS;
 }}
+window.addEventListener('storage', () => renderWeek());
+document.addEventListener('visibilitychange', () => {{ if (!document.hidden) renderWeek(); }});
 document.getElementById('wk-prev').onclick = () => {{ shown = Math.max(1, shown - 1); renderWeek(); }};
 document.getElementById('wk-next').onclick = () => {{ shown = Math.min(WEEKS, shown + 1); renderWeek(); }};
 

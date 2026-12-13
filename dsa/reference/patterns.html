@@ -62,8 +62,37 @@ for r, x in enumerate(a):
 
 # fixed size k
 total += a[r] - a[r - k]</pre></td></tr>
+<tr><td><a href="../lessons/0004-stack.html">Stack</a></td>
+<td>Nesting ("every opener has a matching closer"), "next greater" / "next smaller", "previous smaller", undo-style or postfix processing, "minimum in O(1) after push and pop". Block: Valid Parentheses, Min Stack, Evaluate Reverse Polish Notation, Generate Parentheses, Daily Temperatures, Car Fleet, Largest Rectangle in Histogram</td>
+<td>Last in, first out: the top is the closest unresolved item. Matching pairs: push openers, a closer must match the top. Min stack: carry the running answer alongside each item. Postfix: operands wait until their operator takes the top two. Monotonic stack: keep items in sorted order; a new item pops every item it resolves or makes useless, then is pushed. Each index is pushed once and popped at most once. Generate Parentheses is backtracking, where the call stack is the stack.</td>
+<td>O(n) time (amortised), O(n) space. A list's <code>append</code> and <code>pop()</code> at the end are O(1).</td>
+<td>list as a stack: <code>append</code>, <code>pop()</code>, <code>stack[-1]</code>, <code>if stack</code>; <code>enumerate</code>; a dict for bracket pairs</td>
+<td><pre>stack = []                 # indices
+res = [None] * len(a)
+for i, x in enumerate(a):
+    while stack and a[stack[-1]] &lt; x:
+        j = stack.pop()    # j resolved by x
+        res[j] = x         # next greater
+    stack.append(i)
+
+# previous smaller: pop while a[top] &gt;= x,
+# then the top (if any) is the answer</pre></td></tr>
+<tr><td><a href="../lessons/0004-stack.html#deque">Monotonic deque</a></td>
+<td>"maximum (or minimum) of every window of size k". Block: Sliding Window Maximum</td>
+<td>A deque of indices whose values decrease from front to back. New x: pop the back while its value is at most x, then append. Pop the front if its index is at most r - k. Once r is at least k - 1, the front is the window's max.</td>
+<td>O(n) time (each index added once, removed once), O(k) space</td>
+<td><code>collections.deque</code>: <code>append</code>, <code>pop</code>, <code>popleft</code>, <code>dq[0]</code></td>
+<td><pre>dq = deque()
+for r, x in enumerate(a):
+    while dq and a[dq[-1]] &lt;= x:
+        dq.pop()
+    dq.append(r)
+    if dq[0] &lt;= r - k:
+        dq.popleft()
+    if r &gt;= k - 1:
+        out.append(a[dq[0]])</pre></td></tr>
 </table></div>
 
-<p class="side">More rows get added as each pattern is taught: stack, binary search and the rest. Rows don't appear until their lesson exists.</p>
+<p class="side">More rows get added as each pattern is taught: binary search and the rest. Rows don't appear until their lesson exists.</p>
 <nav class="foot"><a href="../index.html">← DSA course</a><a href="../../python/reference/glossary.html">Glossary</a><a href="../../python/reference/toolkit.html">Toolkit sheet</a><a href="../log.md">Problem log</a></nav>
 </main></body></html>

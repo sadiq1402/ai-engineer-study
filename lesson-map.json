@@ -1,17 +1,6 @@
 {
-  "0-1-python-for-ai-engineering": [
-    ["python/lessons/0001-names-and-objects.html", "Python 0001 Names and objects"],
-    ["python/lessons/0002-mutability-and-aliasing.html", "Python 0002 Mutability and aliasing"],
-    ["python/lessons/0006-core-types.html", "Python 0006 Core types"],
-    ["python/lessons/0007-control-flow-and-comprehensions.html", "Python 0007 Control flow and comprehensions"],
-    ["python/lessons/0008-functions.html", "Python 0008 Functions"],
-    ["python/lessons/0009-scope-and-closures.html", "Python 0009 Scope and closures"]
-  ],
-  "week-1-groundwork": [
-    ["python/lessons/0003-big-o.html", "Big-O, time and space"],
-    ["python/lessons/0004-python-cost-model.html", "Python's cost model"],
-    ["python/lessons/0005-python-toolkit.html", "The Python toolkit"]
-  ],
+  "0-1-python-for-ai-engineering": [["python/lessons/0001-names-and-objects.html", "Python 0001 Names and objects"], ["python/lessons/0002-mutability-and-aliasing.html", "Python 0002 Mutability and aliasing"], ["python/lessons/0006-core-types.html", "Python 0006 Core types"], ["python/lessons/0007-control-flow-and-comprehensions.html", "Python 0007 Control flow and comprehensions"], ["python/lessons/0008-functions.html", "Python 0008 Functions"], ["python/lessons/0009-scope-and-closures.html", "Python 0009 Scope and closures"], ["python/lessons/0010-classes-and-dataclasses.html", "Python 0010 Classes and dataclasses"], ["python/lessons/0011-exceptions-and-context-managers.html", "Python 0011 Exceptions and context managers"]],
+  "week-1-groundwork": [["python/lessons/0003-big-o.html", "Big-O, time and space"], ["python/lessons/0004-python-cost-model.html", "Python's cost model"], ["python/lessons/0005-python-toolkit.html", "The Python toolkit"]],
   "arrays-hashing": [["dsa/lessons/0001-arrays-and-hashing.html", "DSA 01 Arrays and hashing"]],
   "two-pointers": [["dsa/lessons/0002-two-pointers.html", "DSA 02 Two pointers"]],
   "tlap-2": [["dsa/reading/0001-strategies-and-puzzles.html", "Reading 01 Strategies and puzzles"]],
@@ -32,5 +21,10 @@
   "7-1-why-evals": [["evals/lessons/0001-why-evals.html", "Evals 0001 Why evals"]],
   "7-2-methods": [["evals/lessons/0002-eval-methods-and-golden-sets.html", "Evals 0002 Methods and golden sets"]],
   "9-1-design-framework": [["design/lessons/0001-design-framework.html", "Design 0001 Design framework"]],
-  "10-1-what-llmops-adds": [["llmops/lessons/0001-what-llmops-adds.html", "LLMOps 0001 What LLMOps adds"]]
+  "classic-system-design": [["design/lessons/0002-classic-system-design.html", "Design 0002 Classic system design"]],
+  "10-1-what-llmops-adds": [["llmops/lessons/0001-what-llmops-adds.html", "LLMOps 0001 What LLMOps adds"]],
+  "0-4-data-and-persistence": [["python/lessons/0012-sql-and-relational-modelling.html", "Python 0012 SQL and relational modelling"], ["python/lessons/0013-postgres-from-fastapi.html", "Python 0013 Postgres from FastAPI"]],
+  "stack": [["dsa/lessons/0004-stack.html", "DSA 04 Stack"]],
+  "7-3-offline-vs-online": [["evals/lessons/0003-offline-vs-online.html", "Evals 0003 Offline vs online"]],
+  "10-2-getting-apps-production-ready": [["llmops/lessons/0002-production-ready-apps.html", "LLMOps 0002 Production-ready apps"]]
 }

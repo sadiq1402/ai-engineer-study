@@ -24,8 +24,8 @@ Treat as a beginner: never written Python, and don't assume any other programmin
 - [x] P6 Scope: LEGB, closures, `global`/`nonlocal` → lesson 0009
 - [ ] P7 The iteration protocol: iterables, iterators, generators, `yield` (streaming LLM output)
 - [ ] P8 The data model: dunder methods, how `len()`, `+`, `[]`, `in` work
-- [ ] P9 Classes: attributes, methods, `self`, MRO, dataclasses
-- [x] P10 Exceptions and context managers (`with`, `__enter__`/`__exit__`)
+- [x] P9 Classes: attributes, methods, `self`, MRO, dataclasses → lesson 0010
+- [x] P10 Exceptions and context managers (`with`, `__enter__`/`__exit__`) → lesson 0011
 - [x] P11 Modules, packages, imports, virtual environments, pip/uv
 - [x] P12 Type hints and Pydantic (structured LLM output)
 - [x] P13 Decorators

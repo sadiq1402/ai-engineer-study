@@ -1,0 +1,248 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Getting apps production-ready</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">LLMOps · Lesson 0002 · 10.2</div>
+<h1>Production-ready means config outside the code, versions pinned, and every trace able to answer "what produced this?"</h1>
+<p class="lede">Lesson <a href="0001-what-llmops-adds.html">0001</a> said a release is code plus prompts plus model version plus retrieval config plus index plus tools. This lesson makes that list operational in three habits you can apply to your FastAPI expense tracker this week and to your voice-agent eval harness later: keep configuration out of the code, pin the model and the dependencies so nothing changes unless you change it, and stamp every request with a request id, a prompt version and a model version so you can reconstruct what happened. Provider facts below were checked on 13 Dec 2026.</p>
+<div class="box win"><strong>Your win:</strong> given a config file, a model name or a log line, you can say what is wrong (a secret in code, a floating model name, a trace you cannot answer questions from). You can also write from a blank file a settings object read once at startup, and a trace record that carries a request id, prompt version and model id.</div>
+
+<h2>1 · Configuration lives outside the code</h2>
+<p><strong>Configuration</strong> (config) is any value that can differ between your laptop, a test run and production: a database address, an API key, which model to call, how many chunks to retrieve. The Twelve-Factor App, a widely used checklist for deployable services, defines config as "everything that is likely to vary between deploys" and asks for "strict separation of config from code". Its test: could the codebase "be made open source at any moment, without compromising any credentials"? It stores config in <strong>environment variables</strong>. <a href="https://12factor.net/config">[Source: 12factor.net, Config]</a> An environment variable is a named text value the operating system hands to a program when it starts, for example <code>APP_TOP_K=4</code>. Python reads them through <code>os.environ</code>, which behaves like a dict whose values are always strings.</p>
+<p>Two consequences matter for AI work. First, the model id and retrieval settings are config, so changing them is a release (lesson 0001) that you can make without editing code, and your eval run can record exactly which values it used. Second, a secret in source code is copied into every clone, every backup and all of git history, where deleting it later does not remove it.</p>
+
+<h3>A typed settings object, read once</h3>
+<p>Scattering <code>os.environ["APP_TOP_K"]</code> across files has two problems: a missing value only fails when that line finally runs (maybe mid-request), and everything is a string. The fix is one <strong>settings object</strong>, built once when the program starts, that converts every value to the right type and fails immediately if one is missing. Because it is built once and frozen, no code can change a setting halfway through a request. The cell uses a plain Python <code>dataclass</code> (a class that writes <code>__init__</code> and <code>__repr__</code> for you; <code>frozen=True</code> forbids changing fields afterwards). A normal dict stands in for <code>os.environ</code>. <code>field(repr=False)</code> keeps the key out of the printed form. Predict the three lines.</p>
+<div class="py box" data-py data-predict><textarea>from dataclasses import dataclass, field
+
+env = {"APP_MODEL": "model-x-2026-06", "APP_TOP_K": "4", "APP_API_KEY": "sk-demo-123"}
+
+@dataclass(frozen=True)
+class Settings:
+    model: str
+    top_k: int
+    api_key: str = field(repr=False)
+
+def load(env):
+    return Settings(model=env["APP_MODEL"], top_k=int(env["APP_TOP_K"]), api_key=env["APP_API_KEY"])
+
+s = load(env)
+print(s)
+print(type(env["APP_TOP_K"]).__name__, type(s.top_k).__name__)
+try:
+    s.top_k = 8
+except Exception as e:
+    print(type(e).__name__)</textarea></div>
+<p class="side">Separate lines with " / ". If <code>APP_TOP_K</code> were missing, <code>env["APP_TOP_K"]</code> would raise <code>KeyError</code> inside <code>load</code> at startup, which is the point: the app refuses to start instead of failing a customer later.</p>
+<p>In real projects people use the <code>pydantic-settings</code> package for this. Pydantic (a library that checks and converts data against type hints) is introduced properly later in the course, so read this as a preview, not something to master now. Its docs say <code>BaseSettings</code> reads environment variables, that <code>env_prefix</code> is added to each field name (a field <code>api_key</code> with prefix <code>APP_</code> reads <code>APP_API_KEY</code>), and that matching is case-insensitive by default. Environment variables take priority over values from a dotenv file (a text file of <code>NAME=value</code> lines, used on a laptop). <a href="https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/">[Source: pydantic-settings docs]</a> The same idea in that library (illustration only, not run in this page):</p>
+<pre>from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="APP_")
+
+    llm_model: str
+    top_k: int = 4
+    api_key: SecretStr
+
+settings = Settings()   # raises ValidationError at startup if APP_LLM_MODEL or APP_API_KEY is missing</pre>
+<p>I ran this in a scratch environment while writing: printing <code>settings</code> shows <code>api_key=SecretStr('**********')</code>, and a missing variable raises <code>ValidationError</code> naming each missing field. You hand-write your own version in the expense tracker; start with the plain dataclass above if you like, then switch.</p>
+
+<h3>Secrets: never in code, never in logs</h3>
+<p>A <strong>secret</strong> is any value that grants access: API keys, database passwords, tokens. Rules: they come only from the environment (or a secret store your host provides); a <code>.env</code> file for your laptop stays out of git, with a <code>.env.example</code> of fake values committed to show which names exist; and the settings object hides them when printed, as <code>repr=False</code> and <code>SecretStr</code> both do. Logs are the leak people forget: a line like <code>log.info("starting with %s", settings)</code> would print the key into a file that many people can read, and a trace or error report would carry it to a third party. Log which setting names are set, never their secret values. (That rule set is this course's reasoning, following the 12-factor test above.)</p>
+
+<h2>2 · Pin the model and the dependencies</h2>
+<h3>Model ids: pinned snapshot against moving alias</h3>
+<p>You met snapshot and alias in <a href="../../lessons/0010-model-landscape.html">LLM 0010</a>. Here is what each provider's own documentation says, as checked on 13 Dec 2026.</p>
+<table>
+<tr><th></th><th>Anthropic</th><th>OpenAI</th></tr>
+<tr><td><strong>Aliases and snapshots</strong></td><td>"Each Claude model ID identifies a pinned version of the model." Before the 4.6 generation, IDs carry a date (<code>claude-haiku-4-5-20251001</code>) and short aliases such as <code>claude-haiku-4-5</code> point to "the most recent dated snapshot". From 4.6 on, dateless IDs such as <code>claude-sonnet-4-6</code> are themselves the pinned snapshot, "not an alias". <a href="https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions">[Source: Model IDs and versioning]</a></td><td>The GPT-4o model page says "Snapshots let you lock in a specific version of the model so that performance and behavior remain consistent." <a href="https://developers.openai.com/api/docs/models/gpt-4o">[Source: GPT-4o model page]</a> The deprecations page lists alias-style and dated ids side by side (<code>gpt-5</code> and <code>gpt-5-2025-08-07</code>). I did not find OpenAI text on this page or the models page that says an alias moves, so that part is this course's reasoning from the snapshot sentence.</td></tr>
+<tr><td><strong>Notice before retirement</strong></td><td>"At least 60 days" for publicly released models; the page announces it and emails customers with active use. <a href="https://platform.claude.com/docs/en/about-claude/model-deprecations">[Source: Model deprecations]</a></td><td>At least 6 months for generally available models, at least 3 for specialised variants, and "much shorter" (such as 2 weeks) for previews. <a href="https://developers.openai.com/api/docs/deprecations">[Source: Deprecations]</a></td></tr>
+<tr><td><strong>When it ends</strong></td><td>Requests to a retired model fail; on the Claude API the Messages API returns a 404 <code>not_found_error</code>. Partner platforms (Amazon Bedrock, Google-managed) set their own schedules.</td><td>A <code>shutdown_date</code> field is exposed through the models endpoint, and the page suggests checking it in CI for your model and its replacement. <code>null</code> means no date announced.</td></tr>
+</table>
+<p>A live example from the Anthropic page: Claude Opus 4.5 (<code>claude-opus-4-5-20251101</code>) was announced on 23 Nov 2026 with retirement on 22 Jan 2027, and the page says the retirement includes the dateless <code>claude-opus-4-5</code> as well. Claude Sonnet 4.5 was retired on 30 Nov 2026 on Anthropic-operated platforms. So an alias does not protect you from retirement; it only moves behaviour under you in the meantime. Two honest caveats from the Anthropic page: weights are fixed for an ID, but "the serving infrastructure around the model can change", which can cause "minor differences in observable behavior". Pinning removes most change, not all, so you still run evals on a schedule.</p>
+<p>The rule for your code: the model id is a required config value with no default, it is a fixed id (never a "latest" name), and the id is written on every trace. When the notice arrives you change one value, run your eval set against the replacement, then ship.</p>
+
+<h3>Dependencies: a lock file freezes the versions</h3>
+<p>Your <code>pyproject.toml</code> says what you need, usually as ranges (<code>openai&gt;=1.0</code>). A range means "any version at or above", so tomorrow's install can pull a newer release than yesterday's. A <strong>lock file</strong> records the exact versions that were chosen. uv's docs describe <code>uv.lock</code> as recording "the exact resolved versions that are installed in the project environment", say it "should be checked into version control" and "should not be edited manually". <a href="https://docs.astral.sh/uv/concepts/projects/layout/">[Source: uv, project layout]</a> <code>uv lock</code> creates or refreshes it; upgrades are explicit (<code>uv lock --upgrade</code>, or <code>uv lock --upgrade-package NAME</code> for one); and the docs warn that uv "will not consider lockfiles outdated when new versions of packages are released". <a href="https://docs.astral.sh/uv/concepts/projects/sync/">[Source: uv, locking and syncing]</a></p>
+<p>The flag you want in CI and in a Dockerfile is <code>--locked</code>: "Requires that the lockfile is up-to-date. If the lockfile is missing or needs to be updated, uv will exit with an error." The alternative, <code>--frozen</code>, uses the lockfile "instead of checking if the lockfile is up-to-date". <a href="https://docs.astral.sh/uv/reference/cli/">[Source: uv CLI reference]</a> I read this wording under <code>uv run</code>; the same flag names exist on <code>uv sync</code>, so confirm the sync wording with <code>uv sync --help</code>.</p>
+<pre>uv lock                 # resolve and write uv.lock; commit it
+uv sync --locked        # install exactly the lock; fail if pyproject.toml and uv.lock disagree
+uv lock --upgrade-package openai   # change one version on purpose, then run your tests</pre>
+<p>Why a floating dependency can silently change behaviour: an SDK upgrade can change a default (a timeout, a retry count), rename a parameter, or change how a response is parsed, and your code, prompt and model id are all unchanged. That is a hidden release. With a lock file, a dependency change appears as a diff in <code>uv.lock</code> that you review, and your eval run records it. (The mechanism is this course's reasoning; the uv facts are quoted above.)</p>
+
+<h2>3 · Traceability: every answer can be traced back</h2>
+<p>A <strong>trace</strong> is the recorded path of one request through your system: the incoming call, each model call, each tool call, with timings. Lesson 0001 ended on "which of the six release parts would I need to see on a trace?". The minimum for a trace is three things.</p>
+<ul>
+<li><strong>Request id.</strong> A unique string created <em>once, at the edge</em>, meaning the first place the request enters your service (in FastAPI, a middleware that runs before your route code). It is then carried through every log line and every LLM call, usually in a request-scoped variable, and returned to the caller in a response header so a user report can quote it. If a client already sends an id header you may reuse it, but that is a convention to agree on, not a rule. If each function made its own id you could not join the lines together.</li>
+<li><strong>Prompt version.</strong> The version label of the prompt text that was sent (for example <code>support-v8</code>, from lesson 0001's manifest). Without it, "which prompt gave this answer?" cannot be answered after the prompt has been edited.</li>
+<li><strong>Model version.</strong> The pinned model id you asked for, and also the model the provider says answered if the response reports one. If the two differ, you want to see it.</li>
+</ul>
+<p>A request id is not an idempotency key from <a href="../../design/lessons/0002-classic-system-design.html">Design 0002</a>. The request id labels one attempt for debugging; an idempotency key is how the server recognises a retry of the same operation. A retry may deserve a new request id and the same idempotency key. (This distinction is this course's reasoning.)</p>
+<p>Prediction time. The same four requests were logged by an old version of the logging code (no metadata) and a new one. A customer says refunds are now quoted as "7 days" and the team wants to find which prompt did it. Predict the four lines.</p>
+<div class="py box" data-py data-predict><textarea>def record(request_id, answer, prompt_version=None, model=None):
+    r = {"request_id": request_id, "answer": answer}
+    if prompt_version:
+        r["prompt_version"] = prompt_version
+    if model:
+        r["model"] = model
+    return r
+
+logs = [
+    record("r1", "Refunds take 5 days."),
+    record("r2", "Refunds take 7 days."),
+    record("r3", "Refunds take 7 days.", "support-v8", "model-x-2026-06"),
+    record("r4", "Refunds take 5 days.", "support-v7", "model-x-2026-06"),
+]
+
+def which(request_id):
+    for r in logs:
+        if r["request_id"] == request_id:
+            return r.get("prompt_version", "unknown")
+
+bad = [r for r in logs if "7 days" in r["answer"]]
+print(which("r2"))
+print(which("r3"))
+print(len(bad))
+print(sorted({r.get("prompt_version", "unknown") for r in bad}))</textarea></div>
+<p class="side">Separate lines with " / ". <code>r.get(key, default)</code> returns the default instead of raising when the key is absent; <code>{...}</code> with a loop inside builds a set, which drops duplicates. Note what the result means: for <code>r2</code> you can never know, because that information was not written down when it happened. Logging it afterwards is too late.</p>
+<p>Now make a record complete. The trace dict below is missing a field and has an empty one. Edit it until the check prints empty lists, using plausible values (a pinned id, and a release such as a short git commit id).</p>
+<div class="py box" data-py data-expect="missing: []&#10;empty: []"><textarea>trace = {
+    "request_id": "req-0042",
+    "prompt_version": "support-v8",
+    "model": "",
+}
+required = ["request_id", "prompt_version", "model", "release"]
+missing = [k for k in required if k not in trace]
+empty = [k for k in required if k in trace and not trace[k]]
+print("missing:", missing)
+print("empty:", empty)</textarea></div>
+
+<h3>Attribute names: Langfuse and OpenTelemetry</h3>
+<p><strong>Langfuse</strong> is the tracing tool this plan uses (it is already part of your Phase 2 eval harness). Its Python SDK documents these fields. <code>metadata</code> attaches your own key-value pairs; values set through <code>propagate_attributes()</code> reach every observation inside the block, stored as strings, each value at most 200 characters as JSON, keys alphanumeric. <a href="https://langfuse.com/docs/observability/features/metadata">[Source: Langfuse metadata]</a> <code>session_id</code> groups traces (for example all turns of one call) and must be a short US-ASCII string under 200 characters. <a href="https://langfuse.com/docs/observability/features/sessions">[Source: Langfuse sessions]</a> <code>tags</code> categorise and filter traces; the docs suggest metadata for structured attributes. <a href="https://langfuse.com/docs/observability/features/tags">[Source: Langfuse tags]</a> <code>release</code> is "the overall version of your application" (a git hash is typical; set <code>LANGFUSE_RELEASE</code> in CI), while <code>version</code> tracks one component such as a prompt or chain. <a href="https://langfuse.com/docs/observability/features/releases-and-versioning">[Source: Langfuse releases and versioning]</a> A sketch of how they fit (illustration only; the docs show each argument separately, so combining them in one call is my assumption, and you should check the SDK version you install):</p>
+<pre>with propagate_attributes(
+    session_id=call_id,
+    version="support-v8",                      # the prompt version
+    tags=["eval"],
+    metadata={"request_id": rid, "model": settings.llm_model},
+):
+    ...   # observations created in here inherit all of it</pre>
+<p><strong>OpenTelemetry</strong> (OTel), the open standard for traces, has "semantic conventions" for generative-AI calls: agreed attribute names so different tools show the same fields. As of 13 Dec 2026 the GenAI span page and the client-inference page I read are marked <strong>Status: Development</strong>, which means not stable. <a href="https://github.com/open-telemetry/semantic-conventions-genai">[Source: OTel GenAI conventions repo]</a> The names I could confirm as <em>Development</em> (experimental): <code>gen_ai.operation.name</code>, <code>gen_ai.provider.name</code>, <code>gen_ai.request.model</code>, <code>gen_ai.response.model</code>, <code>gen_ai.response.id</code>, <code>gen_ai.conversation.id</code>, <code>gen_ai.usage.input_tokens</code>, and also <code>gen_ai.prompt.name</code> and <code>gen_ai.prompt.version</code>, the last two required only when a named prompt template with a version is used. <a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md">[Source: GenAI client inference spans]</a> In the pages I read, only general attributes such as <code>error.type</code>, <code>server.address</code> and <code>server.port</code> were marked Stable, and no <code>gen_ai.*</code> name was. Practical advice, this course's reasoning: use plain names in your own logs now (<code>request_id</code>, <code>prompt_version</code>, <code>model</code>), and map them to <code>gen_ai.*</code> names later if you export to an OTel backend, because experimental names can be renamed.</p>
+
+<h2>4 · Your two projects</h2>
+<table>
+<tr><th></th><th>Expense tracker (FastAPI, week 4)</th><th>Voice-agent eval harness (Phase 2)</th></tr>
+<tr><td><strong>Config</strong></td><td>Database URL, secrets, log level from environment variables, read into one settings object at startup. No default for secrets.</td><td>Model id, prompt version, judge model, dataset name from config, so a run is repeatable.</td></tr>
+<tr><td><strong>Pins</strong></td><td><code>uv.lock</code> committed; Docker or CI installs with <code>uv sync --locked</code>.</td><td>The same, plus the pinned model id recorded on each run. There is a model, so retirement dates apply.</td></tr>
+<tr><td><strong>Trace</strong></td><td>Middleware makes a request id; every log line is one JSON object containing it; error replies show it. No LLM yet, so prompt and model fields wait.</td><td>Langfuse trace per test call with <code>session_id</code>, <code>release</code> (git commit), prompt <code>version</code>, and request id and model id in metadata.</td></tr>
+</table>
+
+<h2>5 · Practice: spot the problem</h2>
+<p>Four short snippets. Pick the main problem in each, or "Nothing wrong". Model names are invented.</p>
+<div class="classify box" data-classify="[{&quot;title&quot;: &quot;Snippet 1 of 4&quot;, &quot;text&quot;: &quot;&lt;pre&gt;client = LLMClient(api_key=&amp;quot;sk-demo-1234&amp;quot;)\nreply = client.ask(question)&lt;/pre&gt;&quot;, &quot;qs&quot;: [{&quot;q&quot;: &quot;What is the main problem?&quot;, &quot;opts&quot;: [&quot;Secret in code&quot;, &quot;Floating model name&quot;, &quot;Missing trace metadata&quot;, &quot;Nothing wrong&quot;], &quot;answer&quot;: 0, &quot;why&quot;: &quot;A key written in source ends up in git history, backups and screenshots. Read it from an environment variable and keep it out of the repo.&quot;}]}, {&quot;title&quot;: &quot;Snippet 2 of 4&quot;, &quot;text&quot;: &quot;&lt;pre&gt;MODEL = &amp;quot;model-x-latest&amp;quot;   # invented name\nreply = client.ask(question, model=MODEL)&lt;/pre&gt;&quot;, &quot;qs&quot;: [{&quot;q&quot;: &quot;What is the main problem?&quot;, &quot;opts&quot;: [&quot;Secret in code&quot;, &quot;Floating model name&quot;, &quot;Missing trace metadata&quot;, &quot;Nothing wrong&quot;], &quot;answer&quot;: 1, &quot;why&quot;: &quot;A name ending in latest is a moving pointer, so behaviour can change with no deploy. Pin a dated or otherwise fixed id and keep it in config.&quot;}]}, {&quot;title&quot;: &quot;Snippet 3 of 4&quot;, &quot;text&quot;: &quot;&lt;pre&gt;log.info(&amp;quot;answered&amp;quot;, extra={&amp;quot;answer&amp;quot;: text})&lt;/pre&gt;&quot;, &quot;qs&quot;: [{&quot;q&quot;: &quot;What is the main problem?&quot;, &quot;opts&quot;: [&quot;Secret in code&quot;, &quot;Floating model name&quot;, &quot;Missing trace metadata&quot;, &quot;Nothing wrong&quot;], &quot;answer&quot;: 2, &quot;why&quot;: &quot;Nothing links this line to a request, a prompt version or a model id, so a bad answer cannot be traced back to what produced it.&quot;}]}, {&quot;title&quot;: &quot;Snippet 4 of 4&quot;, &quot;text&quot;: &quot;&lt;pre&gt;s = Settings()   # reads APP_* variables once, at startup\nlog.info(&amp;quot;answered&amp;quot;, extra={&amp;quot;request_id&amp;quot;: rid,\n    &amp;quot;prompt_version&amp;quot;: s.prompt_version, &amp;quot;model&amp;quot;: s.llm_model})&lt;/pre&gt;&quot;, &quot;qs&quot;: [{&quot;q&quot;: &quot;What is the main problem?&quot;, &quot;opts&quot;: [&quot;Secret in code&quot;, &quot;Floating model name&quot;, &quot;Missing trace metadata&quot;, &quot;Nothing wrong&quot;], &quot;answer&quot;: 3, &quot;why&quot;: &quot;Settings come from the environment, the model id is a config value, and the line carries the request id, prompt version and model. Nothing to fix here.&quot;}]}]"></div>
+
+<h3>Production-ready checklist for the expense tracker</h3>
+<p>Tick items as you build them (your ticks are saved in this browser). Select the text below the list to copy it into your project notes. The items are this course's checklist, built from the sources above.</p>
+<ul class="plan" data-plan="llmops-0002-expense">
+<li><input type="checkbox" data-k="a"><span>One settings object, built once at startup from environment variables, with typed fields</span></li>
+<li><input type="checkbox" data-k="b"><span>Missing required value stops the app at startup with a clear error</span></li>
+<li><input type="checkbox" data-k="c"><span>No secret in the repo or its history; <code>.env</code> ignored by git, <code>.env.example</code> committed with fake values</span></li>
+<li><input type="checkbox" data-k="d"><span>Printing or logging the settings object never shows a secret</span></li>
+<li><input type="checkbox" data-k="e"><span><code>uv.lock</code> committed; Docker and CI install with <code>uv sync --locked</code></span></li>
+<li><input type="checkbox" data-k="f"><span>Request id created once in middleware and returned in a response header</span></li>
+<li><input type="checkbox" data-k="g"><span>Every log line is structured (one JSON object) and includes the request id</span></li>
+<li><input type="checkbox" data-k="h"><span>Error responses and logged errors include the request id</span></li>
+<li><input type="checkbox" data-k="i"><span>Startup log line records the release (git commit) and the config names that are set</span></li>
+<li><input type="checkbox" data-k="j"><span>README explains how to find every log line for one request id</span></li>
+</ul>
+<p class="progress" data-progress="llmops-0002-expense"></p>
+<pre>[ ] settings object read once at startup, typed
+[ ] missing required value fails at startup
+[ ] no secrets in repo; .env ignored; .env.example committed
+[ ] settings never printed with secrets
+[ ] uv.lock committed; uv sync --locked in Docker and CI
+[ ] request id made once in middleware, returned in header
+[ ] structured JSON logs with request id on every line
+[ ] errors carry the request id
+[ ] release (git commit) logged at startup
+[ ] README: how to find all logs for one request id</pre>
+
+<h2>6 · Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. Which value belongs in an environment variable, not in source code?</p>
+<label>The sorting algorithm used</label>
+<label>The unit test names</label>
+<label>The provider API key</label>
+<label>The class inheritance order</label>
+<div class="why">Config is whatever varies between deploys, and secrets must stay out of the codebase. Algorithms and test names are code.</div></div>
+
+<div class="q" data-answer="0"><p>2. Why build one settings object at startup?</p>
+<label>Missing values fail at startup</label>
+<label>Every request reads values faster</label>
+<label>Variables get encrypted at rest</label>
+<label>Hints rewrite values into strings</label>
+<div class="why">Reading once converts types and fails early, before any customer is served. Environment values are strings and are not encrypted by this.</div></div>
+
+<div class="q" data-answer="3"><p>3. What does Anthropic's documentation say about <code>claude-sonnet-4-6</code>?</p>
+<label>An alias moving to newer weights</label>
+<label>A pointer to the best model</label>
+<label>A label reset every calendar month</label>
+<label>A pinned snapshot with fixed weights</label>
+<div class="why">From the 4.6 generation on, a dateless id is itself the pinned snapshot. Serving infrastructure can still change slightly, so keep running evals.</div></div>
+
+<div class="q" data-answer="1"><p>4. When does <code>uv sync --locked</code> fail?</p>
+<label>A newer release is published</label>
+<label>The lockfile disagrees with pyproject</label>
+<label>The virtual environment is empty</label>
+<label>The unit tests are failing</label>
+<div class="why">The flag requires an up-to-date lockfile and errors otherwise. A new release does not make a lockfile outdated, and tests are a separate step.</div></div>
+
+<div class="q" data-answer="2"><p>5. Where should a request id be created?</p>
+<label>In each function separately</label>
+<label>Inside every log call</label>
+<label>Once, where requests arrive</label>
+<label>After the model replies</label>
+<div class="why">One id made at the edge and carried along lets you join every log line and model call for that request. Separate ids cannot be joined.</div></div>
+
+<div class="q" data-answer="3"><p>6. In Langfuse, what does <code>release</code> identify?</p>
+<label>One prompt's own wording only</label>
+<label>One single user's whole conversation</label>
+<label>A filter label for dashboards</label>
+<label>The whole deployed application build</label>
+<div class="why">Release is the overall application version, such as a git commit. Version tracks one component like a prompt, and session groups a conversation.</div></div>
+
+<h2>Spaced review · from LLMOps 0001, Design 0001, Design 0002 and LLM 0010</h2>
+<div class="q" data-answer="1"><p>LLMOps 0001 · You change retrieval top-k from 4 to 8 in a config file with no code change. What now?</p>
+<label>Ship it, since nothing behavioural changed</label>
+<label>Run the eval set before shipping</label>
+<label>Wait for the next code release</label>
+<label>Rewrite the whole retrieval function first</label>
+<div class="why">Top-k is part of the release because it changes cost, latency and which text the model sees. Configuration changes get the same evaluation gate as code.</div></div>
+
+<div class="q" data-answer="0"><p>Design 0001 · Which step opens the seven-step answer shape?</p>
+<label>Requirements and the numbers given</label>
+<label>Data model and key entities</label>
+<label>Deep dive on riskiest part</label>
+<label>Estimates of tokens and cost</label>
+<div class="why">Requirements come first, then estimates, API and data model. You cannot size or design before you know what the system must do.</div></div>
+
+<div class="q" data-answer="2"><p>Design 0002 · A queue can deliver the same message twice. What makes the consumer safe?</p>
+<label>A larger visibility timeout</label>
+<label>A faster consumer process</label>
+<label>An idempotency key check</label>
+<label>A random request id</label>
+<div class="why">At-least-once delivery means duplicates, so the consumer must recognise a repeat and not redo the effect. A request id labels attempts for debugging and does not do this.</div></div>
+
+<div class="q" data-answer="3"><p>LLM 0010 · A model retires on the vendor's own API. Your deployment runs through a cloud platform. What should you do?</p>
+<label>Assume the same date applies</label>
+<label>Assume nothing at all changes</label>
+<label>Assume the platform retires first</label>
+<label>Check that platform's own schedule</label>
+<div class="why">Anthropic's page says Amazon Bedrock and Google-managed deployments set their own retirement schedules, so dates can differ from the vendor's API.</div></div>
+
+<h2>Done bar</h2>
+<div class="box"><strong>Done when you can, without notes:</strong> say why config is separate from code and what the 12-factor test for it is; write a frozen settings dataclass that reads a dict of strings, converts types and hides the secret in its printout; explain alias against snapshot with each provider's notice period and the date you checked; run <code>uv lock</code> and <code>uv sync --locked</code> in a scratch project and say what each does; and write a trace record with request id, prompt version, model id and release, then answer "which prompt version produced this?" from a list of them.</div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> <a href="https://12factor.net/config">The Twelve-Factor App, III. Config</a> is one short page. Then skim Langfuse's <a href="https://langfuse.com/docs/observability/features/releases-and-versioning">releases and versioning</a> page and OpenTelemetry's <a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md">GenAI client inference conventions</a> for the field names.</div>
+<div class="box"><strong>Real-world task (hand-written by you, about 40 min):</strong> in your expense tracker, write the settings object (plain dataclass or <code>pydantic-settings</code>), add a <code>.env.example</code>, and run <code>uv lock</code> then <code>uv sync --locked</code> from a fresh clone in a temp folder. Then write down, in a short note, which of the checklist items you can already tick and your plan for request-id middleware and JSON logs. Write all the code yourself; send me the note and I will review it.</div>
+<p class="side">Questions, such as "why not just use a config file?" or "should the request id be a UUID?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0001-what-llmops-adds.html">← LLMOps 0001 What LLMOps adds</a></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/classify.js"></script><script src="../../assets/checklist.js"></script><script src="../../assets/quiz.js"></script></body></html>

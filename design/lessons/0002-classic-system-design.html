@@ -1,0 +1,288 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Classic System Design</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Design · Lesson 0002 · Classic system design</div>
+<h1>The parts every design is built from: scale out, cache, queue, limit, and expect duplicates</h1>
+<p class="lede">Lesson <a href="0001-design-framework.html">0001</a> gave you the order of a design answer. This lesson gives you the parts that go in the boxes. They are the same parts in a URL shortener, a chat system and a document Q&amp;A assistant: stateless servers behind a load balancer, caches, queues, a database chosen for its access pattern, limits on traffic, and the habit of assuming every message can arrive twice. Each part is taught with the question an interviewer asks about it and the trade-off you state.</p>
+<div class="box win"><strong>Your win:</strong> given a system sketch, you can say which part solves which problem (scale, repeated reads, slow work, overload, duplicates), size it on the back of an envelope, and name its price. You can write a token bucket, a cache-aside lookup and an idempotent consumer from a blank file, and you can tell "when and why" for replicas and shards in two sentences each.</div>
+
+<div class="box"><strong>How to use this (weeks 3 to 6, one hour a week):</strong> the lesson is built for four sittings. Sitting 1: sections 1 and 2. Sitting 2: sections 3 and 4. Sitting 3: sections 5 and 6. Sitting 4: sections 7 and 8, then the timed practice. Each sitting ends with the quiz questions for its sections. <strong>Sources:</strong> every claim below was checked against the page linked beside it on 8 Dec 2026. Where a point is this course's own reasoning and no source was found, it says so. Prices, limits and model names change; look them up again before you use them in a real estimate.</div>
+
+<p><strong>The running example</strong> is a document Q&amp;A assistant: users upload PDFs, ask questions, and get a streamed answer with citations. It is a typical AI-engineer system and it needs every part below.</p>
+
+<h2>1 · Scaling out: load balancer, stateless servers, stateful stores</h2>
+<p>You can make one server bigger (vertical scaling) or run more servers (horizontal scaling). The Twelve-Factor App states why the second one works only if servers keep nothing important: its processes are "stateless and share-nothing", any data that must persist goes in "a stateful backing service, typically a database", and the app "never assumes that anything cached in memory or on disk will be available on a future request" because the next request will probably reach a different process. It also says "an individual VM can only grow so large (vertical scale)", so the app must span many machines. <a href="https://12factor.net/processes">[12factor: Processes]</a> <a href="https://12factor.net/concurrency">[12factor: Concurrency]</a> The same page calls sticky sessions, where a user is pinned to one process holding their data, a violation, and suggests a store with expiry such as Redis for session data.</p>
+<p>A load balancer is the box that makes the many servers look like one. AWS's description: it "automatically distributes your incoming traffic across multiple targets", watches their health and "routes traffic only to the healthy targets". Its default routing is round robin, and you can choose least outstanding requests instead. A removed target enters a "draining" state until its in-flight requests finish. <a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html">[AWS ALB intro]</a> <a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html">[AWS target groups]</a> Hello Interview adds the two layers to know: a layer 7 balancer "can route based on the actual HTTP request content", while layer 4 "work[s] at the TCP level and [is] faster but dumber". <a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/core-concepts">[Hello Interview: Core concepts]</a></p>
+<table>
+<tr><th>Piece</th><th>Rule</th><th>In the Q&amp;A assistant</th></tr>
+<tr><td>API servers</td><td>Stateless. Any server can serve any request.</td><td>Chat history is read from a database by conversation id, not held in a server's memory.</td></tr>
+<tr><td>Stateful stores</td><td>Few, deliberate, replicated. They are where scaling gets hard.</td><td>Postgres for users, chats and file metadata; object storage for the PDFs; a vector index for chunks.</td></tr>
+<tr><td>Load balancer</td><td>Health checks plus a routing rule.</td><td>One rule for <code>/ask</code> and one for <code>/upload</code>, so uploads can run on separate servers.</td></tr>
+</table>
+<p class="side">This course's reasoning, not from the sources: an LLM request holds a connection open for seconds while it streams. That makes draining on deploy matter more for an AI service than for one that answers in 20 ms, and it makes "requests in flight" (section 5) the number that decides how many servers you need.</p>
+<p>Do not scale out before the maths says so. Hello Interview's numbers page notes that "many applications that once required distributed systems can now run on a single machine", and lists single AWS instances with up to 24 TB of memory. <a href="https://www.hellointerview.com/learn/system-design/core-concepts/numbers-to-know">[Hello Interview: Numbers to know, free preview]</a> The interview habit is: state the number, then say what it does or does not force.</p>
+
+<h2>2 · Caching layers, queues and async jobs</h2>
+<p><strong>Caching.</strong> Keep a copy of data somewhere faster. Hello Interview's rule: "the pattern you'll use 90% of the time is cache-aside with Redis", and "a common mistake is caching everything". Its illustrative figures are about 1 ms for a Redis hit against 20 to 50 ms for a typical database query. <a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/core-concepts">[Hello Interview: Core concepts]</a> The four terms:</p>
+<table>
+<tr><th>Term</th><th>What happens</th><th>Price</th></tr>
+<tr><td>Cache-aside (lazy loading)</td><td>Read the cache; on a miss read the database, then write the result to the cache.</td><td>A miss costs three trips, and data can go stale because nothing updates the cache when the database changes. <a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html">[AWS ElastiCache]</a></td></tr>
+<tr><td>Write-through</td><td>A write finishes only after both the cache and the database are updated.</td><td>Slower writes, and a failure in one store can leave them different. <a href="https://www.hellointerview.com/learn/system-design/core-concepts/caching">[Hello Interview: Caching]</a></td></tr>
+<tr><td>Write-behind</td><td>Write to the cache, update the database later in the background.</td><td>Data is lost if the cache crashes before it flushes. <a href="https://www.hellointerview.com/learn/system-design/core-concepts/caching">[same]</a></td></tr>
+<tr><td>TTL</td><td>Each key expires after a set time.</td><td>Bounds staleness but "doesn't guarantee that a value isn't stale". Example TTLs on the Hello Interview page: 60 seconds for a feed, 10 minutes for profiles.</td></tr>
+</table>
+<p>The failure to name is the stampede: when a popular entry expires, many requests miss at once and all hit the database. Hello Interview calls request coalescing (one request rebuilds, the rest wait) the most effective fix. <a href="https://www.hellointerview.com/learn/system-design/core-concepts/caching">[Hello Interview: Caching]</a> Predict what this lookup does to the database. The function <code>get</code> is cache-aside in six lines.</p>
+<div class="py box" data-py data-predict><textarea>db_reads = 0
+cache = {}
+
+def db_get(key):
+    global db_reads
+    db_reads += 1
+    return key.upper()
+
+def get(key):
+    if key not in cache:
+        cache[key] = db_get(key)
+    return cache[key]
+
+for k in ["a", "b", "a", "a", "b", "c", "a"]:
+    get(k)
+print(db_reads, len(cache))</textarea></div>
+<p class="side">Separate lines with " / ". This prints one line, for example <code>5 2</code>. Seven reads, but only misses reach the database. Then ask yourself what this code has no answer for: when the database value changes, and what happens when many callers miss on the same key together.</p>
+<p><strong>Caching in an LLM system.</strong> Anthropic's prompt caching reuses a prefix of the prompt ("tools, system, and messages in that order"). The default lifetime is 5 minutes (a 1-hour option exists), a hit needs 100 percent identical prompt segments, and a cache entry only becomes available after the first response starts, so parallel requests do not share a half-written cache. Cache reads cost a fraction of the base input price (0.1 times on most models; some models differ, so read the page), and writes cost 1.25 times for the 5-minute option. <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">[Anthropic: Prompt caching]</a> <a href="https://platform.claude.com/docs/en/about-claude/pricing">[Anthropic: Pricing]</a> A cache for the Q&amp;A assistant has three places: the model's prompt prefix (the long system prompt), your own cache of retrieval results, and a cache of finished answers. Lesson 0001 cited Chip Huyen on why semantic answer caching is a late addition, not a first move. Cache the cheap, safe layer first.</p>
+
+<p><strong>Queues and async jobs.</strong> Some work is too slow to do while the user waits. Uploading a 200-page PDF means extracting text, chunking, embedding and indexing: tens of seconds or more. The pattern: the API stores the file, puts a job on a queue, and returns at once. HTTP has a status for this: 202 "indicates that a request has been accepted for processing, but processing has not been completed or may not have started", and MDN's example body carries a task id and a status URL the client can check. <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/202">[MDN: 202 Accepted]</a> A worker pool pulls jobs off the queue at its own speed. AWS lists "decoupling live user requests from intensive background work" as a use of standard queues. <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html">[AWS SQS standard queues]</a></p>
+<p>Four SQS facts you can state with the numbers. A received message becomes invisible for the visibility timeout (default 30 seconds, maximum 12 hours) and "becomes visible again" if you do not delete it. <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html">[AWS SQS limits]</a> <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html">[visibility timeout]</a> A message that fails <code>maxReceiveCount</code> times moves to a dead-letter queue, and for a standard queue that queue's retention must be longer than the source queue's, because expiry counts from the original enqueue time. <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html">[AWS: dead-letter queues]</a> Messages are kept 4 days by default and at most 14. Long polling waits up to 20 seconds and queries all servers instead of a sample. <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html">[AWS: polling]</a> For LLM work that nobody waits on (bulk summaries, re-embedding), Anthropic's Batch API charges half price and expires a batch after 24 hours, though most finish within an hour. <a href="https://platform.claude.com/docs/en/build-with-claude/batch-processing">[Anthropic: Batch processing]</a></p>
+<p>The price of a queue: the user now has a "pending" state to design, you must monitor queue depth and age, and work can run more than once (section 7).</p>
+
+<h2>3 · Choosing a database: SQL, NoSQL and vector stores; indexes; read replicas</h2>
+<p>Hello Interview's advice is calmer than most blog posts: "most interviewers don't need an explicit comparison of SQL and NoSQL databases", the two are "highly overlapping", and "relational databases, used correctly, perform and scale incredibly well". For product-style questions it recommends picking a relational database, and Postgres by name. <a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/key-technologies">[Hello Interview: Key technologies]</a> Choose by access pattern, not by fashion:</p>
+<table>
+<tr><th>If the system needs</th><th>Reach for</th><th>Evidence and price</th></tr>
+<tr><td>Joins, transactions, flexible queries</td><td>Relational (Postgres)</td><td>The default. The price is that scaling writes across machines is harder (section 6).</td></tr>
+<tr><td>Lookups by key at huge scale, simple access patterns</td><td>Key-value or document store (DynamoDB)</td><td>AWS: single-digit millisecond performance and both key-value and document models, but "DynamoDB doesn't support a JOIN operator", so you denormalise. <a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html">[AWS DynamoDB intro]</a></td></tr>
+<tr><td>Heavy writes with clear access patterns</td><td>Wide-column (Cassandra)</td><td>Hello Interview: it "succeeds when you have several clear access patterns" and "isn't good for designs that prioritize strict consistency". <a href="https://www.hellointerview.com/learn/system-design/deep-dives/cassandra">[Hello Interview: Cassandra]</a></td></tr>
+<tr><td>Find the nearest vectors to a query embedding</td><td>pgvector in Postgres, or a dedicated vector database</td><td>See below.</td></tr>
+</table>
+<p><strong>Vector stores.</strong> pgvector does exact nearest-neighbour search by default, which gives perfect recall, and offers approximate indexes (HNSW and IVFFlat) that trade some recall for speed. Its README says HNSW has a better speed-recall trade-off but slower builds and more memory. It supports cosine distance with the <code>&lt;=&gt;</code> operator and up to 16,000 dimensions per vector (an index can cover up to 2,000 for the standard type). <a href="https://github.com/pgvector/pgvector">[pgvector README]</a> Dedicated systems such as Qdrant add collections of "points" with attached payload metadata and payload indexes for filtering, and Pinecone divides an index into namespaces. <a href="https://qdrant.tech/documentation/overview/">[Qdrant overview]</a> <a href="https://docs.pinecone.io/guides/get-started/concepts">[Pinecone concepts]</a> None of the pages I read says when to pick one over the other. This course's own rule, which you should test rather than trust: start in the Postgres you already run, because the corpus in lesson 0001 was 55 MB, and move to a dedicated store when you measure a problem in recall, filter speed or index build time that tuning cannot fix.</p>
+<p><strong>Indexes.</strong> Without one, the database reads "the entire test1 table, row by row". With one it walks "a few levels deep into a search tree". Postgres uses B-tree by default. The price is on writes: "the system has to keep it synchronized with the table", and indexes "seldom or never used in queries should be removed". <a href="https://www.postgresql.org/docs/current/indexes-intro.html">[PostgreSQL: Indexes]</a> <a href="https://www.hellointerview.com/learn/system-design/deep-dives/postgres">[Hello Interview: Postgres]</a> Hello Interview calls "add an index for every column" a common interview trap. You check with <code>EXPLAIN</code>: in the Postgres manual's example a full scan of 10,000 rows has estimated cost 445.00, the indexed single-row lookup 8.30, and a broad condition (<code>unique1 &lt; 7000</code>) goes back to a full scan because an index no longer helps. <a href="https://www.postgresql.org/docs/current/using-explain.html">[PostgreSQL: EXPLAIN]</a> Index the columns you filter or join on, and say which query each index serves.</p>
+<p><strong>Read replicas.</strong> A read replica is "a read-only copy of a DB instance", and RDS copies changes to it asynchronously. The consequences: reads scale, a replica can be promoted after a failure, and its data "might be stale". A Multi-AZ standby is synchronous but "can't serve read traffic". <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html">[AWS RDS read replicas]</a> The Postgres manual says why synchronous is not the default answer: a transaction is not committed until all servers have it, and over a slow network that "might cut performance by more than half"; asynchronous risks lost transactions on failover. <a href="https://www.postgresql.org/docs/current/high-availability.html">[PostgreSQL: High availability]</a> Say the trade in one line: replicas buy read capacity and cost freshness.</p>
+
+<h2>4 · Rate limiting, backpressure and idempotency</h2>
+<p>Three ideas that all answer "what if there is too much, or it happens twice?".</p>
+<p><strong>Rate limiting.</strong> A token bucket "is a container that has pre-defined capacity": tokens are added at a set rate, each request takes one, and a request is dropped when the bucket is empty. Fixed-window counters allow bursts at window edges, and a sliding-window log is exact but stores a timestamp per request. The usual response is HTTP 429. <a href="https://bytebytego.com/courses/system-design-interview/design-a-rate-limiter">[ByteByteGo: Design a rate limiter]</a> You meet it from both sides. You limit your own users to protect the service and be fair. Your model provider limits you: Anthropic measures requests per minute, input tokens per minute and output tokens per minute per model class, uses a token bucket that refills continuously, may enforce "60 requests per minute" as one per second (so short bursts fail), sends a <code>retry-after</code> header on rate-limit 429s (not on the spend-cap one), and counts only uncached input tokens toward the input limit. <a href="https://platform.claude.com/docs/en/api/rate-limits">[Anthropic: Rate limits]</a> Write the bucket and predict it:</p>
+<div class="py box" data-py data-predict><textarea>state = {"tokens": 3, "last": 0}
+capacity = 3
+refill_per_s = 1
+
+def allow(now):
+    gained = (now - state["last"]) * refill_per_s
+    state["tokens"] = min(capacity, state["tokens"] + gained)
+    state["last"] = now
+    if state["tokens"] >= 1:
+        state["tokens"] -= 1
+        return True
+    return False
+
+arrivals = [0, 0, 0, 0, 1, 1, 5]
+print([allow(t) for t in arrivals])</textarea></div>
+<p class="side">The list has seven values, each <code>True</code> or <code>False</code>. Predict it by tracking the token count by hand. Then ask what a bucket with capacity 3 allows that "3 requests per second, strictly" does not.</p>
+<p><strong>Backpressure and load shedding.</strong> This course uses "backpressure" for any way a slow consumer tells a fast producer to slow down, instead of letting work pile up without limit: a bounded queue that refuses new jobs, a 429 with <code>retry-after</code>, a client that waits. I did not find a primary source that defines the word, so treat that definition as this course's. The Amazon Builders' Library gives the evidence for why it matters. When overloaded, a server should "start rejecting excess requests" so the requests it accepts are still served; it defines goodput as the part of throughput handled without errors and fast enough to be useful, warns that once median latency reaches the client timeout "about 50% of requests" time out, and separates shedding (protect the server) from throttling (fairness between clients). <a href="https://builder.aws.com/content/3Eun1EEyX6p2e3VYNyRLSJzLuMV/using-load-shedding-to-avoid-overload">[AWS: Using load shedding to avoid overload]</a> The same library explains why retries are dangerous: they are "selfish", they multiply across layers (a five-deep stack with three retries per layer can raise load on the bottom service 243 times, so retry at one point), and jitter, randomness in the wait, spreads retries out so they do not arrive together. <a href="https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter">[AWS: Timeouts, retries and backoff with jitter]</a></p>
+<p><strong>Idempotency.</strong> An operation is idempotent if it "can be retransmitted or retried with no additional side effects". <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">[AWS: Making retries safe with idempotent APIs]</a> Retrying is only safe for APIs that are: "APIs with side effects aren't safe to retry unless they provide idempotency". <a href="https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter">[AWS: Timeouts, retries and backoff]</a> The standard tool is the idempotency key: the client sends a unique key, and the server "uses [it] to recognize subsequent retries of the same request". Stripe returns the saved result for a repeated key (even a saved 500), errors if the same key arrives with different parameters, accepts keys up to 255 characters, and may prune keys after at least 24 hours. <a href="https://docs.stripe.com/api/idempotent_requests">[Stripe: Idempotent requests]</a> In an AI system the model call is not idempotent (the same prompt can give different text), but the actions around it must be. Attach a key to a tool call that sends an email or issues a refund, so a retried agent step does not do it twice. That application is this course's reasoning, built on the two sources.</p>
+
+<h2>5 · Back-of-envelope estimates, with tokens</h2>
+<p>Lesson 0001 gave the method. Here are the numbers to keep in your head and two additions for LLM systems. ByteByteGo: a day is 24 × 3,600 = 86,400 seconds, and it takes peak load as twice the average (an assumption you state; this course used 3 times for a bursty tool). Its latency table is from 2010 and it says some entries are outdated. <a href="https://bytebytego.com/courses/system-design-interview/back-of-the-envelope-estimation">[ByteByteGo: Back-of-the-envelope estimation]</a> Treat these as orders of magnitude:</p>
+<table>
+<tr><th>Operation</th><th>About</th><th>Source</th></tr>
+<tr><td>Main memory reference</td><td>100 ns</td><td>ByteByteGo, 2010 table</td></tr>
+<tr><td>Round trip inside a datacenter</td><td>500 µs</td><td>ByteByteGo, 2010 table</td></tr>
+<tr><td>Network: same zone, across zones, across regions</td><td>under 1 ms, 1 to 2 ms, 50 to 150 ms</td><td><a href="https://www.hellointerview.com/learn/system-design/core-concepts/numbers-to-know">Hello Interview</a></td></tr>
+<tr><td>Frontier LLM: first token, 100-token reply, 100,000-token prompt with no cache</td><td>about 1 s, 3 s, 10 s</td><td><a href="https://gist.github.com/jboner/2841832">Latency gist, 2026 rows</a>. Community-contributed rough figures, not measurements.</td></tr>
+</table>
+<p>The two LLM additions. First, <strong>requests in flight</strong> = arrival rate × time in system, which is Little's Law (L = λW). Marc Brooker says it "directly measures consumption of resources like threads, memory, connections, file handles". <a href="https://brooker.co.za/blog/2018/06/20/littles-law.html">[Brooker: Little's Law]</a> At 10 requests a second and 8 seconds each, you hold 80 open connections, and that sets your server count and your provider concurrency. Second, <strong>token counts are model-dependent</strong>: Anthropic's pricing page says its newer tokenizer produces "approximately 30%" more tokens for the same text, so redo the estimate when you change models. Cached input counts differently for limits and for cost. Run the estimator, then change <code>cached_share</code> to 0.6 and compare. The prices and limit are placeholders; the cache read multiplier is the 0.1 that Anthropic lists for most models, and the cache-write premium is ignored to keep it short.</p>
+<div class="py box" data-py><textarea># every number is an assumption: replace with your own
+users_per_day = 20000
+questions_per_user = 6
+busy_hours = 10
+peak_factor = 3
+
+input_tokens = 3000
+output_tokens = 400
+seconds_per_request = 8
+cached_share = 0.0
+cache_read_multiplier = 0.1
+
+price_in_per_m = 1.00
+price_out_per_m = 5.00
+plan_input_tokens_per_min = 2000000
+
+requests_per_day = users_per_day * questions_per_user
+avg_rps = requests_per_day / (busy_hours * 3600)
+peak_rps = avg_rps * peak_factor
+in_flight = peak_rps * seconds_per_request
+
+# only uncached input counts against the limit and is billed at the full price
+fresh_in = input_tokens * (1 - cached_share)
+billed_in = fresh_in + input_tokens * cached_share * cache_read_multiplier
+peak_in_per_min = peak_rps * fresh_in * 60
+cost_per_request = (billed_in * price_in_per_m + output_tokens * price_out_per_m) / 1000000
+cost_per_day = requests_per_day * cost_per_request
+
+print(f"requests per day    {requests_per_day:,}")
+print(f"avg / peak RPS      {avg_rps:.2f} / {peak_rps:.2f}")
+print(f"requests in flight  {in_flight:.0f}")
+print(f"peak input per min  {peak_in_per_min:,.0f} ({peak_in_per_min / plan_input_tokens_per_min:.0%} of the plan limit)")
+print(f"cost per day        ${cost_per_day:,.2f}")</textarea></div>
+<p class="side">With the starting inputs it prints 120,000 requests a day, 3.33 average and 10.00 peak requests per second, 80 in flight, peak input of 1,800,000 tokens a minute (90 percent of the placeholder limit) and $600.00 a day. With <code>cached_share = 0.6</code> the limit use falls to 36 percent and the cost to $405.60. What the numbers tell the design: one provider plan is close to its limit at peak, so you need queueing or a higher tier, and the biggest lever on both cost and limit is how much of the prompt you can cache.</p>
+
+<h2>6 · Consistency vs availability; replication and sharding, when and why</h2>
+<p><strong>Consistency.</strong> After a write, does every reader see it at once? Hello Interview's CAP page says partition tolerance "is a must" in a distributed system, so CAP "really boils down to a single choice": while the network is split, serve possibly stale data (availability) or refuse (consistency). Its test question is the one to ask: "Would it be catastrophic if users briefly saw inconsistent data?" Its own example: "seeing a stale name is better than seeing no name at all". <a href="https://www.hellointerview.com/learn/system-design/core-concepts/cap-theorem">[Hello Interview: CAP theorem]</a> Eventual consistency means the data "will become consistent over time but may temporarily have inconsistencies". Real databases let you choose per operation. DynamoDB reads are eventually consistent by default, a read can ask for strong consistency, and eventually consistent reads cost half as much. <a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html">[AWS DynamoDB read consistency]</a> Sort features by the cost of a stale read, not by gut feel: a like count can lag; the last seat on a flight or an account balance cannot.</p>
+<p><strong>Replication, when and why.</strong> Why: more read capacity and a copy to promote when the primary dies. When: reads are the bottleneck, or you need a failover. Price: replica lag (section 3). Hello Interview's warning is that "a well-tuned single database with read replicas can handle way more than most candidates think", so reach for it before sharding.</p>
+<p><strong>Sharding, when and why.</strong> Sharding splits data across machines, each holding a slice chosen by a shard key. Why: one machine can no longer hold the data or take the writes. When: after the capacity maths, not before. Hello Interview says "the biggest mistake with sharding is doing it too early", and puts the need for it at "tens or hundreds of terabytes" for a single Postgres. <a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/core-concepts">[Hello Interview: Core concepts]</a> The price: a bad shard key. A good one "distributes data evenly, aligns with your query patterns, and scales as your system grows"; a boolean key allows two shards at most; a hot key "negates the main benefit of sharding". <a href="https://www.hellointerview.com/learn/system-design/core-concepts/sharding">[Hello Interview: Sharding]</a> DynamoDB makes the limit concrete: each partition handles at most 3,000 read units and 1,000 write units per second, so you design for "uniform activity across all partition keys". <a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html">[AWS: Partition key design]</a> For the Q&amp;A assistant, the one-sentence answer is: the 55 MB index and a few gigabytes of chat history fit on one database, so I replicate for reads and do not shard; if tenants grew until one database could not hold their vectors, I would shard by tenant id, accept cross-tenant queries becoming hard, and watch for one huge tenant becoming a hot shard.</p>
+
+<h2>7 · Message queues, pub/sub and streams; at-least-once delivery</h2>
+<p>All three move messages between services, but they behave differently once a message has been read.</p>
+<table>
+<tr><th>Kind</th><th>Example</th><th>Behaviour</th><th>Use it for</th></tr>
+<tr><td>Queue</td><td>SQS</td><td>A message goes to one consumer, which deletes it when done. Standard queues deliver at least once and best-effort order. <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html">[AWS]</a></td><td>Jobs: embed this PDF, send this email.</td></tr>
+<tr><td>Pub/sub</td><td>SNS, Redis Pub/Sub</td><td>A message published to a topic is "replicated and pushed to multiple endpoints", for example several SQS queues. <a href="https://docs.aws.amazon.com/sns/latest/dg/welcome.html">[AWS SNS]</a> Redis Pub/Sub gives "at-most-once" delivery, and a message the subscriber cannot handle is "forever lost". <a href="https://redis.io/docs/latest/develop/pubsub/">[Redis]</a></td><td>Announcing an event to several listeners: "document indexed".</td></tr>
+<tr><td>Stream (log)</td><td>Kafka</td><td>Events are "durably stored in topics", split into partitions, and "not deleted after consumption". Order holds within one partition. A consumer's position is an offset, and each partition goes to one consumer in a group. <a href="https://kafka.apache.org/intro">[Kafka intro]</a> <a href="https://kafka.apache.org/42/design/design/">[Kafka design]</a></td><td>A history to replay: usage events, traces to re-score in evals.</td></tr>
+</table>
+<p>The last column is this course's suggestion. <strong>Delivery guarantees.</strong> Kafka's design page defines them: at most once, "messages may be lost but are never redelivered"; at least once, "messages are never lost but may be redelivered"; exactly once, "each message is processed once and only once". SQS says its standard queues "ensure at-least-once message delivery", so a duplicate is normal, and even inside the visibility timeout it "doesn't guarantee that a message won't be delivered more than once". Its FIFO queues drop duplicates only within a 5-minute deduplication interval. <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-exactly-once-processing.html">[AWS: FIFO exactly-once processing]</a> I found no source that states "exactly-once delivery is impossible", and Kafka does offer exactly-once processing inside Kafka through an idempotent producer and transactions. So here is the design rule this course uses, which is its own synthesis from those sources: <strong>assume at-least-once, and make the consumer idempotent</strong>, so a second delivery changes nothing. Predict what happens when the same message arrives twice:</p>
+<div class="py box" data-py data-predict><textarea>deliveries = [("m1", 100), ("m2", 50), ("m1", 100), ("m3", 25), ("m2", 50)]
+
+balance = 0
+for msg_id, amount in deliveries:
+    balance += amount
+print(balance)
+
+seen = set()
+balance = 0
+for msg_id, amount in deliveries:
+    if msg_id in seen:
+        continue
+    seen.add(msg_id)
+    balance += amount
+print(balance)</textarea></div>
+<p class="side">Two numbers, so write them as <code>first / second</code>. The set here lives in memory. In a real consumer the record of processed ids must be durable and written in the same database transaction as the effect, otherwise a crash between the two reintroduces the bug. That last point is this course's reasoning, not a quoted source. Ask your teacher to walk through it if the crash timing is unclear.</p>
+
+<h2>8 · The answer shape, with these parts in it</h2>
+<p>The order is the one from <a href="0001-design-framework.html">lesson 0001</a>: requirements, estimates, API, data model, high-level design, deep dive, bottlenecks. Hello Interview's version folds bottlenecks into the deep dives instead of giving them their own step, so say both words aloud and nobody can fault you. <a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/delivery">[Hello Interview: Delivery]</a> The parts above slot in like this:</p>
+<table>
+<tr><th>Step</th><th>Parts from this lesson that appear</th></tr>
+<tr><td>Requirements</td><td>Which operations may be stale (section 6) and which may never repeat (section 4)</td></tr>
+<tr><td>Estimates</td><td>Requests per second, in flight, tokens per minute against the limit, cost per day, storage (section 5)</td></tr>
+<tr><td>API</td><td>202 plus a job id for slow work; an idempotency key on writes and actions; 429 with <code>retry-after</code></td></tr>
+<tr><td>Data model</td><td>Which store holds each entity, and which indexes (section 3)</td></tr>
+<tr><td>High-level design</td><td>Load balancer, stateless servers, cache, queue and workers, database with replicas (sections 1 to 3)</td></tr>
+<tr><td>Deep dive</td><td>Pick the risk: queue duplicates, hot cache key, shard key, provider limit at peak</td></tr>
+<tr><td>Bottlenecks</td><td>What fails first under overload, and how you shed load or push back</td></tr>
+</table>
+<div class="box"><strong>Try the classification first.</strong> For each problem, click the part you would add. This mixes the sections on purpose, because in an interview the problem arrives without a label.</div>
+<div class="sorter box" data-stages='["Cache","Queue","Rate limit","Idempotency key"]' data-items='[
+{"out":"The same 2,000-token system prompt is sent on every request, and the model call is most of the bill.","ans":0,"why":"Repeated identical input is what a cache is for. Prompt caching bills a repeated prefix at a fraction of the base price."},
+{"out":"A PDF upload triggers chunking and embedding that takes 90 seconds. The user should not wait on the HTTP request.","ans":1,"why":"Slow work moves behind a queue. The API returns 202 with a job id and a worker does the job."},
+{"out":"One customer script sends 500 requests a minute and starves everyone else.","ans":2,"why":"This is fairness between clients, which is throttling or rate limiting, not load shedding."},
+{"out":"A client times out and retries a refund request. Only one refund must happen.","ans":3,"why":"A retried write is safe only if the server can recognise the repeat. That is what an idempotency key does."},
+{"out":"The same product lookup hits the database 800 times a second, and the data changes once an hour.","ans":0,"why":"Read-heavy, rarely changing data is the classic cache-aside case, with a TTL well under an hour."},
+{"out":"A worker crashed after finishing a job but before deleting the message. The message came back and ran again. The second run must be harmless.","ans":3,"why":"At-least-once delivery means duplicates. The consumer must be idempotent, for example by recording processed ids."}
+]'></div>
+
+<h2>Practice: answer it aloud in fifteen minutes</h2>
+<div class="box"><strong>The prompt:</strong> "Design a document Q&amp;A service. Users upload PDFs, then ask questions and get a streamed answer with citations. There are 20,000 daily users." Talk aloud, record yourself, and use the seven-step shape. You have fifteen minutes, so you will not finish every step. Moving on is the skill. Keep the <a href="../../reference/design-answer-shape.html">cheat sheet</a> open the first time only.</div>
+<div class="dtimer box" data-phases='[["Requirements",2.5],["Estimates",2],["API and data model",2.5],["High-level design",4],["Deep dive",3],["Bottlenecks and wrap-up",1]]'></div>
+<p>Score yourself from the recording, not from memory. This rubric is this course's own. Each criterion is 0 (missed), 1 (partly) or 2 (clearly done).</p>
+<div class="drubric box" data-items='[
+{"t":"Requirements and staleness","d":"2 = you stated the top features and said which data may be stale and which may not."},
+{"t":"Stateless servers","d":"2 = you said where session and chat state lives and why any server can serve any request."},
+{"t":"Estimates that change the design","d":"2 = requests per second, requests in flight, tokens against a limit and cost, with at least one conclusion drawn from them."},
+{"t":"Async path for slow work","d":"2 = upload returns 202 and a job id, a queue and workers do the embedding, and you named a failure path (retries, dead-letter queue)."},
+{"t":"Duplicates handled","d":"2 = you said delivery is at least once and made the worker idempotent, with a key or a processed-id record."},
+{"t":"Cache with a reason","d":"2 = you named what is cached, the invalidation or TTL, and the price (staleness or extra complexity)."},
+{"t":"Database choice justified","d":"2 = you chose stores by access pattern, named the indexes, and said when you would add a replica."},
+{"t":"Limits and overload","d":"2 = you covered your own rate limits and the provider limit, and what you do on a 429 (retry with jitter, shed, queue)."},
+{"t":"Replication and sharding when-and-why","d":"2 = you said you would not shard yet, with the number that supports that, and what would make you change your mind."},
+{"t":"Bottlenecks and finishing on time","d":"2 = you named what fails first, how you would see it, and gave a recap before time ran out."}
+]' data-bands='[[0,"Under 10: redo it tomorrow with the cheat sheet open, and fix your two lowest criteria."],[10,"10 to 14: the shape is there. Repeat once, aiming at the criteria you scored 0 or 1."],[15,"15 to 18: interview-ready shape. Work on depth in the deep dive."],[19,"19 or 20: strong. Try a different classic prompt next: a URL shortener or a notification system."]]'></div>
+<details class="box"><summary><strong>Open after you have tried: one possible answer outline</strong></summary>
+<p><strong>Requirements (2.5 min).</strong> Upload a PDF, ask questions, streamed answer with citations. Users see only their own documents. Answers may lag a new upload by a minute, but a user must never see another user's file, so access control is strict and freshness is relaxed. First words within about 2 seconds. Budget ceiling per month, to be checked against the estimate.</p>
+<p><strong>Estimates (2 min).</strong> The numbers from section 5: 120,000 questions a day, about 10 a second at peak, 80 in flight, 1.8 million input tokens a minute before caching, about $600 a day on placeholder prices. Conclusions: the provider limit is the first constraint, caching the shared prompt prefix helps both cost and limit, and one stateless server pool plus one database is enough.</p>
+<p><strong>API and data model (2.5 min).</strong> <code>POST /documents</code> returns 202 with a document id, and <code>GET /documents/{id}</code> returns its status. <code>POST /conversations/{id}/questions</code> streams the answer and carries an idempotency key. Entities: User, Document, Chunk (with the vector), Conversation, Message. Postgres with pgvector holds all of them at this size, with an index on document owner and conversation id, and the PDFs sit in object storage.</p>
+<p><strong>High-level design (4 min).</strong> Upload path: API stores the file, puts a job on a queue, workers extract, chunk, embed and write the index. A failed job is retried and then lands in a dead-letter queue. Question path: load balancer, stateless API, check the user's rate limit, retrieve chunks filtered by owner, assemble the prompt with a cacheable prefix, call the model, stream with citations. A read replica serves history. Start with no answer cache.</p>
+<p><strong>Deep dive (3 min).</strong> The ingestion worker: delivery is at least once, so the worker records a processed-document id in the same transaction that writes the chunks, and a redelivered job exits early. Set the visibility timeout above the longest normal job and extend it as a heartbeat for long files. Second: a 429 from the provider means retry once with jitter, then shed or queue, never retry at every layer.</p>
+<p><strong>Bottlenecks and wrap-up (1 min).</strong> First the provider token limit, then the retrieval database when documents grow into millions of chunks. Watch queue age, 429 rate, cache hit rate and replica lag. I would not shard; if one database could no longer hold the vectors I would shard by tenant id and watch for a hot tenant.</p>
+</details>
+
+<h2>Retrieval practice</h2>
+<div class="q" data-answer="2"><p>1. Any server behind the load balancer may handle the next request. Where should a user's chat history live?</p>
+<label>In each server's memory</label>
+<label>Inside the load balancer's cache</label>
+<label>In a shared external store</label>
+<label>In a local temporary file</label>
+<div class="why">Persistent data goes in a stateful backing service. The next request will probably reach a different process, so memory and local files on one server are not safe places for it.</div></div>
+
+<div class="q" data-answer="1"><p>2. A service gets 10 requests per second, and each takes 8 seconds. About how many requests are in flight at once?</p>
+<label>About 18 requests</label>
+<label>About 80 requests</label>
+<label>About 0.8 requests</label>
+<label>About 1.25 requests</label>
+<div class="why">Little's Law: in flight equals arrival rate times time in system, so 10 × 8 = 80. The other numbers come from adding, or from dividing the wrong way round.</div></div>
+
+<div class="q" data-answer="0"><p>3. A popular cache key expires and thousands of requests miss together. Which fix does Hello Interview call most effective?</p>
+<label>Coalesce them into one rebuild</label>
+<label>Lower the cache's maximum size</label>
+<label>Shorten every key's expiry time</label>
+<label>Move the cache to disk instead</label>
+<div class="why">Request coalescing lets one request rebuild the entry while the others wait for it. A shorter TTL makes expiry, and so stampedes, more frequent.</div></div>
+
+<div class="q" data-answer="3"><p>4. A five-layer stack retries three times at every layer. What does the Builders' Library warn about?</p>
+<label>Retries quietly make calls idempotent</label>
+<label>Retries never cost the server</label>
+<label>Retries cannot overlap between layers</label>
+<label>Retries compound into huge load</label>
+<div class="why">Retries multiply across layers. The article's example is 243 times the load on the bottom service, so retry at one point in the stack and add jitter.</div></div>
+
+<div class="q" data-answer="1"><p>5. An SQS standard queue delivers one message twice. Which protection actually handles it?</p>
+<label>A longer visibility timeout alone</label>
+<label>A consumer that skips duplicates</label>
+<label>A dead-letter queue by itself</label>
+<label>Long polling with a wait</label>
+<div class="why">Standard queues are at-least-once, and SQS does not guarantee a message is not delivered twice even inside the visibility timeout. Only an idempotent consumer makes the second delivery harmless.</div></div>
+
+<div class="q" data-answer="2"><p>6. Which feature is the strongest fit for eventual consistency?</p>
+<label>Debiting a bank balance</label>
+<label>Reserving the last seat</label>
+<label>Showing a like count</label>
+<label>Charging a saved card</label>
+<div class="why">The test is whether briefly stale data would be catastrophic. A lagging like count is harmless; the other three cost money or double-book a resource.</div></div>
+
+<h2>Spaced review · from Design 0001 and LLM 0005 and 0002</h2>
+<div class="q" data-answer="0"><p>0001 · In the seven-step answer shape, which step sits between estimates and the data model?</p>
+<label>API</label>
+<label>Deep dive</label>
+<label>Bottlenecks</label>
+<label>Requirements</label>
+<div class="why">The order is requirements, estimates, API, data model, high-level design, deep dive, bottlenecks.</div></div>
+
+<div class="q" data-answer="3"><p>0005 · A 100,000-token prompt arrives. Which part of the wait grows most?</p>
+<label>Network hop to the provider</label>
+<label>Decode of each output token</label>
+<label>Disk read of the index</label>
+<label>Prefill before the first token</label>
+<div class="why">Prefill processes the whole prompt before the first token appears, so time to first token grows with prompt length. Decode time depends on the output length.</div></div>
+
+<div class="q" data-answer="1"><p>LLM 0002 · A newer model's tokenizer makes the same text 30 percent longer. What does your estimate change?</p>
+<label>Price per token</label>
+<label>Tokens per request</label>
+<label>Peak request rate</label>
+<label>Seconds per day</label>
+<div class="why">The text is the same, so requests per second do not change, but each request now has more tokens, which raises both cost and limit use.</div></div>
+
+<h2>Done bar</h2>
+<div class="box"><strong>Done when you can, without notes:</strong> explain in two minutes why servers must be stateless and what a load balancer does; say cache-aside, write-through, write-behind and TTL in one sentence each, with the stampede fix; name the delivery guarantee of SQS and what makes a consumer safe; state the "when and why" of replicas and of sharding in two sentences each; and rebuild the token bucket, the cache-aside lookup and the idempotent consumer from a blank Python file. Then repeat the fifteen-minute answer tomorrow without the cheat sheet and beat your score.</div>
+
+<h2>Go deeper</h2>
+<div class="box"><strong>Primary source:</strong> Hello Interview, <a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/core-concepts"><em>Core concepts</em></a>, for load balancers, caching, sharding and consistency in one page, written for interviews. For the reliability half read the Amazon Builders' Library pieces on <a href="https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter">retries and jitter</a> and <a href="https://builder.aws.com/content/3Eun1EEyX6p2e3VYNyRLSJzLuMV/using-load-shedding-to-avoid-overload">load shedding</a>. The standard book is Martin Kleppmann's <em>Designing Data-Intensive Applications</em>; I have not read its pages for this lesson, so I cite no claim from it.</div>
+<div class="box"><strong>Real-world task (hand-written by you, about 40 min):</strong> take the queue consumer you work with now and write a half-page note: what happens to a message that is delivered twice, what the visibility timeout is and how it compares to the longest job, where failed messages go, and which operation needs an idempotency key. Write it from memory in your own words. Do not paste company code, queue names or data into this repo. If you find a gap, that is a finding for your achievements log before 22 Jan, and the next lesson's worked example. Send me the note and I will review it.</div>
+<p class="side">Questions, such as "when would I pick Kafka over SQS?" or "what do I say when asked about exactly-once delivery?" Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="0001-design-framework.html">← Design 0001 Design framework</a><a href="../../reference/design-answer-shape.html">Cheat sheet</a></nav>
+</main><script src="../../assets/pyrunner.js"></script><script src="../../assets/stage-sorter.js"></script><script src="../../assets/design-practice.js"></script><script src="../../assets/quiz.js"></script></body></html>

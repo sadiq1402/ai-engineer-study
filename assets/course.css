@@ -174,3 +174,10 @@ ul.plan .t{font:.75rem "JetBrains Mono",monospace;color:var(--muted);white-space
 .pviz .ctrl{display:flex;align-items:center;gap:.6rem}
 .pviz .pv-count{font:.75rem "JetBrains Mono",monospace;color:var(--muted)}
 .pviz button:disabled{opacity:.4;cursor:default}
+
+/* diagrams */
+.fig{margin:1.4rem 0}.fig svg{width:100%;height:auto;display:block}
+.fig figcaption{font-size:.85rem;color:var(--muted);margin-top:.3rem}
+.fig .n{fill:var(--card);stroke:var(--rule);stroke-width:1.5}.fig .hot{fill:var(--card);stroke:var(--accent);stroke-width:2}.fig .okb{fill:var(--card);stroke:var(--ok);stroke-width:2}
+.fig text{fill:var(--fg);font:13px "JetBrains Mono",monospace;text-anchor:middle}.fig text.s{fill:var(--muted);font-size:11px}.fig text.l{text-anchor:start;fill:var(--accent);font-weight:600;font-size:11px;letter-spacing:.06em}
+.fig .a{fill:none;stroke:var(--muted);stroke-width:1.5}.fig marker path{fill:var(--muted)}

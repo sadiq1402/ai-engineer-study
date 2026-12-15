@@ -11,7 +11,7 @@ SYLLABUS = ROOT / "syllabus.md"
 LESSON_MAP = ROOT / "lesson-map.json"
 OUT = ROOT / "start.html"
 
-START = datetime.date(2026, 11, 17)
+START = datetime.date(2026, 12, 15)
 WEEKS = 22
 APPLY_WEEK = 9
 
@@ -105,6 +105,18 @@ def course_dir(section):
         if section.startswith(prefix):
             return d
     return None
+
+
+def pack_lanes(bars):
+    lanes = []
+    for bar in sorted(bars, key=lambda b: (b[0], b[1])):
+        for lane in lanes:
+            if lane[-1][1] < bar[0]:
+                lane.append(bar)
+                break
+        else:
+            lanes.append([bar])
+    return lanes
 
 
 def build():
@@ -266,13 +278,13 @@ def build():
 
     def action(uid):
         u = units[uid]
-        if not u["topic"]:
+        if not u["topic"] and not u["lessons"]:
             return ""
-        prog = f'<span class="prog" data-prog="{uid}"></span>' if u["items"] and not uid.startswith(("maths-", "tlap-", "scratch-")) else ""
+        prog = f'<span class="prog" data-prog="{uid}"></span>' if u["topic"] and u["items"] and not uid.startswith(("maths-", "tlap-", "scratch-")) else ""
         if u["lessons"]:
             many = len(u["lessons"]) > 1
             links = ('<span class="prog">Lessons</span>' if many else "") + "".join(
-                f'<a class="les ready" href="{html.escape(h)}" title="{html.escape(t)}">{n if many else "Lesson"} →</a>'
+                f'<a class="les ready" href="{html.escape(h)}" title="{html.escape(t)}">{"Guide" if h.startswith("projects/") else n if many else "Lesson"} →</a>'
                 for n, (h, t) in enumerate(u["lessons"], 1))
         else:
             links = f'<button type="button" class="les todo" data-gen="{uid}">Prepare lesson</button>'
@@ -287,7 +299,7 @@ def build():
                   "les": [[h, t] for h, t in u["lessons"]]} for uid, u in topics.items()}
 
     # Sanity checks: every mapped id must exist, every lesson file must exist and be mapped.
-    problems = [f"lesson-map.json: unknown topic id '{k}'" for k in lesson_map if k not in topics]
+    problems = [f"lesson-map.json: unknown topic id '{k}'" for k in lesson_map if k not in units]
     mapped = {h for v in lesson_map.values() for h, _ in v}
     problems += [f"lesson-map.json: missing file {h}" for h in mapped if not (ROOT / h).exists()]
     for f in sorted(ROOT.glob("*/lessons/*.html")) + sorted(ROOT.glob("lessons/*.html")) + sorted(ROOT.glob("dsa/reading/*.html")):
@@ -295,16 +307,24 @@ def build():
         if rel not in mapped:
             problems.append(f"not in lesson-map.json: {rel}")
 
-    # Lanes: one thing at a time per lane, so nothing overlaps. (label, sub-label, [(from, to, text, color, target)])
-    lanes = [
-        ("Main build", "one project at a time", [
-            (1, 2, "Basics", "c1", "Phase 1"),
-            (3, 8, "Evals + agent", "c2", "Phase 2"),
-            (9, 12, "Hybrid RAG", "c3", "Phase 3"),
-            (13, 14, "Agents", "c4", "Phase 4"),
-            (15, 16, "Voice", "c5", "Phase 5"),
-            (17, 22, "Take-homes, gap-fill", "c8", "Interview prep")]),
-        ("From scratch", "interview slice", [(12, 16, "Attention, KV cache", "c5", "From scratch")]),
+    # Project bars overlap in time, so they are packed into as few lanes as needed. (from, to, text, color, target)
+    project_bars = [
+        (1, 5, "0 Expense tracker", "c1", "0-8-project-expense-tracker-backend"),
+        (2, 3, "1 Analyser", "c6", "project-1-call-analyser"),
+        (3, 8, "2 Eval harness", "c2", "project-2-eval-harness"),
+        (5, 8, "3 Agent core", "c4", "project-3-agent-core"),
+        (6, 12, "4 RAG", "c3", "project-4-hybrid-rag-for-your-voice-copilot-covers-both-l4-c"),
+        (13, 16, "5 Production layer", "c7", "project-5-harden-your-production-agent"),
+        (15, 16, "6 Voice", "c5", "project-6-open-source-voice-agent-benchmark"),
+        (12, 16, "7 From scratch", "c9", "From scratch"),
+        (17, 22, "Interview prep", "c8", "Interview prep"),
+    ]
+    FULL = {"1 Analyser": "1 Call analyser", "6 Voice": "6 Voice layer"}
+    project_lanes = [(("Projects", "overlapping builds") if n == 0 else ("", "")) + (segs,)
+                     for n, segs in enumerate(pack_lanes(project_bars))]
+
+    # Other lanes: one thing at a time per lane, so nothing overlaps. (label, sub-label, [(from, to, text, color, target)])
+    lanes = project_lanes + [
         ("DSA", "NeetCode, every week", [
             (1, 6, "Basics", "c9", "b-dsa-neetcode-150-3-4-sessions-a-week"),
             (7, 10, "Trees, heaps", "c9", "trees"),
@@ -322,6 +342,9 @@ def build():
             (14, 22, "Wave 3, then interviews", "c8", "15-0-applications-and-the-readiness-gate")]),
     ]
 
+    problems += [f"lanes: overlap in {name}" for name, _, segs in lanes
+                 if any(x[1] >= y[0] for x, y in zip(sorted(segs), sorted(segs)[1:]))]
+
     def anchor(ref):
         if ref in units:
             return ref
@@ -330,8 +353,8 @@ def build():
                 return sid
         return ref
 
-    LAST_DAY_WEEK = 10  # last day at work: 22 Jan 2027
-    g = ['<div class="gantt" role="img" aria-label="22-week timeline: one main build at a time, with DSA, design and applications beside it">',
+    LAST_DAY_WEEK = 6  # last day at work: 22 Jan 2027
+    g = ['<div class="gantt" role="img" aria-label="22-week timeline: overlapping project builds, with DSA, design and applications beside them">',
          '<div class="g-lab"></div>' + "".join(
              f'<div class="g-wk" data-wk="{w}" style="grid-column:{w + 1}">{w}<small>{wdate(w)}</small></div>' for w in range(1, WEEKS + 1))]
     r = 2
@@ -343,7 +366,7 @@ def build():
         g.append(f'<div class="g-lab" style="grid-row:{r}"><b>{name}</b><span>{sub}</span></div>')
         for a_, b_, text, c, ref in segs:
             link = anchor(ref)
-            g.append(f'<a class="g-bar {c}" style="grid-row:{r};grid-column:{a_ + 1}/{b_ + 2}" href="#{link}" title="{html.escape(name)}: {text}, weeks {a_}–{b_}">{html.escape(text)}</a>')
+            g.append(f'<a class="g-bar {c}" style="grid-row:{r};grid-column:{a_ + 1}/{b_ + 2}" href="#{link}" title="{html.escape(name or "Projects")}: {FULL.get(text, text)}, weeks {a_}–{b_}">{html.escape(text)}</a>')
         r += 1
     g.append(f'<div class="g-lab" style="grid-row:{r}"><b>Maths</b><span>about 12 h in all</span></div>')
     for uid, u in topics.items():
@@ -371,6 +394,7 @@ def build():
     print(f"start.html: {len(toc)} sections, {len(topics)} topics, {ready} with lessons")
     for p in problems:
         print("WARN", p, file=sys.stderr)
+    return units
 
 
 TEMPLATE = """<!doctype html>
@@ -418,7 +442,7 @@ header h1 {{ font: 800 clamp(2rem, 5vw, 3.2rem)/1.05 var(--display); letter-spac
 .g-lab b {{ font: 600 12px/1.2 var(--body); }}
 .g-lab span {{ color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 a.g-lab:hover b {{ color: var(--accent); }}
-.g-bar {{ margin: 6px 2px; border-radius: 4px; color: #fff; display: flex; align-items: center; padding-left: 7px; text-decoration: none; font-size: 11px; z-index: 1; }}
+.g-bar {{ margin: 6px 2px; border-radius: 4px; color: #fff; display: flex; align-items: center; padding-left: 7px; text-decoration: none; font-size: 11px; z-index: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 .g-bar:hover, .g-bar:focus-visible {{ filter: brightness(1.1); outline: 2px solid var(--ink); outline-offset: 1px; }}
 .c1{{background:var(--c1)}} .c2{{background:var(--c2)}} .c3{{background:var(--c3)}} .c4{{background:var(--c4)}} .c5{{background:var(--c5)}} .c6{{background:var(--c6)}} .c7{{background:var(--c7)}} .c8{{background:var(--c8)}} .c9{{background:var(--c9)}} .cm{{background:var(--cm)}}
 .g-chip {{ margin: 5px 1px; border: 1px solid var(--cm); color: var(--cm); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; white-space: nowrap; overflow: hidden; z-index: 1; background: var(--surface); text-decoration: none; }}
@@ -520,11 +544,11 @@ dialog button.primary {{ background: var(--accent); border-color: var(--accent);
   <h1>Study Dashboard</h1>
   <p class="lede">The whole 22-week plan in one place. Work from <b>This week</b>, tick items as you finish them, and open a topic's lesson. When a topic has no lesson yet, press <b>Prepare lesson</b> and paste the copied prompt into Claude Code in this folder.</p>
   <div class="facts">
-    <span>Start <b>Tue 17 Nov 2026</b></span>
-    <span>End <b>Mon 19 Apr 2027</b></span>
+    <span>Start <b>Tue 15 Dec 2026</b></span>
+    <span>End <b>Mon 17 May 2027</b></span>
     <span>Now <b id="now-wk">week 1</b></span>
-    <span>Applications from <b>12 Jan 2027</b> (week 9)</span>
-    <span>Last day at work <b>22 Jan 2027</b> (week 10)</span>
+    <span>Applications from <b>9 Feb 2027</b> (week 9)</span>
+    <span>Last day at work <b>22 Jan 2027</b> (week 6)</span>
     <span><b>{n_ready}</b> of <b>{n_topics}</b> topics have lessons</span>
     <span>Week plans {week_pages}</span>
     <span><a href="index.html">LLM</a> · <a href="python/index.html">Python</a> · <a href="dsa/index.html">DSA</a> · <a href="maths/index.html">Maths</a></span>
@@ -545,7 +569,7 @@ dialog button.primary {{ background: var(--accent); border-color: var(--accent);
     <div class="legend"><span><i style="background:var(--cm)"></i>this week</span><span><i style="border-left:2px dashed var(--muted);width:2px"></i>applications open</span><span><i style="border-left:2px solid var(--c3);width:2px"></i>last day at work, 22 Jan</span><span>tap a bar to jump to it</span></div>
   </div>
   <div class="scroll">{gantt}</div>
-  <p class="legend" style="margin-top:10px">Follow the <b>This week</b> panel above. Python and the small backend (weeks 3–4), DSA, design and maths run beside the main build.</p>
+  <p class="legend" style="margin-top:10px">Follow the <b>This week</b> panel above. Projects overlap; the Python backend is project 0 in weeks 1–5. DSA, design and maths run beside the projects.</p>
 </div>
 
 <div class="layout">
@@ -565,7 +589,7 @@ dialog button.primary {{ background: var(--accent); border-color: var(--accent);
 const TOPICS = {data};
 const START = new Date('{start}T00:00:00'), WEEKS = {weeks};
 const WEEK_TASKS = {week_tasks};
-const STORE = 'dash:items';
+const STORE = 'dash2:items';
 let done = {{}};
 try {{ done = JSON.parse(localStorage.getItem(STORE) || '{{}}'); }} catch (e) {{}}
 
@@ -636,7 +660,7 @@ function renderWeek() {{
   const plan = document.getElementById('wk-plan'), total = WEEK_TASKS[shown];
   if (total) {{
     let st = {{}};
-    try {{ st = JSON.parse(localStorage.getItem('teach:week-' + String(shown).padStart(2, '0')) || '{{}}'); }} catch (e) {{}}
+    try {{ st = JSON.parse(localStorage.getItem('teach2:week-' + String(shown).padStart(2, '0')) || '{{}}'); }} catch (e) {{}}
     const n = Object.values(st).filter(Boolean).length;
     plan.replaceChildren('Week plan: ' + n + ' / ' + total + ' tasks done · ', el('a', {{ href: 'weeks/week-' + String(shown).padStart(2, '0') + '.html' }}, 'open week ' + shown));
   }} else plan.textContent = 'No week plan page for week ' + shown + ' yet.';
@@ -660,6 +684,7 @@ function promptFor(id) {{
     ...t.items.map(i => '- ' + i),
     '',
     `Write it as a new lesson in ${{t.dir || 'the course folder that fits'}}, numbered after the last one there, following the style of the existing lessons in this repo (assets/course.css, a "win" box, worked examples, a quiz). Create the folder and its index.html if it doesn't exist yet.`,
+    'Follow the "Current rules" in NOTES.md: write the lecture after the project step that needs it, self-contained, ending in a short recall check (no quiz before the project).',
     `Then add it to lesson-map.json under "${{id}}", run: python tools/build_start.py, and fix any WARN lines it prints.`,
   ].join('\\n');
 }}

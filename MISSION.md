@@ -1,7 +1,18 @@
 # Mission
 
 ## Why
-Switch jobs into GenAI / AI Engineer roles within ~22 weeks (plan starts Tue 17 Nov 2026 and ends Mon 19 Apr 2027; applications from week 9, 12 Jan 2027, in three waves). The full plan is in `syllabus.md` (phases 0–6, always-on DSA/coding/write-up tracks, system design, interview prep). Learning must hold up in interviews: explain aloud, design under pressure, debug production scenarios. Since 17 Nov 2026 the plan is cut to what job descriptions require; research-engineer depth comes after the switch (learning record 0002). The last working day is 22 Jan 2027 (week 10), so weeks 11–22 run full-time at about 40 hours a week; on 29 Nov 2026 the plan was rebuilt around what interview loops actually test (learning record 0003).
+Switch jobs into GenAI / AI Engineer roles within ~22 weeks (plan restarted on Tue 15 Dec 2026 and ends Mon 17 May 2027; applications from week 9, Tue 9 Feb 2027, in three waves: 9 Feb, 23 Feb and 16 Mar). The full plan is in `syllabus.md` (phases 0–6, always-on DSA/coding/write-up tracks, system design, interview prep). Learning must hold up in interviews: explain aloud, design under pressure, debug production scenarios. Since 17 Nov 2026 the plan is cut to what job descriptions require; research-engineer depth comes after the switch (learning record 0002). The last working day is Fri 22 Jan 2027 (week 6), so weeks 7–22 run full-time at about 40 hours a week (about 16 before); the plan was rebuilt around what interview loops actually test (learning record 0003) and restarted as project-based teaching on 14 Dec 2026 (learning record 0006).
+
+## How the plan runs (from 14 Dec 2026)
+The plan restarted with week 1 on Tue 15 Dec 2026, with no carry-over from the old weeks. It is taught through projects: build first, lecture after (rules in `NOTES.md`). Project 0 is the expense tracker; projects 1 to 6 are chapters of one shared codebase (a synthetic claim-status voice assistant and the harness that evaluates it); project 7 is standalone.
+- Project 0, expense tracker (weeks 1–5): FastAPI, Postgres, tests, Docker Compose, README, written by hand.
+- Project 1, call analyser (weeks 2–3): transcript in, validated JSON out, with prompt versions, retries, cost and latency logged.
+- Project 2, eval harness (weeks 3–8, public by week 9): golden set, checks, a calibrated LLM judge, tracing, a CI gate.
+- Project 3, agent (weeks 5–8): the loop by hand, tools, an MCP server, LangGraph, trajectory checks.
+- Project 4, RAG (weeks 6–12): hand-built baseline, then hybrid retrieval, reranking, citations, abstention.
+- Project 5, production layer (weeks 13–16): context management, guardrails, red-team set, CI/CD, deploy, design document.
+- Project 6, voice layer (weeks 15–16): STT and TTS with LiveKit, then a per-stage latency, success and cost benchmark.
+- Project 7, from scratch (weeks 12–16, standalone): micrograd, makemore, a small GPT, a tokenizer, KV-cache and sampler work.
 
 ## Success looks like
 - I pass the week-9 gate: a LeetCode medium in Python in 25 minutes unaided, the Phase 2 project public with eval numbers, and RAG, the agent loop and my eval setup explained aloud in two minutes each.

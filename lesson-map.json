@@ -24,6 +24,7 @@
   "classic-system-design": [["design/lessons/0002-classic-system-design.html", "Design 0002 Classic system design"]],
   "10-1-what-llmops-adds": [["llmops/lessons/0001-what-llmops-adds.html", "LLMOps 0001 What LLMOps adds"]],
   "0-4-data-and-persistence": [["python/lessons/0012-sql-and-relational-modelling.html", "Python 0012 SQL and relational modelling"], ["python/lessons/0013-postgres-from-fastapi.html", "Python 0013 Postgres from FastAPI"]],
+  "0-8-project-expense-tracker-backend": [["projects/00-expense-tracker/guide.html", "Project 0 guide: expense tracker backend"]],
   "stack": [["dsa/lessons/0004-stack.html", "DSA 04 Stack"]],
   "7-3-offline-vs-online": [["evals/lessons/0003-offline-vs-online.html", "Evals 0003 Offline vs online"]],
   "10-2-getting-apps-production-ready": [["llmops/lessons/0002-production-ready-apps.html", "LLMOps 0002 Production-ready apps"]]

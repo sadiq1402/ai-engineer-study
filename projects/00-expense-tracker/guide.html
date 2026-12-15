@@ -1,0 +1,228 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project 0 guide: expense tracker backend</title><link rel="stylesheet" href="../../assets/course.css"><link rel="stylesheet" href="../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0 · Expense tracker backend · Guide · Week 1 steps</div>
+<h1>Build the front door of an expense-tracker backend</h1>
+<p class="lede">This is a build guide, not a lesson. You write the code by hand, you hit walls, and next week's lectures explain the walls you logged. Nothing here asks you to read a lecture first.</p>
+<p class="progress" data-progress="project-0-guide"></p>
+
+<div class="box win"><strong>Your win this week:</strong> a small web server you wrote yourself that accepts a raw bank message, stores it, hands it back, rejects bad input with a clear error, and has automated tests that pass. You can explain, aloud and without notes, what happens between sending a request and getting the response.</div>
+
+<h2>The ticket</h2>
+<p>You get bank alerts (UPI debits, card spends) as text messages. You want a backend that can take those raw messages, turn each into a clean transaction, spot duplicates, give it a category such as "food" or "travel", and show summaries. That is the whole project, and it takes about five weeks (weeks 1 to 5). In week 1 you build only the front door: an API that accepts a raw message and gives it back. Parsing, Postgres, categories, Docker and the README come in later weeks, and each gets its own steps here.</p>
+<p><strong>Done bar for the whole project</strong> (from the syllabus): it runs from a clean clone with one command, and you can explain every code path without help.</p>
+<p><strong>Done bar for week 1:</strong> the design page is written; <code>uv run fastapi dev app/main.py</code> serves your endpoints; <code>uv run pytest</code> passes with at least four tests; every step is committed; your walls log has entries.</p>
+
+<div class="box rules"><strong>The rules of this guide</strong>
+<ul>
+<li><strong>You type every line.</strong> No code from an assistant, no copy-paste of solutions. Documentation examples are fine to read; type them in yourself.</li>
+<li><strong>Try first.</strong> Do the step before you open any hint. When you get stuck, debug for 20 to 30 minutes with the error message, prints and the docs before asking anyone.</li>
+<li><strong>Open the ladder one rung at a time.</strong> Each step has a hint (which idea to use), then a design sketch (the shape of the code), then at most one small snippet for the single hard part. There is never a full solution. If you are still stuck after the last rung, ask your teacher in the terminal.</li>
+<li><strong>Log every wall.</strong> A wall is anything that stopped you for more than a few minutes, including errors you fixed alone. Keep a plain file called <code>walls.md</code> in your project folder: what you saw (paste the error), what you tried, how many minutes it cost, how you got past it. These entries decide next week's lectures.</li>
+<li><strong>Commit after every step</strong> with a short message, for example <code>feat: add health endpoint</code>.</li>
+<li><strong>Explain before moving on.</strong> At the end of each step, say aloud why each line exists. If a line is there only because you copied it, rewrite or remove it.</li>
+</ul></div>
+
+<p><strong>Where to work.</strong> Make the project in a new folder of its own, outside this study folder, for example <code>~/projects/expense-tracker</code>. It gets its own git history. If you have code from an earlier attempt, leave it where it is as reference and do not copy files from it.</p>
+
+<h2>Steps</h2>
+<ul class="plan" data-plan="project-0-guide">
+<li><input type="checkbox" data-k="s1"><span><a href="#s1">Step 1</a> · A project folder, an isolated environment, and a first commit</span><span class="t">60 min</span></li>
+<li><input type="checkbox" data-k="s2"><span><a href="#s2">Step 2</a> · The one-page design: five decisions</span><span class="t">90 min</span></li>
+<li><input type="checkbox" data-k="s3"><span><a href="#s3">Step 3</a> · A health endpoint you can open in the browser</span><span class="t">60 min</span></li>
+<li><input type="checkbox" data-k="s4"><span><a href="#s4">Step 4</a> · Accept a raw message and reject bad input</span><span class="t">90 min</span></li>
+<li><input type="checkbox" data-k="s5"><span><a href="#s5">Step 5</a> · Fetch a message back, or get a clean 404</span><span class="t">60 min</span></li>
+<li><input type="checkbox" data-k="s6"><span><a href="#s6">Step 6</a> · Automated tests</span><span class="t">120 min</span></li>
+</ul>
+<p class="side">The times are for a smooth run. A wall can double a step; the week plan leaves slack for that.</p>
+
+<section class="step" id="s1">
+<div class="num">Step 1</div>
+<h2>A project folder, an isolated environment, and a first commit</h2>
+<dl>
+<dt>Outcome</dt><dd>A new folder with its own git history and a Python environment for this project only, with FastAPI, a test runner and a test client installed.</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">uv run python --version
+<span class="exp"># prints 3.12 or newer</span>
+uv run python -c "import fastapi, httpx, pytest"
+<span class="exp"># prints nothing and shows no error</span>
+git log --oneline
+<span class="exp"># shows at least one commit</span></pre></dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>A Python project keeps its settings in a file called <code>pyproject.toml</code>. The tool <strong>uv</strong> reads that file, builds a private environment for the project (a folder called <code>.venv</code>) and installs into it the libraries you list, so this project's libraries never mix with another project's.</p>
+<p>Libraries your app needs in order to run are <strong>dependencies</strong>. Libraries only you need while building (a test runner, a test client) are <strong>dev dependencies</strong> and are kept apart.</p>
+<p>Before you choose commands, read the help text: <code>uv init --help</code> and <code>uv add --help</code>. For this app you want a project that is <em>not</em> an installable package.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>In order: create the project, add the runtime library, add the two dev tools, make the folders, commit.</p>
+<pre class="cmd">uv init --no-package expense-tracker
+cd expense-tracker
+uv add "fastapi[standard]"
+uv add --dev pytest httpx</pre>
+<p>Then make a folder <code>app/</code> containing an empty file <code>__init__.py</code>, and a folder <code>tests/</code>. uv also created a <code>main.py</code> you will not use; delete it. Check that <code>.venv</code> is listed in <code>.gitignore</code> (uv writes one) before your first <code>git add</code>, and commit.</p>
+</div></details>
+</section>
+
+<section class="step" id="s2">
+<div class="num">Step 2</div>
+<h2>The one-page design: five decisions</h2>
+<dl>
+<dt>Outcome</dt><dd>A file <code>design.md</code> in your project, at most one page. It makes five decisions. For each: your choice, one reason, and one alternative you rejected with why.</dd>
+<dt>How you know it worked</dt><dd>Each of the five has all three parts. Then bring it to your teacher in the terminal; you will be asked to defend each choice in a sentence.</dd>
+</dl>
+<p>The five decisions (the syllabus fixes some of the answers; you still write the reasons):</p>
+<ol>
+<li><strong>Ingestion.</strong> Where do transaction messages come from: SMS alerts, statement CSV files, or email alerts? Pick one to build first.</li>
+<li><strong>Dedupe.</strong> The same transaction can reach you twice (two alerts, then a statement). Which field is unique per transaction? The syllabus suggests the UPI reference number, used as an <em>idempotency key</em>.</li>
+<li><strong>Where parsing runs.</strong> The syllabus decision is: parse, dedupe and categorise inside the ingest request, with no background worker for now. Write why that is acceptable at this size and what would make you add a worker later.</li>
+<li><strong>Categorisation.</strong> Rule-based, with no language model yet. What does a rule look like?</li>
+<li><strong>Auth.</strong> A single user with one API key. Where does the key live, and how does a request present it?</li>
+</ol>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>An <strong>idempotency key</strong> is a value that lets a system recognise "I have already handled this one" when the same request arrives again. Ask for decision 2: if the same bank alert is posted twice, what single field would let you tell it is the same transaction, and what should the second post do?</p>
+<p>For decision 5, think about where a secret may safely live. Not in the code, and not in git.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>A table with one row per decision works well:</p>
+<pre class="cmd">| Decision | My choice | Why | Rejected alternative, and why |</pre>
+<p>Keep each cell to a sentence. Under the table, add a list of the questions you could not answer yet; those become real questions for later weeks.</p>
+</div></details>
+</section>
+
+<section class="step" id="s3">
+<div class="num">Step 3</div>
+<h2>A health endpoint you can open in the browser</h2>
+<dl>
+<dt>Outcome</dt><dd>A web server that answers <code>GET /health</code> with <code>{"status": "ok"}</code>, and a page of interactive docs that FastAPI writes for you.</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">uv run fastapi dev app/main.py
+<span class="exp"># the terminal shows: Using import string: app.main:app</span>
+<span class="exp"># and: Server started at http://127.0.0.1:8000</span>
+curl -s http://127.0.0.1:8000/health
+<span class="exp"># {"status":"ok"}   (run this in a second terminal)</span></pre>
+Open <code>http://127.0.0.1:8000/docs</code> in a browser: your endpoint is listed and you can try it from the page.</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>A <strong>web server</strong> waits for requests (a method such as GET plus a path such as <code>/health</code>) and runs a function for each one. In FastAPI you create one object, <code>app</code>, and attach functions to paths with a <strong>decorator</strong>: a line beginning with <code>@</code> directly above a function. The function's return value, if it is a dictionary, is sent back as JSON.</p>
+<p>Put the object in <code>app/main.py</code>. The command in the check finds it by the file path you give.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>One file, three parts: import the class from the <code>fastapi</code> package, create the app object, define one function that returns a dictionary and attach it to the path <code>/health</code> for GET requests. The server reloads when you save the file, so keep it running while you edit.</p>
+</div></details>
+<details class="rung"><summary>Rung 3 · the one snippet</summary><div>
+<p>This is the FastAPI tutorial's own first example (<a href="https://fastapi.tiangolo.com/tutorial/first-steps/">First Steps</a>). Yours serves <code>/health</code> and returns the status dictionary above, but the shape is the same:</p>
+<pre class="cmd">from fastapi import FastAPI
+
+app = FastAPI()
+
+@app.get("/")
+async def root():
+    return {"message": "Hello World"}</pre>
+</div></details>
+</section>
+
+<section class="step" id="s4">
+<div class="num">Step 4</div>
+<h2>Accept a raw message and reject bad input</h2>
+<dl>
+<dt>Outcome</dt><dd><code>POST /messages</code> takes JSON with a <code>source</code> (for example "sms") and a <code>text</code> (the raw message), stores it in memory, and answers 201 with the new id. A body missing a field is refused with a clear error and no stored message. Postgres replaces the in-memory store in a later week.</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">curl -i -X POST http://127.0.0.1:8000/messages \
+  -H "content-type: application/json" \
+  -d '{"source":"sms","text":"Rs 40 spent at Cafe"}'
+<span class="exp"># HTTP/1.1 201 Created, body contains an id</span>
+
+curl -i -X POST http://127.0.0.1:8000/messages \
+  -H "content-type: application/json" \
+  -d '{"source":"sms"}'
+<span class="exp"># HTTP/1.1 422, body says the field "text" is required</span></pre></dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>JSON arriving from outside is untrusted. A <strong>Pydantic model</strong> is a class that states the shape you expect: which fields, of which types. If you declare your function's parameter with that class, FastAPI checks the incoming JSON against it for you and answers with an error when it does not fit, before your code runs.</p>
+<p>The status code for "created" is 201, and FastAPI lets you set it where you declare the route, not inside the function.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>Three pieces. A class <code>RawMessage</code> that inherits from Pydantic's <code>BaseModel</code> and has two text fields. A module-level dictionary that maps a whole-number id to a stored message (it lives in memory, so it empties when the server restarts, which is fine this week). A function that takes a <code>RawMessage</code>, stores it under the next id and returns the id.</p>
+<p>Stuck turning a model into something you can store? Read about <code>model_dump()</code> in the <a href="https://docs.pydantic.dev/">Pydantic docs</a> before asking.</p>
+</div></details>
+<details class="rung"><summary>Rung 3 · the one snippet</summary><div>
+<p>The part people do not guess is where the status code goes: on the decorator, not inside the function (<a href="https://fastapi.tiangolo.com/tutorial/response-status-code/">Response Status Code</a>).</p>
+<pre class="cmd">@app.post("/messages", status_code=201)</pre>
+</div></details>
+</section>
+
+<section class="step" id="s5">
+<div class="num">Step 5</div>
+<h2>Fetch a message back, or get a clean 404</h2>
+<dl>
+<dt>Outcome</dt><dd><code>GET /messages/{id}</code> returns the stored message. An id that does not exist returns 404 with a JSON body whose <code>detail</code> is a short sentence you wrote.</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">curl -s http://127.0.0.1:8000/messages/1
+<span class="exp"># the message you posted in step 4</span>
+curl -i http://127.0.0.1:8000/messages/999
+<span class="exp"># HTTP/1.1 404, body {"detail": "..."} with your sentence</span></pre>
+Post a message first, because the server forgets everything when it restarts.</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>A <strong>path parameter</strong> is a piece of the URL that changes, written in braces in the route, such as <code>/messages/{message_id}</code>. FastAPI passes it to a function parameter with the same name, and converts it to the type you declare, so <code>message_id: int</code> arrives as a whole number.</p>
+<p>A missing record is a client mistake, not a server crash. FastAPI has an exception you <em>raise</em> (not return) to send an error with a status code of your choice.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>A GET route with the id in the path. Inside the function: if the id is not a key of your dictionary, raise the HTTP exception with status 404 and a detail sentence; otherwise return the stored message.</p>
+</div></details>
+<details class="rung"><summary>Rung 3 · the one snippet</summary><div>
+<p>From the FastAPI docs, <a href="https://fastapi.tiangolo.com/tutorial/handling-errors/">Handling Errors</a>: you import <code>HTTPException</code> from <code>fastapi</code> and raise it.</p>
+<pre class="cmd">raise HTTPException(status_code=404, detail="Item not found")</pre>
+</div></details>
+</section>
+
+<section class="step" id="s6">
+<div class="num">Step 6</div>
+<h2>Automated tests</h2>
+<dl>
+<dt>Outcome</dt><dd>A file <code>tests/test_api.py</code> with at least four tests: health returns 200 and the right body; a posted message can be fetched back; a body with a missing field gets 422; an unknown id gets 404 with your detail sentence. All pass.</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">uv run pytest
+<span class="exp"># 4 passed (or more)</span></pre>
+Then prove the tests can fail: change one expected value so it is wrong, run again and see a red failure with a clear message, then change it back.</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>pytest finds files named <code>test_*.py</code> and runs every function in them whose name starts with <code>test_</code>. A test passes if the function finishes, and fails if an <code>assert</code> inside it is false (or any error is raised).</p>
+<p>FastAPI gives you a <strong>test client</strong> that calls your app directly, in the same process, with no server running. It needs the <code>httpx</code> library, which you installed in step 1. The tests are ordinary functions, not <code>async</code> ones.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>At the top of the file: import the test client class from <code>fastapi.testclient</code>, import your <code>app</code> from your <code>app.main</code> module, and create one client from the app. Then four small functions, each doing one thing: make a request with the client, then assert on <code>status_code</code> and on <code>.json()</code>. Name each test for the behaviour it checks.</p>
+<p><strong>Expect the first run to fail.</strong> That is a wall, not a mistake in your code. Log it in <code>walls.md</code> and try for 20 to 30 minutes before opening the box below.</p>
+</div></details>
+<details class="rung"><summary>Rung 3 · the one snippet</summary><div>
+<p>The pattern from <a href="https://fastapi.tiangolo.com/tutorial/testing/">Testing</a> in the FastAPI docs:</p>
+<pre class="cmd">client = TestClient(app)
+
+def test_read_main():
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.json() == {"msg": "Hello World"}</pre>
+</div></details>
+<details class="rung wall"><summary>Wall · pytest says "No module named 'app'"</summary><div>
+<p>This is expected: <code>uv run pytest</code> does not put your project folder on Python's search path, so the line that imports your app fails. I reproduced it on Python 3.14.8 with pytest 9.2.0. Two fixes both work:</p>
+<pre class="cmd">uv run python -m pytest</pre>
+<p>or add this to <code>pyproject.toml</code> and keep using <code>uv run pytest</code>:</p>
+<pre class="cmd">[tool.pytest.ini_options]
+pythonpath = ["."]</pre>
+<p>Next week's debrief lecture explains why, and what "Python's search path" is. Pick one fix for now and write down which one you chose.</p>
+</div></details>
+</section>
+
+<h2>End of week 1</h2>
+<ol>
+<li>Say aloud, for two minutes with no notes: <em>what happens, step by step, between running the curl command in step 4 and seeing the 201 response?</em> Stuck points are walls too; add them to <code>walls.md</code>.</li>
+<li>Open the terminal where you work with your teacher and give it: <code>walls.md</code>, your <code>design.md</code>, and the output of <code>uv run pytest</code>. Say which steps you finished. That decides next week's lectures.</li>
+<li>Next in this project: weeks 2 to 3 replace the in-memory dictionary with PostgreSQL, then parsing, dedupe and categories arrive. New steps will be added to this guide.</li>
+</ol>
+
+<h2>What I checked</h2>
+<div class="box"><strong>Checked 14 Dec 2026.</strong> I ran every command in this guide in a scratch project with uv 0.13.10, Python 3.14.8, FastAPI 0.168.0, pytest 9.2.0, httpx 0.29.0 and Pydantic 2.14.4, and saw the outputs described in the "How you know it worked" boxes (including the 422 body and the import wall). The sources are the official pages: <a href="https://docs.astral.sh/uv/guides/projects/">uv: working on projects</a>, <a href="https://fastapi.tiangolo.com/tutorial/first-steps/">FastAPI first steps</a>, <a href="https://fastapi.tiangolo.com/tutorial/body/">request body</a>, <a href="https://fastapi.tiangolo.com/tutorial/handling-errors/">handling errors</a>, <a href="https://fastapi.tiangolo.com/tutorial/testing/">testing</a>, and the <a href="https://docs.pytest.org/en/stable/getting-started.html">pytest getting-started page</a>. The advice to use <code>--no-package</code> and the <code>app/</code> plus <code>tests/</code> layout is this course's choice, not a rule from those pages.</div>
+
+<p class="side">If anything here is unclear, ask your teacher in the terminal. Asking is part of the method, and what confused you goes into next week's lectures.</p>
+<p><a href="../../weeks/week-01.html">Week 1 plan</a> · <a href="../../start.html">Dashboard</a> · <a href="../../NOTES.md">Teaching rules</a></p>
+</main><script src="../../assets/checklist.js"></script></body></html>

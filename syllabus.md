@@ -4,7 +4,7 @@ Oct 30, 2026 · @Md Sadiq Hasan Ansari
 
 ## How to use this syllabus
 
-Every topic you need is listed here, in the order to study it, so you don't need to open the roadmap site. The plan takes about 22 weeks, starting Tuesday 17 Nov 2026 and ending Monday 19 Apr 2027 (weeks run Tuesday to Monday), at about 16 hours a week until your last working day on 22 Jan 2027 (week 10) and about 40 hours a week after it. Start applying in week 9 (from 12 Jan 2027). The core of the plan is done by week 16, so weeks 17–22 go to interviewing.
+Every topic you need is listed here, in the order to study it, so you don't need to open the roadmap site. The plan takes about 22 weeks, starting Tuesday 15 Dec 2026 and ending Monday 17 May 2027 (weeks run Tuesday to Monday), at about 16 hours a week until your last working day on 22 Jan 2027 (week 6) and about 40 hours a week after it, from week 7 (26 Jan 2027). Start applying in week 9 (from 9 Feb 2027). The core of the plan is done by week 16, so weeks 17–22 go to interviewing.
 
 **Job switch first.** Since 17 Nov 2026 the plan is cut to what employers actually require. The evidence is 25 AI-engineer job descriptions (Aug–Nov 2026, 14 in India, 11 global): backend and LLM APIs appear in 88% of them, agents and tool calling in 80%, evals in 60%, tracing in 56% and system design in 57% of the Indian ones. Maths (16%), classical ML (12%), fine-tuning (8%) and model serving (4%) rarely do. Nothing was deleted: the full maths books, the from-scratch GPT track and the rest moved to "After the switch", where the longer path toward research-grade depth continues.
 
@@ -25,12 +25,12 @@ Every topic you need is listed here, in the order to study it, so you don't need
 
 **Applications**
 
-- Week 9 (12 Jan): wave 1, warm-up companies
-- Week 11 (26 Jan): wave 2, your target companies, voice-AI first
-- Week 14 (16 Feb): wave 3, big tech and GCCs, whose loops lean on DSA
+- Week 9 (9 Feb): wave 1, warm-up companies
+- Week 11 (23 Feb): wave 2, your target companies, voice-AI first
+- Week 14 (16 Mar): wave 3, big tech and GCCs, whose loops lean on DSA
 - Weeks 17–22: interviewing; study only what interviews expose
 
-Your last working day is 22 Jan 2027 (week 10). From week 11 you are free full-time, so weeks 11–22 run at about 40 hours a week, and the first calls from wave 1 arrive about when you leave. Anything that needs employer systems or real data (the real golden set, the MCP server, your production numbers) must be finished by 22 Jan; after that use public or synthetic data, and copy no company data or code.
+Your last working day is 22 Jan 2027 (week 6). From week 7 (26 Jan) you are free full-time, so weeks 7–22 run at about 40 hours a week, and you leave before wave 1 goes out in week 9. Use synthetic or public data; never copy company data or code.
 
 **What interview loops test (research, 29 Nov 2026).** Application-layer loops combine a defended project, a timed build (often with AI tools allowed), practical coding, DSA at big tech and GCCs, LLM deep dives with 2–4 levels of follow-up, AI and classic system design, production-debugging scenarios and behavioural rounds. Writing attention, a KV cache or backprop from a blank file is tested at labs and in ML-engineer and inference roles, so the core plan carries an interview slice of the from-scratch track, not all of it. The evidence is mostly prep sites and aggregators; confirm each loop's stages with the recruiter.
 
@@ -52,6 +52,23 @@ The bar is high where interviews probe, and lighter everywhere else.
 2. **Teach it back.** End each topic by explaining it to a beginner, aloud or in writing, with no notes. Two minutes aloud is the interview bar.
 3. **Done means rebuilt** for Core topics: you can rebuild it from a blank file, not just follow along. For Light topics, done means you can state the trade-offs.
 4. **Read the original paper** only for the big ideas interviews name: attention, RAG, ReAct, LoRA.
+
+**How the plan is taught**
+
+From the restart on 15 Dec 2026 the plan is project-based. Each project follows one loop:
+
+1. **Ticket.** The problem in real terms, with the done bar.
+2. **Ugly build.** Timeboxed, built from the guide, with no lecture read first.
+3. **Walls.** A short log of what broke or confused you; it feeds the lectures.
+4. **Debrief.** The lectures that explain the walls, written after the build.
+5. **Upgrade.** Fix the project using what you learned.
+6. **Write-up.** Your Track C write-up plus a two-minute aloud explanation, which replaces the separate teach-back.
+
+Guides have numbered steps, each with an outcome and a check. Each step has a hint ladder, collapsed by default: a hint (which idea to use), a design sketch (signatures and structure), then one small snippet for the single hard part. A guide never gives a full solution. Lectures are written after the build and stand alone: everything needed is on the page, and outside sources are linked only as optional "go deeper". Use synthetic or public data; never copy company data or code.
+
+Each week produces the guides for that week's project steps, the debrief lectures for the walls you logged the week before (so lectures lag the build by about a week), and anything a gate or deadline needs sooner. Week 1 produces only the first guide steps of project 0. The "0.8 Project — Expense tracker backend" heading is project 0.
+
+The "until week 10" and "from week 11" hour ramps elsewhere in this file describe the old schedule. The jump to about 40 hours a week now happens at week 7.
 
 ## Always-on tracks
 
@@ -341,7 +358,7 @@ Each row is read where you use it, so the bootstrap is learned in week 8 while y
 - [ ] Containerising FastAPI and connecting its services
 - [ ] Deploying to a reachable URL; production secrets kept separate
 
-### 0.8 Project — Expense tracker backend (weeks 2–4)
+### 0.8 Project — Expense tracker backend (weeks 1–5)
 
 The roadmap's capstone lists expense tracking as one of its example domains. It allows a coding agent as long as the deployed product has no AI in it. **Your rule is stricter:** hand-write the backend, because the point is to build coding fluency. This is now your main Python practice project, so it runs through week 4. Its scope is cut to the Python, FastAPI, Postgres, tests and Docker that later phases reuse; the Android UI waits until after the switch.
 
@@ -474,15 +491,21 @@ Then build:
 - [ ] 3.7 Versioning prompts like code; prompt caching and reusable prefixes
 - [ ] 3.8 Prompt-injection basics: wording is not a security boundary
 
-### Project
+### Project 1 — Call analyser
 
-No separate build. Your production work already covers the L2 capstone (a streaming assistant using tools). The L3 capstone (measured prompt optimization) is folded into the Phase 2 eval harness.
+A small build that replaces the L2 and L3 gap-check practice. Its output feeds project 2's checks and judge.
 
-**Done bar:** you can answer every L1 item aloud without notes.
+- [ ] Transcript in, validated JSON out: an LLM API app over your synthetic conversations
+- [ ] Structured output with schema validation and repair
+- [ ] Prompt versions kept like code, compared on the same cases
+- [ ] Retries and timeouts
+- [ ] Cost and latency logged per call
+
+**Done bar:** runs over your synthetic conversations; schema failures are repaired or reported; cost per call known. You can also answer every L1 item aloud without notes.
 
 ## Phase 2 — Evaluation, observability and agent core (L7, eval parts of L10, core of L5)
 
-**Weeks 3–8. All Core.** This is your biggest resume gap, and it's where you can stand out: the roadmap notes that most candidates answer "how would you know your system works?" weakly. Build it on your real voice agents if you can, but anything that needs employer systems or real conversations (the golden set, the MCP server, your production numbers) must be finished by 22 Jan (week 10); the public repo uses synthetic or public data.
+**Weeks 3–8. All Core.** This is your biggest resume gap, and it's where you can stand out: the roadmap notes that most candidates answer "how would you know your system works?" weakly. Build it on synthetic voice-agent conversations. Use synthetic or public data; never copy company data or code.
 
 **Agent core moves here (weeks 5–8).** 80% of the job descriptions require agents and tool calling, and you start applying in week 9, so the core of L5 is learned now and built into this phase's project: 5.1 What an agent is, 5.2 ReAct (the loop by hand), 5.3 Tools, 5.4 MCP and 5.7 LangGraph. They stay listed under Phase 4, marked with these weeks. The rest of L5 follows in Phase 4.
 
@@ -547,23 +570,30 @@ Benchmarks (7.4–7.5) and custom model evaluation (7.6) are covered by lessons 
 - [ ] Langfuse tracing: spans per step, with latency and cost on each (from L10)
 - [ ] Voice-specific metrics: turn latency, handoff correctness, cost per call
 
-### Project — Voice-agent eval harness with an agent core
+### Project 2 — Eval harness
 
-- [ ] A golden set of 50–100 anonymised real conversations
+- [ ] A golden set of 50–100 synthetic conversations, generated from a spec of the shape (tool calls, handoffs, timings, a few planted failures), then hand-reviewed and labelled by you
 - [ ] Deterministic checks first: handoffs, tool and argument correctness, turn latency, cost
 - [ ] An LLM judge for tone, task completion and groundedness, calibrated on your labels
 - [ ] Langfuse traces on every call
 - [ ] A DeepEval CI gate that blocks a deliberately weakened prompt
 - [ ] Prompt variants compared on the same cases (covers the L3 capstone)
-- [ ] An MCP server over one real system your agents use (for example claim status), called from a small LangGraph agent with two or three tools
-- [ ] The same agent written first as a plain loop by hand, then in LangGraph; the README says what the framework bought you
-- [ ] Trajectory checks in the harness: right tool, right arguments, step count, cost
-- [ ] Five prompt-injection attempts through tool results, kept as regression cases (8.2)
-- [ ] Public repo with a README in the Track C format before week 9; the public version uses synthetic or public conversations, and employer data stays private
+- [ ] Public repo with a README in the Track C format before week 9; all data is synthetic or public
 
 **Done bar:** a write-up of where the judge disagreed with you and how you fixed it, plus a CI run that blocks a regression.
 
 **Resume line to earn:** "Built a regression eval suite and tracing for production voice agents that caught \[X\] before release; exposed \[system\] to agents through an MCP server and LangGraph."
+
+### Project 3 — Agent core
+
+Same public repo as project 2, with its own guide and write-up; the README item above covers both.
+
+- [ ] An MCP server over a mock claim-status system you build, called from a small LangGraph agent with two or three tools
+- [ ] The same agent written first as a plain loop by hand, then in LangGraph; the README says what the framework bought you
+- [ ] Trajectory checks in the harness: right tool, right arguments, step count, cost
+- [ ] Five prompt-injection attempts through tool results, kept as regression cases (8.2)
+
+**Done bar:** plain-loop and LangGraph versions both work; the README says what the framework bought you.
 
 ## Phase 3 — RAG (L4)
 
@@ -656,9 +686,9 @@ Benchmarks (7.4–7.5) and custom model evaluation (7.6) are covered by lessons 
 
 - [ ] Multilingual retrieval: Hindi and code-mixed queries against English documents
 
-### Project — Hybrid RAG for your voice copilot (covers both L4 capstones)
+### Project 4 — Hybrid RAG for your voice copilot (covers both L4 capstones)
 
-- [ ] Ingest, clean, chunk, embed and index a real corpus, ideally your copilot's knowledge base
+- [ ] Ingest, clean, chunk, embed and index a public or synthetic corpus (for example a fictional insurer's policy documents)
 - [ ] Dense + BM25 + hybrid retrieval with metadata filters
 - [ ] Compare vector-only vs hybrid vs hybrid with reranker on the same eval set
 - [ ] Compare three chunking strategies, with a recall table
@@ -701,7 +731,7 @@ Benchmarks (7.4–7.5) and custom model evaluation (7.6) are covered by lessons 
 
 - [ ] Why MCP exists; host → client → server
 - [ ] Function calling vs MCP
-- [ ] Building an MCP server over a real system; schemas, transports, auth
+- [ ] Building an MCP server over a system (a mock one in the course project); schemas, transports, auth
 - [ ] Building a client; trust boundaries with untrusted servers
 
 **5.5 Memory — Light**
@@ -771,9 +801,9 @@ LangGraph is the one to know well: 43% of the Indian job descriptions name it. T
 - [ ] 8.8 Governance (Light, one page): bias, transparency, human oversight; EU AI Act and India's DPDP; auditability
 - [ ] Tools: one guardrail library (Guardrails AI or NeMo Guardrails), plus Llama Guard as a classifier
 
-### Project — Harden your production agent (weeks 13–14; covers the L5, L6 and L8 capstones)
+### Project 5 — Harden your production agent (weeks 13–14; covers the L5, L6 and L8 capstones)
 
-Use a public or synthetic agent. Your real claim-status agent only counts if the work is finished before 22 Jan.
+Use a public or synthetic agent. Use synthetic or public data; never copy company data or code.
 
 - [ ] At least three tools, explicit state, stopping conditions, failure recovery, visible progress
 - [ ] Step, retry and spend caps; a human approval point for one consequential action
@@ -830,7 +860,7 @@ Use a public or synthetic agent. Your real claim-status agent only counts if the
 - [ ] Hindi and code-mixed WER testing
 - [ ] Business metrics: containment, transfer-to-human rate, cost per call and per minute
 
-### Project — Open-source voice-agent benchmark (weeks 15–16; covers the L12 capstone)
+### Project 6 — Open-source voice-agent benchmark (weeks 15–16; covers the L12 capstone)
 
 - [ ] Runs scripted test calls against a LiveKit agent
 - [ ] Reports per-stage latency, task success, handoff correctness and cost per call
@@ -924,7 +954,7 @@ Only two parts before the switch; the rest is in "After the switch". Cloud platf
 - [ ] 11.2 Bedrock vs Vertex AI vs Azure AI Foundry: catalogs, unified invoke APIs, shared vocabulary
 - [ ] 11.7 Routers and gateways: OpenRouter, Portkey, LiteLLM; failover, virtual keys, caching; the gateway on your critical path
 
-### Project — LLMOps capstone (weeks 15–16)
+### Project 5 — LLMOps capstone (weeks 15–16)
 
 Take your Phase 3 RAG or Phase 4 agent (public or synthetic data) through the full lifecycle:
 
@@ -1039,7 +1069,7 @@ Classic designs, for big-tech loops:
 9. Notification system (push, SMS, email; retries and preferences)
 10. Chat system (WhatsApp-style: delivery, presence, history)
 
-### Project — System design document for your Vsynergize voice platform (covers the L9 capstone)
+### Project 5 — System design document for your Vsynergize voice platform (covers the L9 capstone)
 
 - [ ] Requirements, success criteria, traffic and constraints
 - [ ] Architecture diagram
@@ -1090,15 +1120,15 @@ Classic designs, for big-tech loops:
 
 - [ ] **Gate before wave 1.** All three must hold; if one doesn't, slip a week rather than burn applications: a LeetCode medium in Python in 25 minutes unaided; the Phase 2 project public with eval numbers in its README; RAG, the agent loop and your eval setup each explained aloud in two minutes
 - [ ] Resume and LinkedIn rewritten in weeks 7–8 around your production voice-agent work and the Phase 2 project, with numbers
-- [ ] Wave 1, week 9 (12 Jan): 10–15 warm-up companies you'd accept but aren't your first choice; first calls usually arrive 2–3 weeks later
-- [ ] Wave 2, week 11 (26 Jan): target companies, voice-AI first (Sarvam, Deepgram, ElevenLabs, Level AI, contact-centre AI)
-- [ ] Wave 3, week 14 (16 Feb): big tech and GCCs (Microsoft, Flipkart, Walmart and similar); their DSA rounds land around weeks 16–17, after 1-D DP
+- [ ] Wave 1, week 9 (9 Feb): 10–15 warm-up companies you'd accept but aren't your first choice; first calls usually arrive 2–3 weeks later
+- [ ] Wave 2, week 11 (23 Feb): target companies, voice-AI first (Sarvam, Deepgram, ElevenLabs, Level AI, contact-centre AI)
+- [ ] Wave 3, week 14 (16 Mar): big tech and GCCs (Microsoft, Flipkart, Walmart and similar); their DSA rounds land around weeks 16–17, after 1-D DP
 - [ ] Referrals before cold applications: ask your voice-AI network first
 - [ ] An application log: company, date, stage, outcome, and what each interview exposed; turn every exposed gap into next week's study
 - [ ] Before 22 Jan: write down your work achievements with numbers (latency, containment, cost per call, scale) while you still have easy access; copy no company data or code
 - [ ] Your last working day is 22 Jan 2027; get the relieving and experience letters, and any early release or notice buyout, confirmed in writing
-- [ ] From wave 1, tell recruiters "last day 22 January, available immediately after"
-- [ ] Anything you build on employer systems for the projects has to be finished by 22 Jan; public versions use synthetic or public data
+- [ ] From wave 1, tell recruiters "available immediately"
+- [ ] Use synthetic or public data; never copy company data or code
 - [ ] Weeks 17–22: interviewing comes first; study only what interviews exposed
 
 ### 15.1 Strategy and positioning
@@ -1386,7 +1416,7 @@ The chapters after week 2, in the order planned before the cut.
 
 ### L14 · Projects
 
-L14 is the roadmap's portfolio level (ship 3–5 public projects). This plan already covers it: four projects built on production systems plus the public voice benchmark.
+L14 is the roadmap's portfolio level (ship 3–5 public projects). This plan already covers it: four projects built on synthetic or public data plus the public voice benchmark.
 
 ## Sources
 

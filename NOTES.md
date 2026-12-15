@@ -1,4 +1,21 @@
 # Notes
+
+## Current rules (set 2026-12-14; these override older schedule notes below)
+- Restart: week 1 = Tue 15 Dec 2026, week 22 ends Mon 17 May 2027, no carry-over. Old week plans are archived in `weeks/archive-2026-11/`.
+- Build first, lecture after, using the six-step loop (ticket, ugly build, walls, debrief, upgrade, write-up).
+- Every lecture stands alone: everything needed is on the page. Outside links are optional "go deeper".
+- Project guides use a hint ladder: outcome and check, then hint, then design sketch, then one small snippet for the single hard part. Never a full solution.
+- Guides and lectures are made by `/teach week N`, one week at a time. Week N produces guides for that week's project steps and debrief lectures for the walls logged in week N-1. Gate topics (RAG, the agent loop, the eval setup) get their lecture in the same week as the build.
+- Week 1 produces only the project 0 guide, because there is no walls log yet.
+- The learner reports walls at the end of each week.
+- Existing lessons are source material. Audit each against the self-contained standard and rewrite it only when its subject comes up in the new calendar.
+- Use synthetic or public data only; never employer data or code.
+- Projects are hand-written by the learner. The teacher reviews and never writes project code.
+- DSA keeps its four pattern lessons and its log (no problems logged yet) and restarts problem solving in order.
+- Saved browser ticks use new keys (`teach2:`, `dash2:items`), so the restart starts clean.
+- Where any older bullet below conflicts with these rules, these rules win. This covers the lesson-first rules ("Teach in order, one lesson per section", "Core items get full lessons and a build", "build before import"), the older start dates and the "week 10" / "week 11" schedule notes, the last working day "about 7 Mar 2027", the "employer-system project work done before" rule, and the `weeks/week-0N.html` paths (now in `weeks/archive-2026-11/`).
+
+## Older notes (history)
 - Learner works as an engineer and is switching into GenAI/AI-engineer roles. 2026-11-10: never assume JS/TS knowledge or compare with JS in lessons; teach as a beginner. Use examples from typical AI-engineer work (RAG, agents, evals, voice agents, LLM API orchestration); NOT the tutor product. (Lessons written before 2026-11-01 use tutor examples; leave them.)
 - Wants practitioner depth. 2026-11-10: maths changed from "light" to learned from the beginning, from the learner's own books: MML (Deisenroth et al.) and All of Statistics (Wasserman). Maths lessons go in `maths/`, follow the book chapters in syllabus Track D, cite chapter/section numbers, and add LLM connections and exercises; they never replace the reading. Learner may name more books; slot them where they fit (maths → Track D, problem solving → Track B).
 - Learner supplies curriculum outline items like "1.1 ..." with checkboxes; follow that order.
@@ -21,3 +38,4 @@
 - 2026-12-01: Evals video list changed after checking hamel.dev coverage: week 3 now has two short free videos (14 + 12 min) and the FAQ error-analysis entry instead of the podcast and the 2024 essay; later weeks 4-12 carry the judge guide, Common Mistakes, judgy, voice-agent evals, Copilot evals and RAG IR videos (see RESOURCES.md). The paid evals course is not needed. Not committed yet.
 - 2026-12-08: Design 0002 (classic system design, one lesson for the four weeks 3–6 sittings) written via /teach with sources checked on 8 Dec; registered under `classic-system-design`. Not sourced, labelled as course reasoning in the lesson: backpressure definition, "assume at-least-once, make the consumer idempotent", pgvector-vs-dedicated-store rule. No learning record yet (waits for quiz feedback). Not yet seen in a browser.
 - 2026-12-13: Week 4 built via /teach (learning record 0005) one day before it ends: Python 0010–0013, DSA 04, Evals 0003, LLMOps 0002, weeks/week-04.html; design/index.html added. Week 4 plan notes that unchecked items roll into week 5; stack stretch problems, Docker Compose and the project README slip to week 5. Python MISSION P10–P15 were ticked in the original file with no lessons (P9 and P10 now have lessons; P11–P15 ticks are stale). Nothing seen in a browser yet.
+- 2026-12-14: Week 1 built via /teach (learning record 0007): `projects/00-expense-tracker/guide.html` (steps 1 to 6, hint ladders, new component `assets/guide.css`) and `weeks/week-01.html`. No lectures, per the current rules. Guide registered on the 0.8 heading in `lesson-map.json`. All guide commands were run in a scratch project first; the plain `uv run pytest` import error is a planned wall. Nothing opened by the learner yet.

@@ -1,6 +1,6 @@
 // Persists checkbox state per page in localStorage. Mount: <ul class="plan" data-plan="week-01">…<input type="checkbox" data-k="id">
 document.querySelectorAll('[data-plan]').forEach(ul=>{
-  const key='teach:'+ul.dataset.plan;let st={};
+  const key='teach2:'+ul.dataset.plan;let st={};
   try{st=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){}
   const boxes=[...ul.querySelectorAll('input[data-k]')];
   const bar=document.querySelector(`[data-progress="${ul.dataset.plan}"]`);

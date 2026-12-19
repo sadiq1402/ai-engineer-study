@@ -20,3 +20,10 @@ Open `start.html` in a browser: it's the study dashboard (this week's topics, th
 git pull   # before studying
 git add -A && git commit -m "Update progress" && git push   # after
 ```
+
+## Hosted copy (Cloudflare Pages)
+Live at `https://ai-engineer-study-evp.pages.dev`, behind Cloudflare Access (one-time code to the allowed email). Ticked items sync through `/api/progress` (Pages Function + D1), so progress follows you across devices.
+```bash
+python tools/build_public.py && npx wrangler pages deploy public --project-name ai-engineer-study --branch main
+```
+Re-run after changing any page. `public/` holds only study pages; notes and plan files are not deployed.

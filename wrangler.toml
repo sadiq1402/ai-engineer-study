@@ -1,0 +1,8 @@
+name = "ai-engineer-study"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ai-engineer-study"
+database_id = "1148ef28-51c5-49b2-b146-7cfbc808bbf0"

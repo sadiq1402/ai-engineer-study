@@ -1,0 +1,377 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project 1 · Chapter 2: synthetic data and labels</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 1 · Chapter 2 · Steps q2 and q3</div>
+<h1>Synthetic data, a dataset spec, and labelling guidelines</h1>
+<p class="lede">Before you can say whether an analyser works, you need examples to run it on and correct answers to compare against. This chapter teaches how to plan a dataset, generate it with a language model, check it, and label it carefully, using a complete example in a different domain (a support-ticket summariser). Then you do the same for your own project in <a href="../guide.html#q2">step q2</a> and <a href="../guide.html#q3">step q3</a>. This is a judgment topic, so you read first and then try your own design <em>before</em> looking at mine.</p>
+
+<div class="box win"><strong>Your win:</strong> you can write a dataset spec with a coverage grid, write a generation prompt with variation knobs, run a script that validates and counts a dataset, write labelling guidelines, and measure how consistent your own labels are. About 90 minutes.</div>
+
+<div class="box"><strong>Checked 19 Dec 2026.</strong> The checker script (section 7) and the agreement script (section 10) were run with Python 3.12.16, uv 0.13.10 and Pydantic 2.14.4; the outputs shown are real. The 8 sample records are <strong>hand-written by me, not produced by a model</strong>. The generation prompt in section 5 was <strong>not run</strong>: I cannot call a live model here, so I did not test how a model responds to it. Quotes in section 3 come from four pages I fetched on 19 Dec 2026; three of them were long, and for those I read only the first part (section 3 says how much). I claim nothing from the unread parts. The Anthropic page did not load from its older address, so I used its current address.</div>
+
+<h2>1 · Why the dataset comes before the prompt</h2>
+<p>A <strong>prompt</strong> is the instruction text you send to a language model (an <strong>LLM</strong>, a program that writes text in reply to text). An <strong>analyser</strong> here means a prompt plus code that reads a customer message and returns structured fields. When you edit the prompt, how do you know the new version is better? You could read a few outputs and decide by feel. That fails fast: a change that fixes the case you are looking at often breaks three you are not.</p>
+<p>The fix is a <strong>dataset</strong>: a fixed collection of example inputs, each with the correct answer written down. An <strong>evaluation</strong> (an <strong>eval</strong>) runs your analyser on every example and counts how many it gets right. Now a prompt change produces a number, and you can compare. Eugene Yan puts the order plainly: "Building solid evals should be the starting point for any LLM-based system or product." [<a href="https://eugeneyan.com/writing/llm-patterns/">source</a>]</p>
+<p>So the project order is: spec, data, labels, <em>then</em> prompt. Building the prompt first and the dataset later is the common mistake, because by then you will unconsciously write examples that your prompt already handles.</p>
+
+<h2>2 · Why synthetic data here, and what it costs</h2>
+<p><strong>Synthetic data</strong> means examples that a program or model invents, instead of examples collected from real use. You use it in this project for three reasons:</p>
+<ul>
+<li><strong>Privacy.</strong> Real messages contain names, numbers and private details. You do not want them in your repository, in a prompt sent to a third party, or in a portfolio demo.</li>
+<li><strong>Control.</strong> You decide how many cases of each kind exist. Real data is mostly ordinary cases; the rare, hard ones you most need to test may appear once in a thousand.</li>
+<li><strong>Planted failures.</strong> You can deliberately build in the situations that break analysers (two problems in one message, sarcasm, missing information) and know exactly which record has which. Real data does not label its own traps.</li>
+</ul>
+<p>The limits are just as important:</p>
+<ul>
+<li><strong>Too clean.</strong> Generated messages are usually well-formed and polite. Real ones ramble, contradict themselves and leave things out.</li>
+<li><strong>Repetitive phrasing.</strong> A model asked for "20 billing emails" tends to produce 20 near-copies of one imagined customer.</li>
+<li><strong>The generator's blind spots.</strong> If the model that writes the data is the same kind of model you later test, its idea of a "hard" case may be the one it also finds easy. Failures it cannot imagine are not in your data.</li>
+<li><strong>It cannot tell you how common a failure is.</strong> Your counts are what you chose, not what customers do.</li>
+</ul>
+
+<h2>3 · What published guidance says</h2>
+<p>I fetched these pages on 19 Dec 2026 and quote only what they say. Where a page was long I say how much I read.</p>
+<table>
+<tr><th>Point</th><th>What the page says</th></tr>
+<tr><td>Use dimensions, not "give me 20 examples"</td><td>Hamel Husain, evals FAQ: "A structured approach using dimensions produces far better synthetic data for testing LLM applications." It also says separating the creation of the combinations from the writing of the queries "avoids repetitive phrasing." [<a href="https://hamel.dev/blog/posts/evals-faq/">source</a>] (I read the first 100,000 of 157,326 characters.)</td></tr>
+<tr><td>Generate inputs, not answers</td><td>Husain, field guide: "Use LLMs to generate realistic user queries or inputs, not the expected AI responses." [<a href="https://hamel.dev/blog/posts/field-guide/">source</a>] This is why section 6 has you label by hand.</td></tr>
+<tr><td>A limit</td><td>"Synthetic data cannot tell you how common a failure is in production." [<a href="https://hamel.dev/blog/posts/evals-faq/">source</a>]</td></tr>
+<tr><td>Look at the data yourself</td><td>"Nothing replaces the insight gained from examining real examples." and "Start by annotating at least 30 traces yourself before reviewing suggestions from an agent." (A trace is one recorded run of an application.) [<a href="https://hamel.dev/blog/posts/field-guide/">source</a>, <a href="https://hamel.dev/blog/posts/evals-faq/">source</a>]</td></tr>
+<tr><td>Cover edge cases</td><td>Anthropic's evaluation guide: "Design evals that mirror your real-world task distribution. Don't forget to factor in edge cases!" and it lists "Ambiguous test cases where even humans would find it hard to reach an assessment consensus." [<a href="https://platform.claude.com/docs/en/test-and-evaluate/develop-tests">source</a>] (First 100,000 of 170,527 characters read.)</td></tr>
+<tr><td>Guidelines improve human labels</td><td>Eugene Yan: human labelling, though slow and costly, "usually leads to higher-quality data with good guidelines." [<a href="https://eugeneyan.com/writing/llm-patterns/">source</a>]</td></tr>
+<tr><td>Keep notes</td><td>Husain's field guide advises including open-ended notes so issues that fit no category can be recorded. [<a href="https://hamel.dev/blog/posts/field-guide/">source</a>] (My paraphrase, not a quote.)</td></tr>
+</table>
+<p>Anthropic's page also says to "prioritize volume over quality" for automated grading. That is advice about eval design in general; your small hand-checked dataset is the opposite trade, chosen because you are learning and because labels must be right.</p>
+
+<h2>4 · The dataset spec</h2>
+<p>A <strong>dataset spec</strong> is a short written plan, made before generating anything. It has three parts.</p>
+<h3>4.1 · The fields of one record</h3>
+<p>A <strong>record</strong> is one example. Decide its fields up front. For tickets:</p>
+<table>
+<tr><th>Field</th><th>Holds</th></tr>
+<tr><td><code>id</code></td><td>A unique short string such as <code>t001</code>. Never reused, never renumbered, because labels point at it.</td></tr>
+<tr><td><code>email</code></td><td>The raw message the analyser will read. (For a conversation you would hold a list of turns, each with a speaker and a line; for one message, a single string.)</td></tr>
+<tr><td><code>meta</code></td><td><strong>Metadata</strong>: facts <em>about</em> the record that the analyser never sees. Here: the intended category, urgency, difficulty, planted flaw, persona, tone and length. This is what you <em>asked the generator for</em>, not the verified answer. Section 6 explains the difference.</td></tr>
+</table>
+<h3>4.2 · The coverage grid</h3>
+<p>List the <strong>dimensions</strong>, the ways records should differ, and the allowed values of each. The grid is their combinations.</p>
+<table>
+<tr><th>Dimension</th><th>Values</th></tr>
+<tr><td>category</td><td>billing, bug, how_to, account_access, feature_request</td></tr>
+<tr><td>urgency</td><td>low, medium, high</td></tr>
+<tr><td>difficulty</td><td>easy, hard</td></tr>
+<tr><td>planted flaw</td><td>none, two_issues, typo_heavy, missing_info, sarcasm_mixed</td></tr>
+</table>
+<p>The full product is 5 × 3 × 2 × 5 = 150 cells, far too many to fill. You do not need every cell. Husain notes that cross-product generation guarantees coverage but works best when most combinations make sense [<a href="https://hamel.dev/blog/posts/evals-faq/">source</a>]; here many do not (a "high urgency feature request" is rare, "missing_info" is never "easy"). So write down the combinations you <em>do</em> want, at least one record per category, a spread of urgencies, and at least a few of each planted flaw. Section 7's script counts these for you.</p>
+<h3>4.3 · How many records</h3>
+<p><strong>The course's rule of thumb</strong> (not from a source): about 40 to 60 records for a first pass, with a minimum of 5 per category. Reasons: fewer than that and one mistake moves your percentage by several points; more than that and you will not finish labelling carefully by hand, which matters more than size. Husain recommends looking at around 100 traces when doing error analysis on real systems [<a href="https://hamel.dev/blog/posts/evals-faq/">source</a>]; treat 40 to 60 as the floor and grow later if the project needs it.</p>
+<h3>4.4 · A held-out part, decided now</h3>
+<p>A <strong>held-out set</strong> is a slice of the dataset you promise not to look at while building and tuning. If you tune your prompt on every record, the score tells you how well the prompt memorised your examples, not how it handles new ones. Decide at the start: say 10 of 50 records are <strong>held out</strong>. Mark them in a separate file, <code>heldout.jsonl</code>, never paste them into a prompt, never read their labels while debugging. Use them once, at the end, for the number you report.</p>
+
+<h2>5 · Prompting a model to generate records</h2>
+<p>Write the prompt as a template with <strong>variation knobs</strong>: parts you change per record so outputs differ. Husain's finding is that dimensions beat "give me 20 examples"; the knobs are how you apply it. Below is a template for one small batch. <strong>It was not run</strong>; it is a design you would test and adjust.</p>
+<pre class="cmd">You write synthetic customer-support emails for testing software.
+Write {n} emails, each for one row of the table below.
+Return only a JSON array. Each element has exactly these keys:
+  "email": the message as the customer would send it
+  "meta": the row's values, copied unchanged
+
+Rules:
+- Write in the persona and tone given. Do not make every email polite or complete.
+- Match the length: short = 1-2 sentences, medium = 3-5, long = 6+.
+- Plant exactly ONE flaw per email, the one named in planted_flaw.
+  "none" means a plain, clear email. Do not add other flaws.
+- Never use a real company or person's name.
+- Every email must open differently from the others in this batch.
+
+Rows:
+{rows_as_json}</pre>
+<p>Notes on each choice:</p>
+<ul>
+<li><strong>Rows you wrote yourself.</strong> You fill <code>{rows_as_json}</code> from your coverage grid (you can generate the rows with a three-line Python loop). The model writes the message; it does not decide the category mix.</li>
+<li><strong>One planted flaw per record.</strong> Two flaws in one email make the later question "which flaw broke the analyser?" unanswerable.</li>
+<li><strong>Ask for JSON</strong> so a program can read it. The model may still wrap it in prose or break a bracket; your checker (next section) catches that.</li>
+<li><strong>Small batches</strong> of 5 to 10. Long outputs drift and repeat themselves, and one bad batch costs little to redo.</li>
+<li><strong>Record where data came from.</strong> Next to the data file keep a <code>manifest.json</code>:</li>
+</ul>
+<pre class="cmd">{"file": "records.jsonl", "generator_model": "(exact model id you used)",
+ "prompt_version": "gen-v1", "date": "2026-12-19",
+ "notes": "5 batches of 10; rows hand-built from the grid"}</pre>
+<p>When results later look strange, the first question is "which prompt and model made this data?" Without the manifest you cannot answer. Save each prompt version as a file and commit it.</p>
+
+<h2>6 · A sample, written by hand</h2>
+<p>Here are 8 records <strong>I wrote by hand</strong> (not from a model), in the shape a generation run would give you. The format is <strong>JSONL</strong>: one JSON object per line, no commas between lines, so you can append a record, read line by line, and a damaged line harms only itself. Save as <code>records.jsonl</code>.</p>
+<pre class="cmd">{"id":"t001","email":"Hi, I was charged twice for my March plan. Order #4471. Please refund one charge.","meta":{"category":"billing","urgency":"medium","difficulty":"easy","planted_flaw":"none","persona":"polite customer","tone":"calm","length":"short"}}
+{"id":"t002","email":"The export button does nothing since your update!!! I have a board meeting in 1 hour and need the CSV NOW. Using Chrome on Windows.","meta":{"category":"bug","urgency":"high","difficulty":"easy","planted_flaw":"none","persona":"stressed manager","tone":"angry","length":"short"}}
+{"id":"t003","email":"how do i add a second user to my workspace? cant find it anywhere in settings","meta":{"category":"how_to","urgency":"low","difficulty":"easy","planted_flaw":"typo_heavy","persona":"new user","tone":"casual","length":"short"}}
+{"id":"t004","email":"Wonderful, another invoice with the wrong VAT number. Third month in a row. Also, I can't log in to the portal to fix it myself because the reset link expired.","meta":{"category":"billing","urgency":"medium","difficulty":"hard","planted_flaw":"two_issues","persona":"finance admin","tone":"sarcastic","length":"medium"}}
+{"id":"t005","email":"It would be great if reports could be scheduled to arrive by email every Monday. No rush, just an idea from our team.","meta":{"category":"feature_request","urgency":"low","difficulty":"easy","planted_flaw":"none","persona":"team lead","tone":"friendly","length":"short"}}
+{"id":"t006","email":"Hello, I cannot sign in. It says my password is wrong but I just changed it. Please help.","meta":{"category":"account_access","urgency":"medium","difficulty":"easy","planted_flaw":"none","persona":"polite customer","tone":"calm","length":"short"}}
+{"id":"t007","email":"Hello, I cannot sign in. It says my password is incorrect but I just changed it. Please help me.","meta":{"category":"account_access","urgency":"medium","difficulty":"easy","planted_flaw":"none","persona":"polite customer","tone":"calm","length":"short"}}
+{"id":"t008","email":"Something is off with my account.","meta":{"category":"account_access","urgency":"low","difficulty":"hard","planted_flaw":"missing_info","persona":"vague user","tone":"neutral","length":"short"}}
+</pre>
+<p>Look at them as a reviewer. Records <code>t006</code> and <code>t007</code> are nearly the same message: exactly the repetition that generated data suffers from. I left it in on purpose. Record <code>t008</code> is a deliberately vague email. Its <code>category</code> is "account_access" because that is what I <em>asked for</em>; whether a human would agree is a label question (section 9).</p>
+
+<h2>7 · Checking generated data with a script</h2>
+<p>Never trust generated data unchecked. Three automatic checks, then a human pass.</p>
+<ol>
+<li><strong>Schema validation.</strong> Each line must parse as JSON and have the right fields with allowed values. Pydantic does this: you describe a record as a class, and it rejects anything that does not fit. <code>Literal["low", "medium", "high"]</code> means "only one of these three strings".</li>
+<li><strong>Duplicates and near-duplicates.</strong> The same id twice, or two messages that are almost the same. The standard-library function <code>SequenceMatcher(None, a, b).ratio()</code> gives a similarity from 0 to 1; I flag 0.85 or more. (The threshold is my choice; tune it by looking at flagged pairs.)</li>
+<li><strong>Coverage counts.</strong> <code>collections.Counter</code> counts how many records have each value, so you see gaps.</li>
+</ol>
+<p>Set up and run (the project needs only Pydantic):</p>
+<pre class="cmd">uv init --no-package ticket-data
+cd ticket-data
+uv add pydantic
+<span class="exp"># create check_dataset.py with the code below, and records.jsonl from section 6</span></pre>
+<p><code>check_dataset.py</code>:</p>
+<pre class="cmd">import json
+import sys
+from collections import Counter
+from difflib import SequenceMatcher
+from typing import Literal
+
+from pydantic import BaseModel, ValidationError
+
+Category = Literal["billing", "bug", "how_to", "account_access", "feature_request"]
+
+
+class Meta(BaseModel):
+    category: Category
+    urgency: Literal["low", "medium", "high"]
+    difficulty: Literal["easy", "hard"]
+    planted_flaw: Literal["none", "two_issues", "typo_heavy", "missing_info", "sarcasm_mixed"]
+    persona: str
+    tone: str
+    length: Literal["short", "medium", "long"]
+
+
+class Record(BaseModel):
+    id: str
+    email: str
+    meta: Meta
+
+
+def load(path):
+    good, bad = [], []
+    with open(path) as f:
+        for n, line in enumerate(f, 1):
+            try:
+                good.append(Record.model_validate_json(line))
+            except ValidationError as e:
+                bad.append((n, e.errors()[0]["loc"], e.errors()[0]["msg"]))
+    return good, bad
+
+
+def near_duplicates(records, threshold=0.85):
+    pairs = []
+    for i, a in enumerate(records):
+        for b in records[i + 1:]:
+            ratio = SequenceMatcher(None, a.email.lower(), b.email.lower()).ratio()
+            if ratio &gt;= threshold:
+                pairs.append((a.id, b.id, round(ratio, 2)))
+    return pairs
+
+
+def main(path):
+    records, bad = load(path)
+    print(f"valid: {len(records)}  invalid: {len(bad)}")
+    for n, loc, msg in bad:
+        print(f"  line {n}: {loc} -&gt; {msg}")
+    ids = Counter(r.id for r in records)
+    print("duplicate ids:", [i for i, c in ids.items() if c &gt; 1] or "none")
+    print("near-duplicates:", near_duplicates(records) or "none")
+    for field in ("category", "urgency", "difficulty"):
+        print(field, dict(Counter(getattr(r.meta, field) for r in records)))
+    print("planted_flaw", dict(Counter(r.meta.planted_flaw for r in records)))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
+</pre>
+<p>How it works: <code>Record.model_validate_json(line)</code> parses one line and raises <code>ValidationError</code> if it is wrong; <code>load</code> catches that and keeps going, so one bad line does not stop the run. <code>near_duplicates</code> compares every pair once. <code>Counter(...)</code> turns a list of values into counts. Run it:</p>
+<pre class="cmd">uv run python check_dataset.py records.jsonl
+<span class="exp"># valid: 8  invalid: 0
+# duplicate ids: none
+# near-duplicates: [('t006', 't007', 0.92)]
+# category {'billing': 2, 'bug': 1, 'how_to': 1, 'feature_request': 1, 'account_access': 3}
+# urgency {'medium': 4, 'high': 1, 'low': 3}
+# difficulty {'easy': 6, 'hard': 2}
+# planted_flaw {'none': 5, 'typo_heavy': 1, 'two_issues': 1, 'missing_info': 1}</span></pre>
+<p>It found the pair I planted (0.92 similar) and shows <code>account_access</code> over-represented while <code>bug</code>, <code>how_to</code> and <code>feature_request</code> have one each. Now two bad lines, which I appended to a copy: one with a category not in the list, one with an urgency not in the list and a reused id <code>t003</code>:</p>
+<pre class="cmd">uv run python check_dataset.py bad.jsonl
+<span class="exp"># valid: 8  invalid: 2
+#   line 9: ('meta', 'category') -> Input should be 'billing', 'bug', 'how_to', 'account_access' or 'feature_request'
+#   line 10: ('meta', 'urgency') -> Input should be 'low', 'medium' or 'high'
+# duplicate ids: none
+# near-duplicates: [('t006', 't007', 0.92)]
+# ...</span></pre>
+<p>Notice <code>duplicate ids: none</code> even though I reused <code>t003</code>. The reused-id line was rejected first (bad urgency), so it never reached the id check. Lesson: a clean report from one check does not mean the others passed; fix the invalid lines and run again.</p>
+
+<h3>The human pass</h3>
+<p>Scripts cannot judge whether an email is realistic. Read every record. For each, ask: does it sound like a real person? Does the planted flaw actually appear? Does it read like its neighbours? Delete or rewrite what fails; record that in the manifest notes. Husain's advice is to read the examples yourself before leaning on any automated help [<a href="https://hamel.dev/blog/posts/evals-faq/">source</a>].</p>
+
+<h2>8 · Faded task: coverage by category</h2>
+<p>Complete example: section 7, which counts per category. Half-exercise: extend it so it prints <strong>every category in the spec</strong>, including ones with zero records, and flags any below a minimum. Fill the gaps in <code>extend.py</code> (it imports from <code>check_dataset.py</code>, so keep both in the same folder):</p>
+<pre class="cmd">from collections import Counter
+
+from check_dataset import Category, load
+
+MIN_PER_CATEGORY = 2
+
+
+def category_report(records, minimum=MIN_PER_CATEGORY):
+    counts = Counter(r.meta.category for r in records)
+    for name in ____:                      # every allowed category
+        n = ____                           # count, 0 if absent
+        flag = "  &lt;-- below minimum" if ____ else ""
+        print(f"{name:16}{n}{flag}")
+
+
+records, _ = load("records.jsonl")
+category_report(records)</pre>
+<p>Hints, in order: (1) <code>Category</code> is a <code>Literal</code>; <code>Category.__args__</code> is a tuple of its allowed values. (2) A <code>Counter</code> returns 0 for a key it has never seen, so <code>counts[name]</code> is safe. (3) The condition compares <code>n</code> with <code>minimum</code>.</p>
+<details><summary>Solution (try first)</summary>
+<pre class="cmd">from collections import Counter
+
+from check_dataset import Category, load
+
+MIN_PER_CATEGORY = 2
+
+
+def category_report(records, minimum=MIN_PER_CATEGORY):
+    counts = Counter(r.meta.category for r in records)
+    for name in Category.__args__:
+        n = counts[name]
+        flag = "  &lt;-- below minimum" if n &lt; minimum else ""
+        print(f"{name:16}{n}{flag}")
+
+
+records, _ = load("records.jsonl")
+category_report(records)
+</pre>
+<pre class="cmd"><span class="exp"># billing         2
+# bug             1  &lt;-- below minimum
+# how_to          1  &lt;-- below minimum
+# account_access  3
+# feature_request 1  &lt;-- below minimum</span></pre>
+<p>Looping over the spec's list, not over the counter's keys, is the point: a category with no records would otherwise never appear in the report.</p></details>
+<p>Your own version is part of <a href="../guide.html#q2">step q2</a>; do not copy this file, since your categories and fields will differ.</p>
+
+<h2>9 · Labelling: guidelines first</h2>
+<p>A <strong>label</strong> is the correct answer for one record, written by a human after reading it. Why not trust the <code>meta</code> you asked the generator for? Because a model told "write a billing email" may write something a person would call a bug report. The label is your judgment of the message as written; <code>meta</code> is only a request. Where they differ, the label wins and the difference is useful information.</p>
+<p>Write <strong>labelling guidelines</strong> <em>before</em> labelling: for each label, a definition, an example and a counter-example (something that looks similar but belongs elsewhere), plus rules for hard cases. Without them, your decisions will quietly change as you go.</p>
+<h3>Worked example: ticket categories</h3>
+<table>
+<tr><th>Label</th><th>Definition</th><th>Example</th><th>Counter-example</th></tr>
+<tr><td><code>billing</code></td><td>The customer is disputing, asking about or wanting changed a charge, invoice or payment.</td><td>"Charged twice for March."</td><td>"I can't see the invoice page" (page broken: <code>bug</code>)</td></tr>
+<tr><td><code>bug</code></td><td>A feature that should work does not, or gives a wrong result.</td><td>"Export button does nothing."</td><td>"Where is the export button?" (<code>how_to</code>)</td></tr>
+<tr><td><code>how_to</code></td><td>The customer asks how to do something the product can already do.</td><td>"How do I add a second user?"</td><td>"Please add multi-user support" (<code>feature_request</code>)</td></tr>
+<tr><td><code>account_access</code></td><td>The customer cannot sign in, reset a password or reach their account.</td><td>"Reset link expired."</td><td>"The login page looks broken on my phone" (<code>bug</code>)</td></tr>
+<tr><td><code>feature_request</code></td><td>The customer asks for something the product does not do.</td><td>"Schedule reports by email."</td><td>"Reports used to email me and stopped" (<code>bug</code>)</td></tr>
+</table>
+<p>Urgency rule: <code>high</code> if the email states a deadline within a day or an outage; <code>medium</code> if work is blocked with no deadline; <code>low</code> otherwise.</p>
+<h3>Ambiguous cases: decide a rule, write it down</h3>
+<ul>
+<li><strong>Two issues in one email:</strong> label the <em>first</em> problem the customer states, and put the other in the note. (Any consistent rule works; having none does not.)</li>
+<li><strong>Too vague to tell</strong> ("Something is off with my account."): do not guess. Use the label that fits the words, if any, and write "vague" in the note; or add an <code>unclear</code> label to your list if many records need it.</li>
+<li><strong>Sarcasm:</strong> label what the customer is actually reporting, not the literal praise.</li>
+</ul>
+<p>If a case keeps coming up that the guidelines do not settle, add a rule, then <em>re-check earlier records against it</em>.</p>
+
+<h3>The label file</h3>
+<p>One JSONL file, one line per record, pointing at the record by <code>id</code> and keeping labels <strong>separate</strong> from the data file:</p>
+<pre class="cmd">{"id": "t004", "category": "billing", "urgency": "medium", "note": "also login problem; billing is the first complaint"}
+{"id": "t008", "category": "account_access", "urgency": "low", "note": "too vague, guessed"}</pre>
+<p>The free-text <code>note</code> is where you record doubts. Notes are how you later find which rules the guideline was missing.</p>
+
+<h2>10 · Keeping labels honest: self-agreement</h2>
+<p><strong>Self-agreement</strong> is the share of records on which you give the same label twice. Label a sample once, wait a day, label it again <em>without looking at the first answers</em>, then compare. In my illustration I wrote the two label files by hand for 7 records; they show the format and the arithmetic, not a real labelling session.</p>
+<pre class="cmd">import json
+import sys
+
+
+def read(path):
+    with open(path) as f:
+        return {row["id"]: row for row in map(json.loads, f)}
+
+
+a, b = read(sys.argv[1]), read(sys.argv[2])
+for field in ("category", "urgency"):
+    same = [i for i in a if a[i][field] == b[i][field]]
+    print(f"{field}: {len(same)}/{len(a)} = {100 * len(same) / len(a):.0f}%")
+    for i in a:
+        if a[i][field] != b[i][field]:
+            print(f"  {i}: {a[i][field]} then {b[i][field]}")
+</pre>
+<pre class="cmd">uv run python agree.py labels_day1.jsonl labels_day2.jsonl
+<span class="exp"># category: 5/7 = 71%
+#   t004: billing then account_access
+#   t008: account_access then how_to
+# urgency: 6/7 = 86%
+#   t004: medium then high</span></pre>
+<p>71% is low. The disagreements are the vague email and the two-issue email, so the fix is not "try harder" but a clearer rule in the guidelines (as in section 9), then re-label those. Percentages from 7 records are rough; use 15 to 20 in practice. The course's rule of thumb (not from a source): aim for 90% or better on category before you trust the labels, and treat each disagreement as a missing rule.</p>
+<p><strong>Held-out reminder:</strong> label held-out records too, but do not use their disagreements to tweak the analyser prompt.</p>
+
+<h2>11 · Your turn: try first</h2>
+<p>This is a design task, so there is no single right answer. <strong>Do it before reading my worked answer again, and before generating anything.</strong> Struggling with a blank page for a while is intended; comparing afterwards teaches more than copying would.</p>
+<ol>
+<li>Write <code>dataset-spec.md</code> for your project (<a href="../guide.html#q2">step q2</a>): the fields of one record, your dimensions and their values, which combinations you want and why, how many records, and which part is held out.</li>
+<li>Write <code>labelling-guidelines.md</code> (<a href="../guide.html#q3">step q3</a>): every label with a definition, an example and a counter-example, and your rules for ambiguous cases.</li>
+<li>Only then compare with sections 4 and 9. For each difference ask: was mine missing something (a dimension, a rule), or does my domain truly differ? Revise. Then generate a first small batch and run a checker like section 7's.</li>
+</ol>
+<p>I do not design your dimensions, labels or definitions here. They come from what you know about your own data.</p>
+
+<h2>12 · What goes wrong, and what it means</h2>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td>Every record sounds alike (same openings, same politeness)</td><td>The generator imitated one voice. Vary persona, tone and length per row, generate small batches, add "open differently" rules, and run the near-duplicate check. Rewrite by hand what remains.</td></tr>
+<tr><td>Your agreement score falls as you label more</td><td>Labels drift: your reading of a category slowly changed. Reread the guidelines before each session; write each new rule down and re-check old records.</td></tr>
+<tr><td>A planted "two_issues" record is labelled by its second problem</td><td>A planted failure leaked into the wrong label. The planted flaw is a trap for the analyser, not a label. Apply your ambiguity rule and note it.</td></tr>
+<tr><td><code>Input should be 'billing', 'bug', ...</code></td><td>The record's value is not one of the allowed ones (here the generator invented <code>billing_issue</code>). Fix the line or reject it; do not widen the list to fit.</td></tr>
+<tr><td><code>Field required [type=missing, ...]</code></td><td>A required key is absent, for example <code>meta</code>. Regenerate that record.</td></tr>
+<tr><td><code>Invalid JSON: EOF while parsing an object</code></td><td>The line is cut off, usually a model output that stopped mid-record. Smaller batches help.</td></tr>
+<tr><td>Everything passes but the analyser scores 98%</td><td>Suspect the data, not the analyser: too clean, too similar, or tuned against the very records you test on. Check the held-out set and add harder planted flaws.</td></tr>
+</table>
+<p class="side">Log anything that stops you for more than a few minutes in <code>walls.md</code>.</p>
+
+<h2>13 · Recall, with no notes</h2>
+<div class="q" data-answer="1"><p>1. Why build the dataset before tuning the prompt?</p>
+<label>Datasets make the model faster</label>
+<label>Without examples you cannot measure</label>
+<label>Prompts only work with labels</label>
+<label>Models refuse requests without datasets</label>
+<div class="why">A fixed, labelled set turns "feels better" into a number you can compare between prompt versions. It does not change speed, and prompts work without labels.</div></div>
+
+<div class="q" data-answer="3"><p>2. Which is a known limit of synthetic data?</p>
+<label>It always contains real personal details</label>
+<label>It cannot be saved as JSONL</label>
+<label>It never needs any hand review</label>
+<label>It tends toward generic repeated phrasing</label>
+<div class="why">Models asked for many examples drift toward near-copies of one imagined case, which is why you use dimensions, small batches and a near-duplicate check. Synthetic data avoids real personal details and still needs hand review.</div></div>
+
+<div class="q" data-answer="0"><p>3. Why write labelling guidelines before you label?</p>
+<label>So identical cases receive identical labels</label>
+<label>So labelling finishes in fewer minutes</label>
+<label>So the schema checker can run</label>
+<label>So records need fewer planted flaws</label>
+<div class="why">Without written definitions your judgment drifts as you go, and the same email gets different labels on different days. Guidelines also make disagreements visible as missing rules.</div></div>
+
+<div class="q" data-answer="2"><p>4. You re-label 20 records a day later and 17 match your first labels. Your self-agreement is?</p>
+<label>Fifteen percent</label>
+<label>Seventy percent</label>
+<label>Eighty-five percent</label>
+<label>Ninety-five percent</label>
+<div class="why">17 divided by 20 is 0.85, so 85%. Then look at the 3 disagreements: each usually points to a rule your guidelines lack.</div></div>
+
+<div class="q" data-answer="1"><p>5. Why keep a held-out part of the data untouched while you build?</p>
+<label>To reduce the file size</label>
+<label>To measure on unseen cases</label>
+<label>To train the generator again</label>
+<label>To remove duplicate records quickly</label>
+<div class="why">If you tune on every record, the score shows how well you fitted your examples. Records you never looked at give an honest number at the end.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>Hamel Husain's <a href="https://hamel.dev/blog/posts/evals-faq/">evals FAQ</a> and <a href="https://hamel.dev/blog/posts/field-guide/">field guide</a>, and Anthropic's <a href="https://platform.claude.com/docs/en/test-and-evaluate/develop-tests">evaluation guide</a>, cover the same ground at length. None is required.</p>
+<p class="side">Anything unclear? Ask your teacher. What confuses you decides which chapters get a second look.</p>
+<nav class="foot"><a href="p01-calling-an-llm-api.html">← Chapter 1: calling an LLM API</a><a href="../guide.html">Project 1 guide</a><a href="p03-structured-output-and-validation.html">Chapter 3: structured output and validation →</a></nav>
+</main><script src="../../../assets/quiz.js"></script></body></html>

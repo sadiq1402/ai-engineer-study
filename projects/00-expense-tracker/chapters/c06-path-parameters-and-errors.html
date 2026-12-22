@@ -1,0 +1,239 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter 6: path parameters, query parameters, errors</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0 · Chapter 6 · Before step 5</div>
+<h1>Finding one record: path parameters, query parameters and clean errors</h1>
+<p class="lede">So far your API can create a record and list records. Real clients also ask for <em>one</em> record by its id, ask for <em>a few</em> records, and delete one. Each of those can fail in an ordinary way: the id does not exist, or the client sent nonsense. This chapter teaches how to read values out of the URL, how to say "not found" correctly, and how to delete. The example is the notes API from chapter 1. Then you do <a href="../guide.html#s5">step 5</a> on your own project.</p>
+
+<div class="box win"><strong>Your win:</strong> you can write an endpoint that reads an id from the URL, returns the record or a proper 404, accepts an optional <code>?limit=</code>, and deletes a record with a 204. You can predict which status code a mistake produces. About 60 minutes.</div>
+
+<div class="box"><strong>Checked 19 Dec 2026.</strong> Every command and output below was run on Linux with Python 3.12.16, uv 0.13.10, FastAPI 0.168.3, Starlette 1.11.1, Pydantic 2.14.4, uvicorn from <code>fastapi[standard]</code>, and curl. The server was started with <code>uv run fastapi dev</code> (checked its startup lines and one request) and with <code>uvicorn</code> directly (the other requests). Headers such as <code>date</code> and <code>server</code> are removed from the output to save space. I could not check how a browser displays a 204 response; I only used curl.</div>
+
+<h2>1 · Where a value can hide in a request</h2>
+<p>A <strong>request</strong> is a message from a client to your server. You met three of its parts in chapter 3: the <strong>method</strong> (<code>GET</code>, <code>POST</code>, <code>DELETE</code>), the <strong>path</strong> (<code>/notes/2</code>) and sometimes a <strong>body</strong>. Values can ride in three places, and FastAPI decides which one a function parameter reads from by looking at how you wrote it:</p>
+<table>
+<tr><th>Where</th><th>Looks like</th><th>How FastAPI knows</th></tr>
+<tr><td>Path</td><td><code>/notes/2</code></td><td>The parameter's name appears in braces in the route: <code>"/notes/{note_id}"</code></td></tr>
+<tr><td>Query string</td><td><code>/notes?limit=10</code></td><td>The parameter is a simple type (<code>int</code>, <code>str</code>) and is <em>not</em> in the route</td></tr>
+<tr><td>Body</td><td>JSON after the headers</td><td>The parameter's type is a Pydantic class (chapter 5)</td></tr>
+</table>
+<p>The <strong>query string</strong> is everything after the <code>?</code> in a URL: <code>name=value</code> pairs joined by <code>&amp;</code>. Rule of thumb: a path parameter says <em>which</em> thing; a query parameter says <em>how to list things</em> (how many, in what order, filtered by what). <a href="https://fastapi.tiangolo.com/tutorial/path-params/">[source: path parameters]</a> <a href="https://fastapi.tiangolo.com/tutorial/query-params/">[source: query parameters]</a></p>
+
+<h2>2 · Path parameters</h2>
+<p>Put a name in braces inside the route string. FastAPI takes that part of the URL and passes it to the function parameter with <em>exactly the same name</em>. If you declare a type, FastAPI converts the text to that type first.</p>
+<pre class="cmd">@app.get("/notes/{note_id}")
+def get_note(note_id: int):
+    ...</pre>
+<p>A URL is always text. When the client asks for <code>/notes/2</code>, the piece <code>2</code> arrives as the text <code>"2"</code>. Because the parameter says <code>note_id: int</code>, FastAPI converts it to the number <code>2</code> before your function runs. <strong>Validation</strong> means checking that a value is acceptable; conversion and validation happen together here. If the conversion fails, your function is never called and the client gets a 422. I sent <code>/notes/abc</code> to the finished server:</p>
+<pre class="cmd">curl -i localhost:8765/notes/abc
+<span class="exp"># HTTP/1.1 422 Unprocessable Entity
+# content-type: application/json
+#
+# {"detail":[{"type":"int_parsing","loc":["path","note_id"],"msg":"Input should be a valid integer, unable to parse string as an integer","input":"abc"}]}</span></pre>
+<p><strong>422</strong> means "I understood the request, but the values in it are not acceptable". Read the JSON: <code>loc</code> says where the problem is (<code>path</code>, parameter <code>note_id</code>), <code>msg</code> says what is wrong, and <code>input</code> echoes what you sent. You wrote no error code for this; the type annotation bought it. <code>/notes/2.5</code> gives the same 422, because <code>2.5</code> is not an integer either.</p>
+
+<h2>3 · Query parameters with defaults</h2>
+<p>A function parameter that is not in the route, with a simple type, is a query parameter. Give it a <strong>default value</strong> (the value used when the client sends nothing) and it becomes optional:</p>
+<pre class="cmd">@app.get("/notes")
+def list_notes(limit: int = 10):
+    return list(notes.values())[:limit]</pre>
+<p><code>notes</code> is the in-memory dictionary from chapter 5. <code>notes.values()</code> are the stored notes, <code>list(...)</code> turns them into a list, and <code>[:limit]</code> keeps the first <code>limit</code> of them (a <strong>slice</strong>). With three notes stored:</p>
+<pre class="cmd">curl "localhost:8765/notes?limit=2"
+<span class="exp"># [{"id":1,"title":"t1","body":"b1"},{"id":2,"title":"t2","body":"b2"}]</span>
+curl localhost:8765/notes
+<span class="exp"># [{"id":1,"title":"t1","body":"b1"},{"id":2,"title":"t2","body":"b2"},{"id":3,"title":"t3","body":"b3"}]</span>
+curl -i "localhost:8765/notes?limit=x"
+<span class="exp"># HTTP/1.1 422 Unprocessable Entity
+# {"detail":[{"type":"int_parsing","loc":["query","limit"],"msg":"Input should be a valid integer, unable to parse string as an integer","input":"x"}]}</span></pre>
+<p>Quote the URL in the shell when it contains <code>?</code> or <code>&amp;</code>; those characters mean something to the shell. A parameter <em>without</em> a default (<code>limit: int</code>) would be required, and leaving it out would also be a 422. Notice <code>loc</code> now says <code>query</code>: the error tells you where to look.</p>
+
+<h2>4 · Dictionary lookups: <code>in</code> and <code>.get()</code></h2>
+<p>A <strong>dictionary</strong> maps keys to values: <code>notes = {1: {...}, 2: {...}}</code>. Looking up a key that is missing is the heart of "not found", so know the three ways. Run this in any Python (or in the box):</p>
+<div class="py box" data-py><textarea>notes = {1: {"title": "Shopping"}, 2: {"title": "Plan"}}
+
+print(2 in notes)
+print(99 in notes)
+print(notes.get(2))
+print(notes.get(99))
+print(notes.get(99, "nothing here"))
+try:
+    notes[99]
+except KeyError as e:
+    print("KeyError", e)</textarea></div>
+<table>
+<tr><th>Form</th><th>Missing key gives</th></tr>
+<tr><td><code>key in d</code></td><td><code>False</code> (present gives <code>True</code>)</td></tr>
+<tr><td><code>d.get(key)</code></td><td><code>None</code> (Python's "no value")</td></tr>
+<tr><td><code>d.get(key, fallback)</code></td><td>the fallback you chose</td></tr>
+<tr><td><code>d[key]</code></td><td>raises <code>KeyError</code>, an error that stops the function</td></tr>
+</table>
+<p>That last row matters: a bare <code>notes[note_id]</code> for an id nobody created crashes your endpoint (section 7 shows the result). Always test with <code>in</code> or <code>.get()</code> first.</p>
+
+<h2>5 · Saying "not found" correctly</h2>
+<p>An <strong>exception</strong> is Python's way of stopping a function with an error; you create one with <code>raise</code>. FastAPI supplies <code>HTTPException</code>, an exception that means "stop and send this HTTP error to the client". It takes a <code>status_code</code> and a <code>detail</code> message, and FastAPI turns it into a JSON body <code>{"detail": "..."}</code>. <a href="https://fastapi.tiangolo.com/tutorial/handling-errors/">[source: handling errors]</a></p>
+<pre class="cmd">from fastapi import FastAPI, HTTPException
+
+@app.get("/notes/{note_id}")
+def get_note(note_id: int):
+    if note_id not in notes:
+        raise HTTPException(status_code=404, detail="Note not found")
+    return notes[note_id]</pre>
+<pre class="cmd">curl -i localhost:8765/notes/2
+<span class="exp"># HTTP/1.1 200 OK
+# {"id":2,"title":"t2","body":"b2"}</span>
+curl -i localhost:8765/notes/99
+<span class="exp"># HTTP/1.1 404 Not Found
+# content-type: application/json
+#
+# {"detail":"Note not found"}</span></pre>
+<p>Why <strong>404 Not Found</strong> and not something else? A status code is a promise the client's code relies on:</p>
+<ul>
+<li><strong>Not 200 with <code>null</code>.</strong> 200 says "your request worked". A client that checks only the status code would believe a note exists. A real error must be a real error code.</li>
+<li><strong>Not 500.</strong> 500 says "the server is broken". A missing note is the client's mistake (it asked for something that is not there), not yours. 4xx codes blame the client; 5xx codes blame the server. Alerts fire on 500s, so a flood of harmless misses would hide real faults.</li>
+<li><strong>Not 422.</strong> 422 means the <em>format</em> of the value was wrong (<code>abc</code>). <code>99</code> is a perfectly good integer; there is just no note 99. Right format, no such record: 404.</li>
+</ul>
+<p>Two details. First, <strong>raise, don't return</strong>: <code>raise</code> stops the function immediately and FastAPI handles the exception. Second, the same line checks <code>if note_id not in notes</code> before touching <code>notes[note_id]</code>, so the <code>KeyError</code> from section 4 can never happen.</p>
+
+<h2>6 · DELETE and the 204 status</h2>
+<p><code>DELETE /notes/2</code> removes note 2. After a successful delete there is nothing useful to send back, and HTTP has a code for that: <strong>204 No Content</strong>, meaning "done, and this response has no body". Tell FastAPI with <code>status_code=204</code> on the route decorator. <a href="https://fastapi.tiangolo.com/tutorial/response-status-code/">[source: status codes]</a> That page says a 204 response must not have a body. I checked what FastAPI actually sends, both for a function that returns nothing and for one that wrongly returns a dictionary:</p>
+<pre class="cmd">curl -i -X DELETE localhost:8766/e/1      # function returns nothing
+<span class="exp"># HTTP/1.1 204 No Content
+# content-type: application/json
+#
+# (empty: no body at all)</span>
+curl -i -X DELETE localhost:8766/f/1      # function returns {"deleted": True}
+<span class="exp"># HTTP/1.1 204 No Content
+# content-type: application/json
+#
+# (empty: the returned dictionary was dropped)</span></pre>
+<p>(<code>-X DELETE</code> tells curl which method to use.) So with <code>status_code=204</code>, a plain function that ends without <code>return</code> is correct. Deleting an id that does not exist is the same situation as getting one: raise a 404.</p>
+
+<h2>7 · A complete worked example</h2>
+<p>Here is <code>app/main.py</code> as it stood when I ran everything above, with the new endpoints at the bottom. The first part is chapter 5 (the store and the <code>POST</code>); <code>next_id</code> hands out ids 1, 2, 3 and so on.</p>
+<pre class="cmd">from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+
+app = FastAPI()
+
+notes: dict[int, dict] = {}
+next_id = 1
+
+
+class NoteIn(BaseModel):
+    title: str
+    body: str
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.post("/notes", status_code=201)
+def create_note(note: NoteIn):
+    global next_id
+    note_id = next_id
+    next_id += 1
+    notes[note_id] = {"id": note_id, "title": note.title, "body": note.body}
+    return notes[note_id]
+
+
+@app.get("/notes")
+def list_notes(limit: int = 10):
+    return list(notes.values())[:limit]
+
+
+@app.get("/notes/{note_id}")
+def get_note(note_id: int):
+    if note_id not in notes:
+        raise HTTPException(status_code=404, detail="Note not found")
+    return notes[note_id]</pre>
+<p>Start the server from the project folder, create three notes, and try everything. (Chapter 4 taught the server command; the port is 8000 unless you choose another.)</p>
+<pre class="cmd">uv run fastapi dev app/main.py
+<span class="exp"># ... Server started at http://127.0.0.1:8000</span>
+<span class="exp"># in a second terminal:</span>
+curl -X POST localhost:8000/notes -H "content-type: application/json" -d '{"title":"t1","body":"b1"}'
+<span class="exp"># {"id":1,"title":"t1","body":"b1"}</span>
+curl -i localhost:8000/notes/1
+<span class="exp"># HTTP/1.1 200 OK</span>
+curl -i localhost:8000/notes/99
+<span class="exp"># HTTP/1.1 404 Not Found</span>
+curl -i localhost:8000/notes/abc
+<span class="exp"># HTTP/1.1 422 Unprocessable Entity</span></pre>
+<p>You can also open <code>http://127.0.0.1:8000/docs</code> in a browser: FastAPI draws a form for each endpoint and shows the path and query parameters it found.</p>
+
+<h2>8 · Your turn: faded task</h2>
+<ol>
+<li><strong>Completed example:</strong> sections 5 and 7. Type the <code>get_note</code> and <code>list_notes</code> endpoints into your own notes-api and make the curl calls above work.</li>
+<li><strong>Half-completed:</strong> add <code>DELETE /notes/{note_id}</code> to the notes API. Fill the three gaps (<code>___</code>):
+<pre class="cmd">@app.delete("/notes/{note_id}", status_code=___)
+def delete_note(note_id: ___):
+    if note_id ___ notes:
+        raise HTTPException(status_code=404, detail="Note not found")
+    del notes[note_id]</pre>
+Gap 1: the status for "done, no body". Gap 2: the type that makes <code>abc</code> a 422. Gap 3: the test that is true when the note is missing. Then check: delete note 1 and see 204; get note 1 and see 404; delete it again and see 404.
+<details class="rung"><summary>Solution</summary><div>
+<pre class="cmd">@app.delete("/notes/{note_id}", status_code=204)
+def delete_note(note_id: int):
+    if note_id not in notes:
+        raise HTTPException(status_code=404, detail="Note not found")
+    del notes[note_id]</pre>
+<p><code>del notes[note_id]</code> removes the key and its value from the dictionary. I ran this version: <code>curl -i -X DELETE localhost:8767/notes/1</code> on an empty store gave <code>404 Not Found</code>, and the tests in chapter 7 check that an existing note gives <code>204 No Content</code> with an empty body and is then gone.</p>
+</div></details></li>
+<li><strong>Your own:</strong> <a href="../guide.html#s5">step 5</a> asks you to do the same for your project's records. Use the exact check at the end of that step.</li>
+</ol>
+
+<h2>9 · What goes wrong, and what it means</h2>
+<p>I produced each of these on purpose.</p>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td><code>200 OK</code> and body <code>{"status_code":404,"detail":"Note not found","headers":null}</code></td><td>You wrote <code>return HTTPException(...)</code>. Returning only hands back a value, which FastAPI prints as JSON with a 200. Write <code>raise</code>.</td></tr>
+<tr><td><code>200 OK</code> and body <code>null</code></td><td>You returned <code>notes.get(note_id)</code> and the key was missing, so <code>None</code> went out as JSON. Check <code>if note_id not in notes</code> and raise a 404 first.</td></tr>
+<tr><td><code>500 Internal Server Error</code>, body <code>Internal Server Error</code>, and <code>KeyError: 5</code> in the server terminal</td><td>You wrote <code>return notes[note_id]</code> for an id that does not exist. The terminal shows the Python traceback; the client only sees a vague 500. Look in the terminal, then add the missing-key check.</td></tr>
+<tr><td>422 with <code>"loc":["path","note_id"]</code>, <code>"msg":"Input should be a valid integer..."</code></td><td>The id in the URL is not an integer. This is correct behaviour. If you meant to allow text ids, change the annotation to <code>str</code> and use text keys everywhere.</td></tr>
+<tr><td>404 for an id that clearly exists, after you declared <code>note_id: str</code></td><td>The URL gave the text <code>"1"</code>, but the dictionary keys are numbers; <code>"1" in notes</code> is <code>False</code>. I reproduced this: <code>/c/1</code> returned 404. Declare the type that matches your keys.</td></tr>
+<tr><td><code>/notes/latest</code> gives 422 even though you wrote that route</td><td>Order matters: routes are tried top to bottom and <code>/notes/{note_id}</code> matched first, with <code>"latest"</code> as the id. I reproduced this with <code>{note_id}</code> defined above <code>/notes/latest</code>. Put fixed routes (<code>/notes/latest</code>) <em>above</em> parameter routes.</td></tr>
+<tr><td>Every note you created is gone after you restart the server</td><td>The store is a dictionary in memory. When the process ends, so does the dictionary. I restarted the server and <code>GET /notes/2</code> became 404 and <code>GET /notes</code> became <code>[]</code>. Chapters 8 to 10 add a real database to fix this. With <code>fastapi dev</code>, saving a file also restarts the server and empties the store.</td></tr>
+</table>
+<p class="side">Log anything that stops you for more than a few minutes in <code>walls.md</code>.</p>
+
+<h2>10 · Recall, with no notes</h2>
+<div class="q" data-answer="1"><p>1. A client asks <code>GET /notes/42</code> and no note 42 exists. Which response is correct?</p>
+<label>200 with a null body</label>
+<label>404 with a detail message</label>
+<label>500 with a long traceback</label>
+<label>422 with an error list</label>
+<div class="why">The id is a valid integer, so the format is fine (not 422); the client asked for something absent (404). 200 would claim success, and 500 would blame your server for a client's mistake.</div></div>
+
+<div class="q" data-answer="3"><p>2. You wrote <code>return HTTPException(status_code=404, detail="x")</code>. What does the client receive?</p>
+<label>A 404 with its detail</label>
+<label>A 500 server error reply</label>
+<label>A 422 validation error list</label>
+<label>A 200 with that JSON</label>
+<div class="why">Only <code>raise</code> makes FastAPI treat it as an error. A returned value is serialised as an ordinary successful response.</div></div>
+
+<div class="q" data-answer="0"><p>3. What does the function parameter <code>limit: int = 10</code> do when the route has no <code>{limit}</code>?</p>
+<label>Reads optional ?limit= from the URL</label>
+<label>Reads required id from the path</label>
+<label>Reads the limit from the body</label>
+<label>Ignores the client and uses ten</label>
+<div class="why">A simple-typed parameter that is not in the route is a query parameter. The default makes it optional; <code>?limit=abc</code> would give a 422.</div></div>
+
+<div class="q" data-answer="2"><p>4. <code>notes</code> is a dictionary and id 7 is missing. Which expression raises an error?</p>
+<label>Testing 7 in notes</label>
+<label>Just calling notes.get(7) alone</label>
+<label>Looking up notes[7] directly</label>
+<label>Just calling notes.get(7,0) instead</label>
+<div class="why">Square brackets raise <code>KeyError</code> for a missing key. <code>in</code> gives <code>False</code>, and <code>.get()</code> gives <code>None</code> or your fallback.</div></div>
+
+<div class="q" data-answer="3"><p>5. (Chapter 1) You ran <code>uv add --dev pytest</code>. How do you run pytest inside the project's environment?</p>
+<label>Use plain python pytest</label>
+<label>Use bare pytest alone</label>
+<label>Use git run pytest</label>
+<label>Use uv run pytest</label>
+<div class="why"><code>uv run</code> uses the project's <code>.venv</code>. Plain <code>python</code> or a bare command may use the system's libraries instead. (Chapter 7 shows a subtle problem even with <code>uv run pytest</code>.)</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>FastAPI's tutorial pages on <a href="https://fastapi.tiangolo.com/tutorial/path-params/">path parameters</a>, <a href="https://fastapi.tiangolo.com/tutorial/query-params/">query parameters</a> and <a href="https://fastapi.tiangolo.com/tutorial/handling-errors/">handling errors</a> cover options this chapter skips, such as limits on values and custom error handlers.</p>
+<p class="side">Anything unclear? Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="c05-request-bodies-and-pydantic.html">← Chapter 5: request bodies and Pydantic</a><a href="../guide.html#s5">Step 5 in the guide</a><a href="c07-testing-with-pytest.html">Chapter 7: testing with pytest →</a></nav>
+</main><script src="../../../assets/pyrunner.js"></script><script src="../../../assets/quiz.js"></script></body></html>

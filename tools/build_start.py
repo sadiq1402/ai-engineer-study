@@ -304,7 +304,7 @@ def build():
     problems += [f"lesson-map.json: missing file {h}" for h in mapped if not (ROOT / h).exists()]
     for f in sorted(ROOT.glob("*/lessons/*.html")) + sorted(ROOT.glob("lessons/*.html")) + sorted(ROOT.glob("dsa/reading/*.html")):
         rel = f.relative_to(ROOT).as_posix()
-        if rel not in mapped:
+        if rel not in mapped and not rel.startswith("public/"):
             problems.append(f"not in lesson-map.json: {rel}")
 
     # Project bars overlap in time, so they are packed into as few lanes as needed. (from, to, text, color, target)

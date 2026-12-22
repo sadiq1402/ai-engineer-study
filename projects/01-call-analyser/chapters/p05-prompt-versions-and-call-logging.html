@@ -1,0 +1,369 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter P5: prompt versions and call logging</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 1 · Chapter 5 · Before step 7</div>
+<h1>Prompt versions and call logging</h1>
+<p class="lede">You will change your prompt many times. Without a method, you cannot tell whether a change helped, what it cost, or which prompt produced last Tuesday's answer. This chapter teaches how to keep prompts as versions, compare two of them on the same labelled cases, and write one line of record for every call. The example is still the support-ticket analyser, built on <a href="p04-retries-timeouts-and-repair.html">chapter 4</a>. Then do <a href="../guide.html#q7">step 7</a>.</p>
+
+<div class="box win"><strong>Your win:</strong> two prompt versions in git, a table that compares them field by field with cost and time, and a log you can summarise. About 55 minutes of reading, then your build.</div>
+
+<div class="box"><strong>Checked 22 Dec 2026.</strong> Python 3.12.16, uv 0.13.10, <code>anthropic</code> 2.24.0, <code>pydantic</code> 2.14.4, <code>pytest</code> 9.2.0. Every listing ran. Prices are from the official <a href="https://platform.claude.com/docs/en/about-claude/pricing">pricing page</a> on 22 Dec 2026. <strong>I had no API key and never called the live API.</strong> Model replies came from a small local stub server shaped like the documented Messages API. <strong>I scripted which answer it gives for each prompt version</strong>, so the scores, token counts, costs and times show what the scripts print. They say nothing about which prompt is really better. The in-browser cell was run with ordinary Python, not in a browser.</div>
+
+<h2>1 · A prompt is code: keep it in files</h2>
+<p>The prompt decides what your program does, so treat it like code. Put each version in its own text file and commit it with git:</p>
+<pre class="cmd">ticket-summariser/
+    prompts/v1.txt
+    prompts/v2.txt
+    data/cases.jsonl      labelled cases for comparing
+    data/heldout.jsonl    labelled cases you do not look at
+    logs/calls.jsonl      written by the program, not committed</pre>
+<p><strong>Once you have run a version, never edit it.</strong> Make a new file. Then <code>v1</code> in a log line always means the same words. <code>prompts/v1.txt</code> is the prompt from chapter 3:</p>
+<pre class="cmd">You triage customer support emails.
+category is one of: billing, bug, account_access, feature_request, other.
+urgency runs from 1 (can wait) to 5 (the customer cannot use the product at all).</pre>
+<pre class="cmd">git add prompts/v1.txt
+git commit -m "prompt v1"
+<span class="exp"># copy v1.txt to v2.txt, edit v2.txt, then:</span>
+git add prompts/v2.txt
+git commit -m "prompt v2: add urgency guide"
+git log --oneline -- prompts
+<span class="exp"># 8903177 prompt v2: add urgency guide
+# 98d57e9 prompt v1</span></pre>
+<p><code>git log --oneline -- prompts</code> lists the commits that touched that folder. The log folder must stay out of git: add the line <code>logs/</code> to <code>.gitignore</code>, and check with <code>git check-ignore -v logs/calls.jsonl</code>, which prints the matching rule.</p>
+
+<h2>2 · Change one thing at a time</h2>
+<p>If you change the wording, the model and the output fields together and the score moves, you cannot say which change moved it. Change one, compare, then keep it or drop it. <code>git diff --no-index</code> compares any two files and shows that <code>v2</code> adds only an urgency guide:</p>
+<pre class="cmd">git diff --no-index prompts/v1.txt prompts/v2.txt
+<span class="exp"># diff --git a/prompts/v1.txt b/prompts/v2.txt
+# index ad7b199..94d347f 100644
+# --- a/prompts/v1.txt
+# +++ b/prompts/v2.txt
+# @@ -1,3 +1,7 @@
+#  You triage customer support emails.
+#  category is one of: billing, bug, account_access, feature_request, other.
+#  urgency runs from 1 (can wait) to 5 (the customer cannot use the product at all).
+# +Urgency guide:
+# +1 an idea or thanks. 2 a question or a small error, no deadline.
+# +3 money taken wrongly, or a fault with a way round it.
+# +4 one person is locked out. 5 nobody can use the product.</span></pre>
+<p>The guide is the same rule I used to label the cases. That is fair: the model should be told the rule it is judged by. Adding hints about particular test tickets would not be.</p>
+
+<h2>3 · The same labelled cases for every version</h2>
+<p>A <strong>case</strong> is one input with the answer you decided on beforehand, its <strong>label</strong> (<a href="p02-synthetic-data-and-labels.html">chapter 2</a>). Every version runs on exactly the same cases. <code>data/cases.jsonl</code> has one JSON object per line:</p>
+<pre class="cmd">{"id": "c01", "ticket": "Subject: Charged twice\nI was charged twice this month. Please refund one payment.", "category": "billing", "urgency": 3}
+{"id": "c02", "ticket": "Subject: Locked out\nThe password reset email never arrives and I cannot log in.", "category": "account_access", "urgency": 4}
+{"id": "c03", "ticket": "Subject: Idea\nCould you add a dark mode to the mobile app?", "category": "feature_request", "urgency": 1}
+{"id": "c04", "ticket": "Subject: Export\nThe export button does nothing. I can copy the table by hand for now.", "category": "bug", "urgency": 3}
+{"id": "c05", "ticket": "Subject: Blank page\nNobody in our team can open the app. All we see is a blank page.", "category": "bug", "urgency": 5}
+{"id": "c06", "ticket": "Subject: Second user\nHow do I add a second user to my workspace?", "category": "other", "urgency": 2}
+{"id": "c07", "ticket": "Subject: Invoice name\nMy invoice shows our old company name.", "category": "billing", "urgency": 2}
+{"id": "c08", "ticket": "Subject: Thanks\nThe new search is great. Thank you all!", "category": "other", "urgency": 1}</pre>
+<p><code>summary</code> has no label: two good summaries can use different words, so matching them exactly means nothing. <strong>Held-out</strong> cases live in a second file that no script here opens. You tune against <code>cases.jsonl</code>; you run the held-out ones once, at the end, to get a number you have not tuned towards.</p>
+
+<h2>4 · One log line per call</h2>
+<p>A <strong>log</strong> is a record the program writes as it runs. Here each call to <code>analyse</code> adds one line of JSON to a <code>.jsonl</code> file.</p>
+<table>
+<tr><th>Field</th><th>Why you want it</th></tr>
+<tr><td><code>request_id</code></td><td>The API's name for the last request; quote it when you ask for help. <code>null</code> if no reply arrived.</td></tr>
+<tr><td><code>time</code></td><td>When, in UTC (the same clock everywhere).</td></tr>
+<tr><td><code>prompt_version</code>, <code>model</code></td><td>What produced the answer.</td></tr>
+<tr><td><code>input_tokens</code>, <code>output_tokens</code>, <code>cost_usd</code></td><td>Added up over every attempt that got a reply. A failed or repaired attempt is still billed. A request that timed out has no usage to add, so the total can be low.</td></tr>
+<tr><td><code>seconds</code></td><td>Whole wait, retries and pauses included.</td></tr>
+<tr><td><code>attempts</code>, <code>outcome</code></td><td>How many calls <code>analyse</code> made, and <code>ok</code> or the failure name.</td></tr>
+</table>
+<p><strong>Never log</strong> API keys, the ticket, the reply or the summary. Logs get copied and pasted around, and a support ticket holds names and account details. The facts above are enough to debug with.</p>
+
+<h2>5 · Worked example: adding the log</h2>
+<p><code>analyser.py</code> from chapter 4 does not change. A <code>Recorder</code> stands between it and the client, the same trick as the fake client: <code>analyse</code> calls <code>messages.create</code>, the recorder passes the call on and writes down what came back. <code>response._request_id</code> is the request's ID; on an error response it is <code>e.request_id</code>. Save as <code>logged.py</code>:</p>
+<pre class="cmd">import json
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import anthropic
+
+from analyser import MODEL, AnalysisError, analyse, client
+
+PRICE_IN = 0.10  # dollars per million input tokens, checked 22 Dec 2026
+PRICE_OUT = 0.50  # dollars per million output tokens
+PROMPTS = Path("prompts")
+LOG_PATH = Path("logs/calls.jsonl")
+
+
+class Recorder:
+    def __init__(self, client):
+        self.client = client
+        self.messages = self  # analyse calls recorder.messages.create(...)
+        self.attempts = 0
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self.request_id = None
+
+    def create(self, **request):
+        self.attempts += 1
+        self.request_id = None
+        try:
+            response = self.client.messages.create(**request)
+        except anthropic.APIStatusError as e:
+            self.request_id = e.request_id
+            raise
+        self.request_id = response._request_id
+        self.input_tokens += response.usage.input_tokens
+        self.output_tokens += response.usage.output_tokens
+        return response
+
+
+def logged_analyse(ticket, version, client=client, log_path=LOG_PATH):
+    system = (PROMPTS / f"{version}.txt").read_text()
+    recorder = Recorder(client)
+    result, outcome = None, "crashed"  # stays "crashed" if an uncaught error passes through
+    start = time.perf_counter()
+    try:
+        result = analyse(ticket, client=recorder, system=system)
+        outcome = "ok"
+    except AnalysisError as e:
+        outcome = e.kind
+    finally:
+        cost = (recorder.input_tokens * PRICE_IN + recorder.output_tokens * PRICE_OUT) / 1_000_000
+        line = {
+            "request_id": recorder.request_id,
+            "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "prompt_version": version,
+            "model": MODEL,
+            "input_tokens": recorder.input_tokens,
+            "output_tokens": recorder.output_tokens,
+            "cost_usd": round(cost, 8),
+            "seconds": round(time.perf_counter() - start, 2),
+            "attempts": recorder.attempts,
+            "outcome": outcome,
+        }
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("a") as f:
+            f.write(json.dumps(line) + "\n")
+    return result, line</pre>
+<ul>
+<li><code>PROMPTS / f"{version}.txt"</code> joins a folder and a file name; <code>read_text()</code> reads the whole file.</li>
+<li><code>**request</code> collects all the named arguments into a dictionary, and passes them on unchanged.</li>
+<li><code>try ... finally</code>: the <code>finally</code> block runs whether the call succeeded, failed with an <code>AnalysisError</code>, or crashed with something else. So <strong>every call leaves a line</strong>.</li>
+<li><code>json.dumps</code> turns the dictionary into one line of text. Mode <code>"a"</code> appends to the end of the file. <code>mkdir(parents=True, exist_ok=True)</code> creates the folder if needed.</li>
+<li>The function returns the result (or <code>None</code>) and the line, so a script can use both.</li>
+</ul>
+<p>Two real lines from the run below. <code>4.18e-05</code> means 0.0000418.</p>
+<pre class="cmd">{"request_id": "req_stub_001", "time": "2026-12-22T02:35:58+00:00", "prompt_version": "v1", "model": "claude-haiku-5-5", "input_tokens": 218, "output_tokens": 40, "cost_usd": 4.18e-05, "seconds": 0.07, "attempts": 1, "outcome": "ok"}
+{"request_id": "req_stub_009", "time": "2026-12-22T02:35:59+00:00", "prompt_version": "v1", "model": "claude-haiku-5-5", "input_tokens": 481, "output_tokens": 80, "cost_usd": 8.81e-05, "seconds": 0.11, "attempts": 2, "outcome": "ok"}</pre>
+<p>The second one took two attempts: the stub first answered <code>"Other"</code> with a capital, and chapter 4's repair fixed it. That is why its tokens and cost are about double.</p>
+
+<h2>6 · Compare two versions</h2>
+<p><code>compare.py</code> takes version names on the command line (<code>sys.argv[1:]</code> is the list of words after the script name). For each version it runs every case and counts, per field, how often the answer equals the label: the <strong>agreement</strong>. A call that failed counts against every field, so failing cannot raise a score. <code>median</code> is the middle value, which one very slow call does not drag about. In the <code>print</code> lines, <code>{x:&gt;9}</code> means "right-aligned in 9 characters".</p>
+<pre class="cmd">import json
+import sys
+from collections import Counter
+from pathlib import Path
+from statistics import median
+
+from logged import logged_analyse
+
+FIELDS = ["category", "urgency"]
+CASES = Path("data/cases.jsonl")  # never data/heldout.jsonl
+
+cases = [json.loads(row) for row in CASES.read_text().splitlines()]
+disagreements = []
+
+print(f"{'version':8}{'category':&gt;9}{'urgency':&gt;9}{'failed':&gt;8}{'cost $':&gt;11}{'median s':&gt;10}")
+for version in sys.argv[1:]:
+    agreed = Counter()
+    failed, cost, seconds = 0, 0.0, []
+    for case in cases:
+        result, line = logged_analyse(case["ticket"], version)
+        cost += line["cost_usd"]
+        seconds.append(line["seconds"])
+        if result is None:
+            failed += 1
+            disagreements.append((case["id"], version, "all", "-", line["outcome"]))
+            continue
+        for field in FIELDS:
+            got = getattr(result, field)  # the same as result.category, result.urgency
+            if got == case[field]:
+                agreed[field] += 1
+            else:
+                disagreements.append((case["id"], version, field, case[field], got))
+
+    n = len(cases)
+    scores = "".join(f"{agreed[field]:&gt;7}/{n}" for field in FIELDS)
+    print(f"{version:8}{scores}{failed:&gt;8}{cost:&gt;11.6f}{median(seconds):&gt;10.2f}")
+
+print("\ncase  version  field     label -&gt; got")
+for case_id, version, field, label, got in sorted(disagreements):
+    print(f"{case_id:6}{version:9}{field:10}{label} -&gt; {got}")</pre>
+<pre class="cmd">uv run python compare.py v1 v2
+<span class="exp"># version  category  urgency  failed     cost $  median s
+# v1            7/8      5/8       0   0.000379      0.05
+# v2            7/8      7/8       0   0.000371      0.05
+#
+# case  version  field     label -&gt; got
+# c02   v1       urgency   4 -&gt; 3
+# c03   v1       urgency   1 -&gt; 2
+# c05   v1       urgency   5 -&gt; 4
+# c06   v1       category  other -&gt; account_access
+# c06   v2       category  other -&gt; account_access
+# c07   v2       urgency   2 -&gt; 3</span></pre>
+<p><strong>Now read the disagreements.</strong> The score says v2 gained two on urgency. The rows say more:</p>
+<ul>
+<li><code>c07</code> is <em>new</em> in v2: v1 had it right. A version can gain overall and break a case. Here the new line about money may have pulled a harmless invoice typo up to 3.</li>
+<li><code>c06</code> is wrong in both. Read the ticket and the label. Either the prompt never says what <code>account_access</code> covers, or your label is the doubtful one. Both are worth knowing.</li>
+<li>v2 has a longer prompt yet cost slightly less, because v1 paid for a repair.</li>
+</ul>
+
+<h2>7 · How much can 8 cases tell you?</h2>
+<p>Each case here is worth one eighth of the score, 12.5 points. Worse, a model does not answer the same way every time: identical inputs can produce different outputs [<a href="https://platform.claude.com/docs/en/about-claude/glossary">source</a>]. The cell below pretends a prompt is right 80% of the time and "runs" 8 cases ten times. Then it works out how often two <em>equally good</em> prompts would still end up 2 or more cases apart (<code>comb(8, k)</code> counts the ways to choose which <code>k</code> of 8 are right).</p>
+<div class="py box" data-py><textarea>import random
+from math import comb
+
+
+def score(true_rate, cases):
+    return sum(random.random() &lt; true_rate for _ in range(cases))
+
+
+random.seed(1)
+print("ten runs of one prompt:", [score(0.8, 8) for _ in range(10)])
+
+
+def chance(k, cases=8, rate=0.8):
+    return comb(cases, k) * rate**k * (1 - rate) ** (cases - k)
+
+
+gap = sum(chance(a) * chance(b) for a in range(9) for b in range(9) if abs(a - b) &gt;= 2)
+print(f"two equally good prompts differ by 2 or more: {gap:.0%}")</textarea></div>
+<pre class="cmd"><span class="exp"># ten runs of one prompt: [7, 7, 5, 8, 7, 5, 5, 8, 8, 6]
+# two equally good prompts differ by 2 or more: 34%</span></pre>
+<p>The same quality scored anywhere from 5 to 8, and a gap of 2 appears by luck about one time in three. It is a simple model (every case independent, equally hard), but the lesson holds: <strong>8 cases cannot separate two close versions</strong>. They can catch a version that is badly broken. To decide between close ones, run each version a few times, read the cases that flip, and label more cases.</p>
+
+<h2>8 · Summarise the log</h2>
+<p>The log grows with every run. <code>summarise.py</code> groups the lines by version. <code>{... for line in lines}</code> is a <strong>set</strong>, which keeps each version once.</p>
+<pre class="cmd">import json
+from collections import Counter
+from statistics import median
+
+from logged import LOG_PATH
+
+lines = [json.loads(row) for row in LOG_PATH.read_text().splitlines()]
+
+for version in sorted({line["prompt_version"] for line in lines}):
+    mine = [line for line in lines if line["prompt_version"] == version]
+    outcomes = Counter(line["outcome"] for line in mine)
+    cost = sum(line["cost_usd"] for line in mine)
+    attempts = sum(line["attempts"] for line in mine)
+    print(f"{version}: {len(mine)} calls, {attempts} attempts, outcomes {dict(outcomes)}")
+    print(f"    cost ${cost:.6f}, median {median(line['seconds'] for line in mine):.2f} s")</pre>
+<pre class="cmd">uv run python summarise.py
+<span class="exp"># v1: 8 calls, 9 attempts, outcomes {'ok': 8}
+#     cost $0.000379, median 0.05 s
+# v2: 8 calls, 8 attempts, outcomes {'ok': 8}
+#     cost $0.000371, median 0.05 s</span></pre>
+<p>Delete <code>logs/calls.jsonl</code> when you want a clean count. Note that <code>ok</code> means "a valid object came back", not "the answer was right".</p>
+<p>Two tests keep the log honest. <code>tmp_path</code> is a temporary folder that pytest makes for a test that asks for it by that name. Save as <code>test_logged.py</code>:</p>
+<pre class="cmd">import json
+from types import SimpleNamespace
+
+from fakes import FakeClient, reply
+from logged import logged_analyse
+from test_analyser import BAD, GOOD
+
+TICKET = "Subject: Charged twice\nI am Maya Rao, card ending 4421."
+
+
+def full_reply(text):
+    response = reply(text)
+    response.usage = SimpleNamespace(input_tokens=200, output_tokens=40)
+    response._request_id = "req_test"
+    return response
+
+
+def test_a_line_holds_the_facts_and_nothing_of_the_ticket(tmp_path):
+    log = tmp_path / "calls.jsonl"
+    logged_analyse(TICKET, "v1", client=FakeClient(full_reply(GOOD)), log_path=log)
+    written = log.read_text()
+    assert json.loads(written)["outcome"] == "ok"
+    assert "Maya" not in written and "4421" not in written
+
+
+def test_a_failure_is_logged_with_every_attempt(tmp_path):
+    fake = FakeClient(full_reply(BAD), full_reply(BAD))
+    result, line = logged_analyse(TICKET, "v1", client=fake, log_path=tmp_path / "calls.jsonl")
+    assert result is None
+    assert (line["outcome"], line["attempts"], line["input_tokens"]) == ("invalid", 2, 400)</pre>
+<pre class="cmd">uv run pytest -q test_logged.py
+<span class="exp"># 2 passed</span></pre>
+
+<h2>9 · Your turn: faded task</h2>
+<ol>
+<li><strong>Completed example:</strong> sections 5, 6 and 8. Type them and run the tests.</li>
+<li><strong>Half-completed:</strong> write <code>yours.py</code>, which answers two questions from the log: how many good answers needed a second attempt, and what each good answer cost. Fill the gaps.</li>
+<li><strong>Your own:</strong> <a href="../guide.html#q7">step 7</a> does this for your labelled conversations.</li>
+</ol>
+<pre class="cmd">import json
+from pathlib import Path
+
+lines = [json.loads(row) for row in Path("logs/calls.jsonl").read_text().splitlines()]
+repaired = [line for line in lines if ____]          # gap 1: ok, after more than one attempt
+total = sum(____ for line in lines)                  # gap 2: every line's cost
+succeeded = sum(____ for line in lines)              # gap 3: True for each ok line
+print("repaired:", len(repaired))
+print(f"cost per good answer: ${total / ____:.6f}")  # gap 4</pre>
+<details class="rung"><summary>Solution</summary><div>
+<p>Gap 1: <code>line["outcome"] == "ok" and line["attempts"] &gt; 1</code>. Gap 2: <code>line["cost_usd"]</code>. Gap 3: <code>line["outcome"] == "ok"</code> (adding up <code>True</code> values counts them). Gap 4: <code>succeeded</code>. On the log above it prints <code>repaired: 1</code> and <code>cost per good answer: $0.000047</code>. Dividing the cost of <em>all</em> calls by the <em>good</em> ones makes failures show in the price.</p>
+</div></details>
+
+<h2>10 · What goes wrong, and what it means</h2>
+<p>I produced each of these on purpose.</p>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td><code>FileNotFoundError: [Errno 2] No such file or directory: 'prompts/v3.txt'</code></td><td>No such version, or you ran the script from another folder. Run from the project folder.</td></tr>
+<tr><td><code>json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 147 (char 146)</code></td><td>A comma before <code>}</code> in a cases line. JSON forbids it. The column points at it; each line is read alone, so "line 1" means that row.</td></tr>
+<tr><td><code>statistics.StatisticsError: no median for empty data</code></td><td>The cases file is empty.</td></tr>
+<tr><td><code>TypeError: Object of type datetime is not JSON serializable</code></td><td>You put a <code>datetime</code> in the line. Turn it into text with <code>.isoformat()</code>.</td></tr>
+<tr><td><code>KeyError: 'outcome'</code> from <code>summarise.py</code></td><td>An old log line lacks a field you added later. Start a new log file.</td></tr>
+<tr><td><code>anthropic.AuthenticationError: 401 ...</code>, and the log has <code>"outcome": "crashed"</code></td><td>Working as designed: the line was written by <code>finally</code>, then the error stopped the run. Fix the key.</td></tr>
+<tr><td>The summary counts calls you never made</td><td>A test wrote into the real log. Tests must pass <code>log_path=tmp_path / "calls.jsonl"</code>.</td></tr>
+</table>
+
+<h2>11 · Recall, with no notes</h2>
+<div class="q" data-answer="2"><p>1. Version B beats version A by one case out of 8. What can you conclude?</p>
+<label>B is clearly better</label>
+<label>A is clearly better</label>
+<label>Too close to tell</label>
+<label>Both prompts are broken</label>
+<div class="why">One case is well inside what luck and run-to-run variation produce. Read that case, run again, and add more labelled cases.</div></div>
+
+<div class="q" data-answer="1"><p>2. What should differ between two runs you compare?</p>
+<label>Prompt and model both</label>
+<label>Exactly one single thing</label>
+<label>Everything you can improve</label>
+<label>Nothing at all changes</label>
+<div class="why">With one difference, a change in the score has one candidate cause.</div></div>
+
+<div class="q" data-answer="3"><p>3. Which of these belongs in a log line?</p>
+<label>The customer's whole email</label>
+<label>Your secret API key</label>
+<label>The model's full summary</label>
+<label>The prompt version used</label>
+<div class="why">The version tells you what produced an answer. The others are secrets or personal data.</div></div>
+
+<div class="q" data-answer="1"><p>4. Why leave the held-out cases untouched while you tune?</p>
+<label>To save some tokens</label>
+<label>To get honest scores</label>
+<label>To train the model</label>
+<label>To make runs faster</label>
+<div class="why">A prompt tuned against some cases looks better on them than on new ones. Cases you never tuned on show the difference.</div></div>
+
+<div class="q" data-answer="0"><p>5. (Chapter 4) A reply was invalid, then the repair passed. What does the log line record?</p>
+<label>Two attempts, both billed</label>
+<label>One attempt, one billed</label>
+<label>Two attempts, one billed</label>
+<label>No attempts, none billed</label>
+<div class="why">Both calls got a reply, so both used tokens. The line adds them up and says <code>ok</code> with 2 attempts.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>Project 2 builds a proper harness around these ideas. For more on labelled cases, reread <a href="p02-synthetic-data-and-labels.html">chapter 2</a>.</p>
+<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which chapters get a second look.</p>
+<nav class="foot"><a href="p04-retries-timeouts-and-repair.html">← Chapter P4: retries, timeouts and repair</a><a href="../guide.html#q7">Project 1 guide, step 7 →</a></nav>
+</main><script src="../../../assets/pyrunner.js"></script><script src="../../../assets/quiz.js"></script></body></html>

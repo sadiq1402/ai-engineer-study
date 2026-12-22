@@ -1,0 +1,197 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project 1 guide: call analyser</title><link rel="stylesheet" href="../../assets/course.css"><link rel="stylesheet" href="../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 1 · Call analyser · Guide · Steps 1–3 in week 2, steps 4–7 in week 3</div>
+<h1>Turn a call transcript into validated JSON</h1>
+<p class="lede">Your first program that calls a language model. A conversation goes in; a small, checked data object comes out. Every step has a chapter first, with a complete worked example in a different domain (support-ticket emails), so you never need an outside site. Then you build the same thing for your own domain.</p>
+<p class="progress" data-progress="project-1-guide"></p>
+
+<div class="box win"><strong>Your win in week 2 (steps 1 to 3):</strong> a call to a language model from your own Python script, with tokens, seconds and dollars printed, and a synthetic set of conversations you generated and labelled yourself. <strong>Your win in week 3 (steps 4 to 7):</strong> an analyser that returns a validated object, survives slow, refused, truncated or invalid replies, and writes one log line per call, with two prompt versions compared on the same labelled cases.</div>
+
+<h2>The ticket</h2>
+<p>You run a quality team for a fictional insurer's claim-status phone line. Callers ask an assistant where their claim stands. You need, for every recorded conversation, a machine-readable summary that later projects can score: what the caller wanted, what the assistant did, how it ended, and whether something went wrong. Project 2 (the eval harness) reads exactly this output, so its shape matters.</p>
+<p><strong>Done bar for the whole project</strong> (weeks 2 to 3): it runs over your synthetic conversations; schema failures are repaired or reported; cost per call is known. <strong>Done bar for week 2:</strong> steps 1 to 3 below, with at least 12 conversations and your labels for 8 of them in files. Steps 4 to 7 are week 3 and finish the project.</p>
+
+<div class="box rules"><strong>How each step works</strong>
+<ul>
+<li>Read the chapter, type its worked example (it runs against a small local stub, so you can follow it before you have credentials), do its faded task, then build your own step.</li>
+<li>Hints are collapsed: a hint, a design sketch, a pointer into the chapter. No full solutions; you type every line.</li>
+<li>Use synthetic data only. Never paste real customer or employer data, code or transcripts into your prompts, files or git.</li>
+<li>Keep an API key out of git: it lives in an environment variable or an ignored <code>.env</code> file (chapter 1 of this project explains how).</li>
+<li>Log walls in <code>walls.md</code>. Commit after each step.</li>
+</ul></div>
+<p><strong>Where to work.</strong> A new folder <code>call-analyser</code>, outside this study folder, with its own git history. Set it up as chapter 1 of Project 0 taught (uv project, ignored environment, first commit), plus <code>uv add anthropic pydantic</code>.</p>
+
+<h2>Steps</h2>
+<ul class="plan" data-plan="project-1-guide">
+<li><input type="checkbox" data-k="q1"><span><a href="#q1">Step 1</a> · Your first model call, with usage, time and cost printed</span><span class="t">chapter 60 + build 45 min</span></li>
+<li><input type="checkbox" data-k="q2"><span><a href="#q2">Step 2</a> · Write the dataset spec and generate 12 conversations</span><span class="t">chapter 60 + build 75 min</span></li>
+<li><input type="checkbox" data-k="q3"><span><a href="#q3">Step 3</a> · Review and label 8 conversations by hand</span><span class="t">60 min</span></li>
+<li><input type="checkbox" data-k="q4"><span><a href="#q4">Step 4</a> · The output schema</span><span class="t">chapter 50 + build 45 min</span></li>
+<li><input type="checkbox" data-k="q5"><span><a href="#q5">Step 5</a> · The analyser: structured output, with failures handled</span><span class="t">build 90 min</span></li>
+<li><input type="checkbox" data-k="q6"><span><a href="#q6">Step 6</a> · Retries, timeouts and one repair</span><span class="t">chapter 60 + build 75 min</span></li>
+<li><input type="checkbox" data-k="q7"><span><a href="#q7">Step 7</a> · Two prompt versions compared, every call logged</span><span class="t">chapter 50 + build 75 min</span></li>
+</ul>
+
+<section class="step" id="q1">
+<div class="num">Step 1</div>
+<h2>Your first model call, with usage, time and cost printed</h2>
+<div class="read"><strong>Read first:</strong> <a href="chapters/p01-calling-an-llm-api.html">Chapter P1: calling an LLM API</a>, then do its faded task. Get credentials using the chapter's section on them.</div>
+<dl>
+<dt>Outcome</dt><dd>A script <code>first_call.py</code> that sends a short fake conversation excerpt with an instruction to summarise it in one sentence, and prints the reply text, the stop reason, input and output token counts, seconds taken and the cost in dollars. The model name is one constant at the top.</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">uv run python first_call.py
+<span class="exp"># a sentence, stop reason end_turn, two token counts, a time in seconds, a cost in dollars</span></pre>
+Run it with the cheap model and with a stronger one by changing only the constant. Write both costs and times in <code>walls.md</code> under the heading "first measurements".</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>Chapter P1, sections on the request and the response: the reply carries a list of content blocks, a stop reason and a usage record with token counts. Cost is tokens times price per million, divided by a million. Time is the difference between two readings of a clock around the call.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>Constants for the model and the two prices. A function that takes the text and returns the reply plus numbers; the print happens outside it. Read the clock before and after the call.</p>
+</div></details>
+<details class="rung"><summary>Rung 3 · pointer</summary><div>
+<p>The chapter's worked example is the ticket-summary version; its faded task is this exact cost line. Take the price values from the chapter's table and note the date they were checked.</p>
+</div></details>
+</section>
+
+<section class="step" id="q2">
+<div class="num">Step 2</div>
+<h2>Write the dataset spec and generate 12 conversations</h2>
+<div class="read"><strong>Read first:</strong> <a href="chapters/p02-synthetic-data-and-labels.html">Chapter P2: synthetic data and labels</a>. This is a design step: write your own spec <em>before</em> you read the chapter's worked one.</div>
+<dl>
+<dt>Outcome</dt><dd>A file <code>spec.md</code> (one page: the fields of one conversation record, the dimensions you want covered, the planted failures) and a script <code>generate.py</code> that produces at least 12 conversations as JSON Lines in <code>data/conversations.jsonl</code>, each validated by a Pydantic model. The record holds, at least: an id, the turns (speaker and text), any tool calls with their results, whether it was handed to a human, per-turn timings, and which failure was planted (or none).</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">uv run python generate.py
+<span class="exp"># writes the file and prints a count per planted failure and per scenario</span>
+uv run python check_data.py
+<span class="exp"># every line validates; no duplicates; every scenario you listed has at least one record</span></pre>
+Spend at most 30 minutes reading the generated records; at least two must be wrong or boring in a way you can name. Write what you notice in <code>walls.md</code>.</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>Chapter P2: a coverage grid lists the dimensions (for example claim type, caller mood, outcome) and you generate against the cells, not at random. Planted failures are known on purpose, so that the analyser can be checked against them later. Record the generator's model and prompt text with the data.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>A Pydantic model for one record. A prompt template with slots for the cell to generate. A loop over cells that asks for one record each, validates it, and appends a line to the file. A separate checker script that reads the file and counts.</p>
+</div></details>
+<details class="rung"><summary>Rung 3 · pointer</summary><div>
+<p>Chapter P2 shows the ticket-domain spec, generation prompt, eight records and the checker with its real output. Compare structure, not content: your records are call transcripts with timings and tool calls.</p>
+</div></details>
+</section>
+
+<section class="step" id="q3">
+<div class="num">Step 3</div>
+<h2>Review and label 8 conversations by hand</h2>
+<div class="read"><strong>Read first:</strong> the labelling-guidelines section of <a href="chapters/p02-synthetic-data-and-labels.html">Chapter P2</a>.</div>
+<dl>
+<dt>Outcome</dt><dd>A file <code>labelling.md</code> (written first: each label with a definition, an example and a counter-example) and <code>data/labels.jsonl</code> with your labels for 8 of your conversations: the outcome, whether the assistant did anything wrong and what, and a one-line note. Keep 3 conversations unlabelled and untouched as a held-out set.</dd>
+<dt>How you know it worked</dt><dd>Each label obeys your own guideline. Tomorrow, relabel 3 of the 8 without looking; write down how many you changed (that is your self-agreement). If you changed one, tighten the guideline.</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>Write the guideline before you label. If you cannot define a label so that someone else would apply it the same way, the label is too vague for the analyser to be scored on it.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>One JSON object per line: the conversation id, each label field, a free-text note. Put the held-out ids in a file of their own now, not later.</p>
+</div></details>
+</section>
+
+<section class="step" id="q4">
+<div class="num">Step 4</div>
+<h2>The output schema</h2>
+<div class="read"><strong>Read first:</strong> <a href="chapters/p03-structured-output-and-validation.html">Chapter P3: structured output and validation</a>, sections 1 to 3.</div>
+<dl>
+<dt>Outcome</dt><dd>A Pydantic model <code>CallAnalysis</code> in <code>schema.py</code> whose fields match your labelling guideline: closed choices where the answer is one of a few (use the type that enforces it), a bounded number where there is a scale, a short free-text summary with a length limit. Fields are exactly those you will later compare to your labels.</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">uv run python -c "from schema import CallAnalysis; import json; print(json.dumps(CallAnalysis.model_json_schema(), indent=1))"
+<span class="exp"># a JSON schema where every closed choice lists its allowed values</span></pre>
+Hand-write two valid objects and one invalid one; the invalid one must raise a validation error naming the field.</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>Chapter P3: the schema is a contract with the model and with your later checks. Anything you cannot check later should not be a field.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>One field per label in your guideline, with the narrowest type that still fits.</p>
+</div></details>
+</section>
+
+<section class="step" id="q5">
+<div class="num">Step 5</div>
+<h2>The analyser: structured output, with failures handled</h2>
+<div class="read"><strong>Read first:</strong> <a href="chapters/p03-structured-output-and-validation.html">Chapter P3</a>, sections 4 to the end, then do its faded task.</div>
+<dl>
+<dt>Outcome</dt><dd>A function <code>analyse(conversation) -&gt; CallAnalysis</code> that sends one conversation with an instruction, gets structured output, and returns the validated object. It does not crash on a truncated reply, a refusal or a schema violation: each becomes a clear, named failure value you can count. A script runs it over every labelled conversation and prints, for each, your label next to the model's.</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">uv run python run_analyser.py
+<span class="exp"># one line per conversation: id, your label, the model's answer, a match mark; then a count of failures by kind</span></pre>
+Force a truncation (set a tiny maximum output) and show it handled, not crashed.</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>Chapter P3: check the stop reason before you trust the content; a cut-off reply is not valid JSON, and a refusal has no data. Separate "the schema was violated" from "the answer is wrong": the first you can detect now, the second needs your labels.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>The function returns either the object or a small result type naming the failure. The caller loop collects both and tallies. Step 6 adds retries and repair; in this step a failure is reported, not retried.</p>
+</div></details>
+<details class="rung"><summary>Rung 3 · pointer</summary><div>
+<p>Chapter P3's worked example runs the ticket analyser against stubbed replies, including a truncated one and one that breaks the schema; its faded task adds a field and the truncation case.</p>
+</div></details>
+</section>
+
+<section class="step" id="q6">
+<div class="num">Step 6</div>
+<h2>Retries, timeouts and one repair</h2>
+<div class="read"><strong>Read first:</strong> <a href="chapters/p04-retries-timeouts-and-repair.html">Chapter P4: retries, timeouts and repair</a>, then do its faded task.</div>
+<dl>
+<dt>Outcome</dt><dd><code>analyse</code> survives a slow, rate-limited, truncated or invalid reply. The network is retried in one place only, with a timeout you chose. An invalid reply gets one repair attempt and a truncated one gets a bigger limit, with a hard cap on attempts. When it still fails, it raises an error that names the kind of failure and how many attempts were made. You can pass a fake client in, so none of this needs the real API to test.</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">uv run pytest
+<span class="exp"># passing tests for: a good reply; an invalid reply then a good one; always truncated (stops at the cap);
+# a refusal (not retried); a timeout (named failure)</span></pre>
+Each test checks the number of requests the fake client received, not only the result. Then break one rule on purpose (raise the cap), see a test fail, and put it back.</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>Chapter P4, section 1: sort your failures into "trying again can help" and "it cannot". Section 2: the SDK already retries some of them, so a loop of your own around the same errors multiplies the attempts.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>Timeout and SDK retry count are set on the client. Inside <code>analyse</code>, a loop with a fixed maximum handles only bad replies: check the stop reason first, then validate, and decide for each case whether to repair, raise the limit or stop. Every way out is either a validated object or the named error.</p>
+</div></details>
+<details class="rung"><summary>Rung 3 · pointer</summary><div>
+<p>Chapter P4, section 7 is the whole ticket analyser with these rules; section 8 has the fake client and the tests. Yours differs in the schema, the instruction and the text you send.</p>
+</div></details>
+</section>
+
+<section class="step" id="q7">
+<div class="num">Step 7</div>
+<h2>Two prompt versions compared, every call logged</h2>
+<div class="read"><strong>Read first:</strong> <a href="chapters/p05-prompt-versions-and-call-logging.html">Chapter P5: prompt versions and call logging</a>, then do its faded task.</div>
+<dl>
+<dt>Outcome</dt><dd>A folder <code>prompts/</code> with <code>v1.txt</code> and <code>v2.txt</code> that differ in one deliberate way; a compare script that runs both over your labelled conversations and never over the held-out ones; and <code>logs/calls.jsonl</code> with one line per call: request id, time, prompt version, model, tokens, cost, seconds, attempts and outcome. The log holds no keys and no conversation text.</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">uv run python compare.py v1 v2
+<span class="exp"># per version: agreement for each labelled field, failures, total cost, median seconds;
+# then every disagreement with its conversation id</span></pre>
+Read the disagreements and write three sentences: what v2 changed, which cases moved, and whether 8 cases are enough to believe it. Compare the script's cost and time with your "first measurements" note.</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>Chapter P5, sections 1 to 3: the prompt is read from a file by version name, so the code does not change between versions. Section 4 lists what a log line needs and what must never be in it.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>A wrapper around your <code>analyse</code> that reads the prompt file, records tokens, attempts and time, and appends one JSON line however the call ended. The compare script loops over versions, then over labelled cases, counting matches per field.</p>
+</div></details>
+<details class="rung"><summary>Rung 3 · pointer</summary><div>
+<p>Chapter P5, section 5 is the logging wrapper and section 6 the compare script, for tickets. Your label fields and your record shape differ, so the loading and the comparison are yours.</p>
+</div></details>
+</section>
+
+<h2>End of week 2 (steps 1 to 3)</h2>
+<ol>
+<li>Say aloud, for two minutes with no notes: <em>what is in the request my script sends and what comes back, and why does a dataset come before a prompt?</em></li>
+<li>Give your teacher <code>spec.md</code>, <code>labelling.md</code>, your first-call output and <code>walls.md</code>.</li>
+</ol>
+<h2>End of week 3 (steps 4 to 7)</h2>
+<ol>
+<li>Say aloud, for two minutes with no notes: <em>what is in the request my script sends, what comes back, and how do I know the answer is valid versus correct?</em></li>
+<li>Give your teacher <code>spec.md</code>, <code>labelling.md</code>, your compare-run output and <code>walls.md</code>. That closes Project 1; <a href="../02-eval-harness/guide.html">Project 2</a> builds on the same folder.</li>
+</ol>
+<div class="box"><strong>What I checked.</strong> The chapters this guide points to were checked on 19 Dec 2026. The live model API could not be called while writing them; each chapter says exactly what was run against a local stub shaped like the documented response, and what needs your credentials. Chapters P4 and P5 were checked on 22 Dec 2026 in the same way.</div>
+<p class="side">If anything here is unclear, ask your teacher in the terminal.</p>
+<p><a href="../../weeks/week-02.html">Week 2 plan</a> · <a href="../../weeks/week-03.html">Week 3 plan</a> · <a href="../00-expense-tracker/guide.html">Project 0 guide</a> · <a href="../../start.html">Dashboard</a></p>
+</main><script src="../../assets/checklist.js"></script></body></html>

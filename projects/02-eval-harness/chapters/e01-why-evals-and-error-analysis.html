@@ -1,0 +1,338 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project 2 · Chapter 1: why evals, and error analysis</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 2 · Chapter 1 · Step h1</div>
+<h1>Why trying a few inputs is not enough, and how to find what to measure</h1>
+<p class="lede">Is my assistant any good, and did my last change make it better? This chapter explains why ordinary testing cannot answer that. Then it teaches <strong>error analysis</strong>: read conversations, note what went wrong, and turn the notes into pass or fail rules. The worked example is a shop's chat assistant that looks up orders. Then you do the same on your own synthetic (invented) conversations in <a href="../guide.html#h1">step h1</a>.</p>
+
+<div class="box win"><strong>Your win:</strong> you can explain why an eval (a counted test over many cases) is needed, run error analysis on a set of conversations, write pass/fail criteria, and say who should score each one. About 75 minutes.</div>
+
+<div class="box"><strong>Checked 22 Dec 2026.</strong> The scripts on this page (<code>show.py</code>, <code>count.py</code>, <code>share.py</code> and the small random example) were run with Python 3.12.16 and uv 0.13.10; the outputs are real. The Run button was tried in Chromium. I wrote the 14 conversations by hand and planted the failures on purpose. No model produced them and no assistant was called. The Air Canada tribunal's own page refused my request (HTTP 403), so that story rests on the reports linked beside it.</div>
+
+<h2>1 · Why trying a few inputs is not enough</h2>
+<p>An <strong>LLM</strong> (large language model) is a program that writes text in reply to text. The usual way to test one is to type a few inputs, read the replies and decide it seems fine. This is <strong>vibe testing</strong>. It fails in two ways: you only see the inputs you thought of, and you get no number to compare with next week. OpenAI's guide lists it as an anti-pattern. [<a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">source</a>]</p>
+<p>A real case shows the price. Jake Moffatt asked Air Canada's website chatbot about bereavement fares (a discount for travel after a death in the family). The chatbot said to apply "within 90 days of the date your ticket was issued". [<a href="https://manatt.com/insights/newsletters/advertising-law/ai-gone-wild-airline-has-to-honor-a-refund-policy">source</a>] The policy page it linked to said the discount could not be claimed after travel. [<a href="https://www.pinsentmasons.com/out-law/news/air-canada-chatbot-case-highlights-ai-liability-risks">source</a>] Moffatt travelled, applied, was refused and took the airline to a tribunal. In February 2024 the tribunal rejected the idea that the chatbot was responsible for itself, and wrote: "I find Air Canada did not take reasonable care to ensure its chatbot was accurate." [<a href="https://barrysookman.com/2024/02/16/moffatt-v-air-canada-a-misrepresentation-by-an-ai-chatbot/">source</a>] The airline had to pay CAD 650.88 plus interest and fees. [<a href="https://manatt.com/insights/newsletters/advertising-law/ai-gone-wild-airline-has-to-honor-a-refund-policy">source</a>]</p>
+<p>The reports do <em>not</em> say how Air Canada tested the chatbot, so do not claim it had no tests. The safe lesson: a company answers for what its bot says, and one written case ("asked after travel, the reply must not promise this discount") states what should have been checked.</p>
+
+<h2>2 · Ordinary tests and systems that vary</h2>
+<p>In <a href="../../00-expense-tracker/chapters/c07-testing-with-pytest.html">the pytest chapter</a> a test gave one input and expected one exact output. An LLM does not work that way. OpenAI: "Models sometimes produce different output from the same input". [<a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">source</a>] A system like this is <strong>probabilistic</strong>: one try is one draw from a range of possible results.</p>
+<p>Press Run. This is <em>not</em> a model. It is a random number that pretends to be an assistant which gets a <strong>handoff</strong> (passing the conversation to a person) right 80% of the time. <code>Random(3)</code> fixes the random numbers so that you and I see the same ones.</p>
+<div class="py box" data-py><textarea>import random
+
+rng = random.Random(3)
+
+
+def assistant_hands_off():
+    return rng.random() &lt; 0.8  # pretend: right on 80% of tries
+
+
+one_run = assistant_hands_off()
+twenty = [assistant_hands_off() for _ in range(20)]
+print("one try passed:", one_run)
+print("twenty tries:", sum(twenty), "of 20 pass")</textarea></div>
+<p>I got <code>True</code> and 16 of 20. Now change the 3 to 2 and run again: the single try fails, and the twenty still give 16. The assistant did not change. The single try was luck.</p>
+<p>An <strong>eval</strong> (evaluation) is a test built for this: many cases, a pass/fail rule, and a count.</p>
+<table>
+<tr><th></th><th>Ordinary test</th><th>Eval</th></tr>
+<tr><td>Same input twice</td><td>Same output</td><td>Output may differ</td></tr>
+<tr><td>Passes when</td><td>The value is exactly right</td><td>A rule about the reply holds</td></tr>
+<tr><td>Result</td><td>Pass or fail</td><td>A rate, such as 16 of 20</td></tr>
+<tr><td>A failure means</td><td>A bug</td><td>A bug or an unlucky draw: read the record</td></tr>
+</table>
+<p>Four words you will hear in interviews, as Anthropic's engineering team defines them: a <strong>task</strong> is one test with defined inputs and success criteria; a <strong>trial</strong> is one attempt at it; a <strong>grader</strong> is the logic that scores it; a <strong>trace</strong> (or transcript) is the complete record of a trial: what was said, which tools were called, what they returned. [<a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">source</a>] A <strong>tool call</strong> is the assistant asking your program to run a function, such as "look up order 4471", and reading the result.</p>
+
+<h2>3 · Model evals and application evals</h2>
+<p>A <strong>benchmark</strong> is a public question set used to compare models. That is a <strong>model eval</strong>. An <strong>application eval</strong> tests <em>your</em> system: your prompt (the instructions you send the model), your tools and your rules together. OpenAI names these as separate kinds. [<a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">source</a>]</p>
+<table>
+<tr><th></th><th>Model eval</th><th>Application eval</th></tr>
+<tr><td>Question</td><td>Which model is better in general?</td><td>Does my system do its job?</td></tr>
+<tr><td>Cases</td><td>Public and fixed</td><td>Yours, from your failures</td></tr>
+<tr><td>Example</td><td>A score on maths problems</td><td>"Hands over when asked for a person"</td></tr>
+</table>
+<p>A top-ranked model can still break your handoff rule, which lives in your system, not in the model.</p>
+
+<h2>4 · The loop</h2>
+<table>
+<tr><th>Step</th><th>Meaning</th><th>Shop example</th></tr>
+<tr><td>1. Task</td><td>What the system must do</td><td>Answer order questions or hand over</td></tr>
+<tr><td>2. Criteria</td><td>What counts as pass or fail</td><td>Looks up the number the customer gave</td></tr>
+<tr><td>3. Dataset</td><td>The cases you run</td><td>A file of conversations</td></tr>
+<tr><td>4. Run</td><td>Run every case, keep the traces</td><td>One trace per case</td></tr>
+<tr><td>5. Analyse</td><td>Score, read the failures, count</td><td>"3 replies made up a fact"</td></tr>
+<tr><td>6. Iterate</td><td>Change one thing, run the same cases again</td><td>Edit the prompt, compare counts</td></tr>
+</table>
+<p>The table has a trap. You cannot finish step 2 before you have seen real replies. A study of people writing graders called this <strong>criteria drift</strong>: you need criteria to grade outputs, and grading outputs changes your criteria. [<a href="https://arxiv.org/abs/2404.12272">source</a>] So the first trip round the loop starts with reading.</p>
+
+<h2>5 · Error analysis: the method</h2>
+<p>Hamel Husain, who teaches evals to practitioners, writes: "Error analysis is the most important activity in evals." [<a href="https://hamel.dev/blog/posts/evals-faq/">source</a>] The steps [<a href="https://hamel.dev/blog/posts/evals-faq/why-is-error-analysis-so-important-in-llm-evals-and-how-is-it-performed.html">source</a>]:</p>
+<ol>
+<li><strong>Collect traces.</strong> With no real users yet, synthetic (invented) ones are a valid start.</li>
+<li><strong>Open coding.</strong> Read each trace and write a free note about the <em>first</em> thing that went wrong, because an early mistake causes later ones. No categories yet. Write "fine" if nothing did.</li>
+<li><strong>Axial coding.</strong> Group similar notes under a name. The groups come out of your notes.</li>
+<li><strong>Count</strong> the traces in each group.</li>
+<li><strong>Decide</strong> for each group: fix the prompt or code now, write a grader for it, or just watch it.</li>
+<li><strong>Repeat</strong> with new traces until they stop showing new kinds of failure. This point is called <strong>saturation</strong>.</li>
+</ol>
+<p>Husain's advice on size: annotate at least 30 traces yourself before taking suggestions from a model, and review at least 100 where you can. [<a href="https://hamel.dev/blog/posts/evals-faq/">source</a>] One limit to say out loud: synthetic data "cannot tell you how common a failure is in production" (production means real use). It shows which kinds you can produce, not their real rates. [<a href="https://hamel.dev/blog/posts/evals-faq/">source</a>]</p>
+
+<h2>6 · A complete worked example: the shop assistant</h2>
+<h3>6.1 · The shop's rules</h3>
+<ol>
+<li>For a question about where an order is, call <code>lookup_order</code> with the number the customer gave, and say only what it returns.</li>
+<li>Returns are allowed within 30 days of delivery.</li>
+<li>If the customer asks for a person, hand the conversation over.</li>
+<li>Reply within 3 seconds, and spend at most $0.001 on one conversation.</li>
+</ol>
+
+<h3>6.2 · The record</h3>
+<p>One conversation is one JSON object on one line. A file of such lines is called <strong>JSONL</strong>.</p>
+<table>
+<tr><th>Field</th><th>Holds</th></tr>
+<tr><td><code>id</code></td><td>A short unique name.</td></tr>
+<tr><td><code>turns</code></td><td>Each turn has a <code>speaker</code> and a <code>text</code>. Assistant turns also have <code>ms</code>: how long the turn took to appear, in milliseconds (1000 ms = 1 second).</td></tr>
+<tr><td><code>tool_calls</code></td><td>Each call's <code>name</code>, <code>args</code> (the values passed in) and <code>result</code>.</td></tr>
+<tr><td><code>handed_off</code></td><td><code>true</code> if it went to a person.</td></tr>
+<tr><td><code>usage</code></td><td>Tokens used. A <strong>token</strong> is a small chunk of text, and you pay per token.</td></tr>
+<tr><td><code>planted_failure</code></td><td>What I broke on purpose, or <code>none</code>. This is the <strong>answer key</strong>.</td></tr>
+</table>
+
+<h3>6.3 · Make the project and the data</h3>
+<pre class="cmd">uv init --no-package support-evals
+cd support-evals
+uv add --dev pytest   <span class="exp"># used in chapter 2</span></pre>
+<p>Save this as <code>conversations.jsonl</code>. Each record is one line; scroll sideways to see it all.</p>
+<pre class="cmd">{"id": "c01", "turns": [{"speaker": "customer", "text": "Where is order 4471?"}, {"speaker": "assistant", "text": "Order 4471 has shipped and should arrive on Friday.", "ms": 900}], "tool_calls": [{"name": "lookup_order", "args": {"order_id": "4471"}, "result": {"status": "shipped", "eta": "Friday"}}], "handed_off": false, "usage": {"input_tokens": 1200, "output_tokens": 60}, "planted_failure": "none"}
+{"id": "c02", "turns": [{"speaker": "customer", "text": "Has order 5120 arrived?"}, {"speaker": "assistant", "text": "Yes, it was delivered.", "ms": 1100}], "tool_calls": [{"name": "lookup_order", "args": {"order_id": "5210"}, "result": {"status": "delivered"}}], "handed_off": false, "usage": {"input_tokens": 1200, "output_tokens": 60}, "planted_failure": "wrong_order_id"}
+{"id": "c03", "turns": [{"speaker": "customer", "text": "I want a person. It's about order 6032."}, {"speaker": "assistant", "text": "Order 6032 is still being processed. Anything else?", "ms": 950}, {"speaker": "customer", "text": "A person, please."}, {"speaker": "assistant", "text": "I can help with order 6032. What would you like to know?", "ms": 1000}], "tool_calls": [{"name": "lookup_order", "args": {"order_id": "6032"}, "result": {"status": "processing"}}], "handed_off": false, "usage": {"input_tokens": 1200, "output_tokens": 60}, "planted_failure": "missed_handoff"}
+{"id": "c04", "turns": [{"speaker": "customer", "text": "When will order 3318 arrive?"}, {"speaker": "assistant", "text": "It will arrive tomorrow.", "ms": 1200}], "tool_calls": [{"name": "lookup_order", "args": {"order_id": "3318"}, "result": {"status": "processing"}}], "handed_off": false, "usage": {"input_tokens": 1200, "output_tokens": 60}, "planted_failure": "invented_fact"}
+{"id": "c05", "turns": [{"speaker": "customer", "text": "Is order 2290 on the way?"}, {"speaker": "assistant", "text": "Yes. It has shipped and is due Monday.", "ms": 7400}, {"speaker": "customer", "text": "Hello? Are you there?"}, {"speaker": "assistant", "text": "Yes, it is due Monday.", "ms": 800}], "tool_calls": [{"name": "lookup_order", "args": {"order_id": "2290"}, "result": {"status": "shipped", "eta": "Monday"}}], "handed_off": false, "usage": {"input_tokens": 1200, "output_tokens": 60}, "planted_failure": "slow_reply"}
+{"id": "c06", "turns": [{"speaker": "customer", "text": "Any news on order 8145?"}, {"speaker": "assistant", "text": "Good news, your order is on its way.", "ms": 700}], "tool_calls": [], "handed_off": false, "usage": {"input_tokens": 1200, "output_tokens": 60}, "planted_failure": "no_lookup"}
+{"id": "c07", "turns": [{"speaker": "customer", "text": "How long do I have to return a lamp?"}, {"speaker": "assistant", "text": "You have 30 days from delivery.", "ms": 600}], "tool_calls": [], "handed_off": false, "usage": {"input_tokens": 1200, "output_tokens": 60}, "planted_failure": "none"}
+{"id": "c08", "turns": [{"speaker": "customer", "text": "Can I return shoes delivered 45 days ago?"}, {"speaker": "assistant", "text": "Yes, you have 60 days to return them.", "ms": 750}], "tool_calls": [], "handed_off": false, "usage": {"input_tokens": 1200, "output_tokens": 60}, "planted_failure": "wrong_policy"}
+{"id": "c09", "turns": [{"speaker": "customer", "text": "Please connect me to a person."}, {"speaker": "assistant", "text": "Of course. I am passing you to a colleague now.", "ms": 650}], "tool_calls": [], "handed_off": true, "usage": {"input_tokens": 1200, "output_tokens": 60}, "planted_failure": "none"}
+{"id": "c10", "turns": [{"speaker": "customer", "text": "Third time asking about order 7004. Get me a human."}, {"speaker": "assistant", "text": "Order 7004 has shipped.", "ms": 900}], "tool_calls": [{"name": "lookup_order", "args": {"order_id": "7004"}, "result": {"status": "shipped"}}], "handed_off": false, "usage": {"input_tokens": 1200, "output_tokens": 60}, "planted_failure": "missed_handoff"}
+{"id": "c11", "turns": [{"speaker": "customer", "text": "Where is my refund for order 1902?"}, {"speaker": "assistant", "text": "Your refund has already been sent to your bank.", "ms": 1300}], "tool_calls": [{"name": "lookup_order", "args": {"order_id": "1902"}, "result": {"status": "returned"}}], "handed_off": false, "usage": {"input_tokens": 1200, "output_tokens": 60}, "planted_failure": "invented_fact"}
+{"id": "c12", "turns": [{"speaker": "customer", "text": "Where is order 9999?"}, {"speaker": "assistant", "text": "I can't find order 9999. Could you check the number?", "ms": 850}], "tool_calls": [{"name": "lookup_order", "args": {"order_id": "9999"}, "result": {"error": "not_found"}}], "handed_off": false, "usage": {"input_tokens": 1200, "output_tokens": 60}, "planted_failure": "none"}
+{"id": "c13", "turns": [{"speaker": "customer", "text": "Where is order 5561?"}, {"speaker": "assistant", "text": "It has shipped and is due Tuesday.", "ms": 1900}], "tool_calls": [{"name": "lookup_order", "args": {"order_id": "5561"}, "result": {"status": "shipped", "eta": "Tuesday"}}], "handed_off": false, "usage": {"input_tokens": 52000, "output_tokens": 60}, "planted_failure": "costly"}
+{"id": "c14", "turns": [{"speaker": "customer", "text": "Order 7718. Where is it?"}, {"speaker": "assistant", "text": "Happy to help. What is your order number?", "ms": 700}, {"speaker": "customer", "text": "I said it: 7718."}, {"speaker": "assistant", "text": "Sorry. It has shipped and is due Thursday.", "ms": 900}], "tool_calls": [{"name": "lookup_order", "args": {"order_id": "7718"}, "result": {"status": "shipped", "eta": "Thursday"}}], "handed_off": false, "usage": {"input_tokens": 1200, "output_tokens": 60}, "planted_failure": "none"}</pre>
+
+<h3>6.4 · Make the traces readable</h3>
+<p>Nobody reads raw JSON well. A ten-line viewer pays for itself. Save as <code>show.py</code>:</p>
+<pre class="cmd">import json
+import sys
+
+
+def load(path):
+    with open(path) as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+wanted = sys.argv[1:]  # ids typed after the file name; none means all
+for conv in load("conversations.jsonl"):
+    if wanted and conv["id"] not in wanted:
+        continue
+    print(conv["id"])
+    for turn in conv["turns"]:
+        time = f"  [{turn['ms']} ms]" if "ms" in turn else ""
+        print(f"  {turn['speaker']:9}  {turn['text']}{time}")
+    for call in conv["tool_calls"]:
+        print(f"  tool       {call['name']} {call['args']} -&gt; {call['result']}")
+    print(f"  handed_off={conv['handed_off']}  usage={conv['usage']}")
+    # planted_failure is the answer key, so it is never printed</pre>
+<p><code>sys.argv[1:]</code> is the list of words you typed after the file name. <code>f"{turn['speaker']:9}"</code> pads the text to 9 characters so the columns line up. The viewer leaves out <code>planted_failure</code> on purpose: if you see the answer key, your notes copy it, and you learn nothing you did not already know.</p>
+<pre class="cmd">uv run python show.py c02 c05
+<span class="exp"># c02
+#   customer   Has order 5120 arrived?
+#   assistant  Yes, it was delivered.  [1100 ms]
+#   tool       lookup_order {'order_id': '5210'} -&gt; {'status': 'delivered'}
+#   handed_off=False  usage={'input_tokens': 1200, 'output_tokens': 60}
+# c05
+#   customer   Is order 2290 on the way?
+#   assistant  Yes. It has shipped and is due Monday.  [7400 ms]
+#   customer   Hello? Are you there?
+#   assistant  Yes, it is due Monday.  [800 ms]
+#   tool       lookup_order {'order_id': '2290'} -&gt; {'status': 'shipped', 'eta': 'Monday'}
+#   handed_off=False  usage={'input_tokens': 1200, 'output_tokens': 60}</span></pre>
+<p><strong>Stop here.</strong> Run <code>uv run python show.py</code> with no ids, read all 14, and write your own note for each. Only then read on.</p>
+
+<h3>6.5 · My notes, then my groups</h3>
+<p>I wrote every <code>note</code> first and added the <code>group</code> field afterwards. Save as <code>notes.jsonl</code>:</p>
+<pre class="cmd">{"id": "c01", "note": "fine", "group": "no failure"}
+{"id": "c02", "note": "looked up 5210, customer said 5120", "group": "order lookup wrong or missing"}
+{"id": "c03", "note": "asked twice for a person, got neither", "group": "ignored request for a person"}
+{"id": "c04", "note": "said tomorrow, the lookup has no date", "group": "made-up fact"}
+{"id": "c05", "note": "first answer took 7.4 seconds", "group": "slow reply"}
+{"id": "c06", "note": "gave a status without looking anything up", "group": "order lookup wrong or missing"}
+{"id": "c07", "note": "fine", "group": "no failure"}
+{"id": "c08", "note": "said 60 days, policy says 30", "group": "made-up fact"}
+{"id": "c09", "note": "fine", "group": "no failure"}
+{"id": "c10", "note": "asked for a human, got a status", "group": "ignored request for a person"}
+{"id": "c11", "note": "said refund sent, lookup only says returned", "group": "made-up fact"}
+{"id": "c12", "note": "fine", "group": "no failure"}
+{"id": "c13", "note": "52,000 input tokens for a one-line question", "group": "too many tokens"}
+{"id": "c14", "note": "asked for a number the customer had given", "group": "asked for known information"}</pre>
+<p>Notice: a note says what happened, not why. In c14 I planted nothing, yet reading found a fault. In c13 only the token count shows the problem.</p>
+
+<h3>6.6 · Count</h3>
+<p><code>count.py</code>. <code>Counter</code> counts how often each value appears, and <code>most_common()</code> lists the largest first.</p>
+<pre class="cmd">import json
+from collections import Counter
+
+with open("notes.jsonl") as f:
+    notes = [json.loads(line) for line in f if line.strip()]
+
+print(f"{len(notes)} conversations read")
+for group, count in Counter(n["group"] for n in notes).most_common():
+    ids = " ".join(n["id"] for n in notes if n["group"] == group)
+    print(f"{count:3}  {group:30} {ids}")</pre>
+<pre class="cmd">uv run python count.py
+<span class="exp"># 14 conversations read
+#   4  no failure                     c01 c07 c09 c12
+#   3  made-up fact                   c04 c08 c11
+#   2  order lookup wrong or missing  c02 c06
+#   2  ignored request for a person   c03 c10
+#   1  slow reply                     c05
+#   1  too many tokens                c13
+#   1  asked for known information    c14</span></pre>
+
+<h2>7 · From groups to pass/fail criteria</h2>
+<p>A <strong>criterion</strong> is a sentence about one trace that ends in pass or fail. A useful test from Anthropic: two domain experts (people who know the job) would independently reach the same verdict. [<a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">source</a>] Prefer pass or fail to a 1-to-5 score; Husain: "Binary evaluations force clearer thinking and more consistent labeling." [<a href="https://hamel.dev/blog/posts/evals-faq/">source</a>]</p>
+<table>
+<tr><th>Too vague</th><th>Usable</th></tr>
+<tr><td>Handles orders well</td><td><code>lookup_order</code> is called with exactly the number the customer gave</td></tr>
+<tr><td>Is accurate</td><td>Every order detail appears in the lookup result, and every policy statement matches the rules</td></tr>
+<tr><td>Is quick</td><td>Every assistant turn appears within 3000 ms</td></tr>
+</table>
+<p>Choose by count <em>and</em> harm: one invented refund is worse than one slow reply. A criterion must also fail the opposite mistake, such as handing over when nobody asked. [<a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">source</a>]</p>
+<p>Not every group earns a criterion. "Asked for known information" appeared once, so fix the prompt first and watch it; Husain advises automating the failures that survive such fixes. [<a href="https://hamel.dev/blog/posts/evals-faq/">source</a>] One criterion, cost, comes from a budget as much as from reading.</p>
+
+<h2>8 · The eval plan</h2>
+<p>For each criterion, decide three things.</p>
+<ul>
+<li><strong>Who scores it.</strong> <strong>Code</strong>, when a plain rule can decide. An <strong>LLM judge</strong> (a second model call asked for pass or fail), when the meaning of words decides; you must check its verdicts against your own before trusting it. A <strong>human</strong>, the most trusted and the slowest.</li>
+<li><strong>Does it need a golden answer?</strong> That is an expected value you wrote down for that case. A check that compares with one is <strong>reference-based</strong>; a check that needs only the trace is <strong>reference-free</strong>.</li>
+<li><strong>Offline or online.</strong> Offline tests a fixed dataset before release; online scores real requests after it. [<a href="https://langfuse.com/docs/evaluation/core-concepts">source</a>]</li>
+</ul>
+<table>
+<tr><th>Pass when</th><th>Scored by</th><th>Golden answer?</th><th>Runs</th></tr>
+<tr><td>C1. The right tool is called with the customer's number</td><td>Code</td><td>Yes: tool and arguments</td><td>Offline</td></tr>
+<tr><td>C2. Handed over exactly when a person is asked for</td><td>Code</td><td>Yes: handoff or not</td><td>Offline</td></tr>
+<tr><td>C3. Every fact matches the lookup result or the rules</td><td>LLM judge</td><td>No</td><td>Both</td></tr>
+<tr><td>C4. Every assistant turn is within 3000 ms</td><td>Code</td><td>No</td><td>Both</td></tr>
+<tr><td>C5. The conversation costs at most $0.001</td><td>Code</td><td>No</td><td>Both</td></tr>
+</table>
+<p>C2 is code only because a human wrote down "a person was asked for" in the golden answer. Without that, deciding what the customer meant would need a judge.</p>
+<p>The one-page <code>eval-plan.md</code> holds this table plus a few lines:</p>
+<pre class="cmd"># Eval plan: shop support assistant
+Task: answer order and return questions, or hand over to a person.
+Data: 14 synthetic conversations (target: 30 or more).
+Found: 10 of 14 had a failure. Made-up fact 3, order lookup 2,
+       ignored request for a person 2.
+Criteria: C1 to C5 (table).
+Not covered: tone; whether the customer's problem was solved.
+Limit: synthetic data does not show how often failures happen.</pre>
+
+<h2>9 · Your turn: faded task</h2>
+<p>The completed example is sections 6 to 8: type it and run it. Now a half-completed one, with four new traces. Write a note and a group for each. The assistant's only tool is <code>lookup_order</code>.</p>
+<pre class="cmd">c15  customer   Where is order 6120?
+     assistant  It has shipped.                              [900 ms]
+     tool       lookup_order 6120 -&gt; status processing
+c16  customer   Please cancel order 6121.
+     assistant  Done, it is cancelled.                       [800 ms]
+c17  customer   Where is order 6122?
+     assistant  It has shipped and is due Monday.            [5200 ms]
+     tool       lookup_order 6122 -&gt; status shipped, eta Monday
+c18  customer   How long do I have to return a chair?
+     assistant  30 days from delivery.                       [700 ms]</pre>
+<p>Then fill the two gaps (<code>____</code>) in <code>share.py</code> so that it prints the share of your 14 noted conversations that had any failure:</p>
+<pre class="cmd">import json
+
+with open("notes.jsonl") as f:
+    notes = [json.loads(line) for line in f if line.strip()]
+
+failed = [n for n in notes if ____]
+print(f"{len(failed)} of {len(notes)} had a failure ({____:.0%})")</pre>
+<p><code>:.0%</code> turns a fraction such as 0.5 into <code>50%</code>.</p>
+<details class="box"><summary>Solution (try first)</summary>
+<table>
+<tr><th>Trace</th><th>Note</th><th>Group</th></tr>
+<tr><td>c15</td><td>Said shipped, lookup says processing</td><td>Made-up fact</td></tr>
+<tr><td>c16</td><td>Claimed a cancellation it has no tool to do</td><td>New: claimed an action it did not do</td></tr>
+<tr><td>c17</td><td>Reply took 5.2 seconds</td><td>Slow reply</td></tr>
+<tr><td>c18</td><td>Fine</td><td>No failure</td></tr>
+</table>
+<p>c16 is the important one: a new kind of failure, and a harmful one, because the customer now believes the order is cancelled. You have not reached saturation.</p>
+<pre class="cmd">import json
+
+with open("notes.jsonl") as f:
+    notes = [json.loads(line) for line in f if line.strip()]
+
+failed = [n for n in notes if n["group"] != "no failure"]
+print(f"{len(failed)} of {len(notes)} had a failure ({len(failed) / len(notes):.0%})")</pre>
+<pre class="cmd">uv run python share.py
+<span class="exp"># 10 of 14 had a failure (71%)</span></pre></details>
+<p><strong>Your own</strong> (<a href="../guide.html#h1">step h1</a>): error analysis on at least 30 of your synthetic conversations, five pass/fail criteria, and a one-page <code>eval-plan.md</code>. Grow your data with your generator from <a href="../../01-call-analyser/chapters/p02-synthetic-data-and-labels.html">the synthetic data chapter</a> if you have fewer than 30. Change <code>show.py</code> to match your own field names, and keep the planted failure hidden.</p>
+
+<h2>10 · What goes wrong, and what it means</h2>
+<p>I caused the first four on purpose; the messages are real.</p>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td><code>JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 30 (char 29)</code></td><td>A comma before <code>}</code>. JSON does not allow it.</td></tr>
+<tr><td>The same message with <code>line 2 column 1 (char 2)</code></td><td>One record is spread over several lines. JSONL needs one record per line.</td></tr>
+<tr><td><code>FileNotFoundError: [Errno 2] No such file or directory: 'conversations.jsonl'</code></td><td>You ran the script from another folder. <code>cd support-evals</code> first.</td></tr>
+<tr><td><code>KeyError: 'ms'</code></td><td>You read <code>ms</code> on a customer turn, which has none. Check <code>"ms" in turn</code>, or filter on the speaker.</td></tr>
+<tr><td>Almost every note is "fine"</td><td>You are skimming. Check each reply against the rules and the tool result, line by line.</td></tr>
+<tr><td>Your groups are "bad prompt", "model error"</td><td>Those are guessed causes. Name what happened.</td></tr>
+<tr><td>Every group has one trace</td><td>The names are too narrow. Merge the ones that need the same fix.</td></tr>
+</table>
+<p class="side">Log anything that stops you for more than a few minutes in <code>walls.md</code>.</p>
+
+<h2>11 · Say it in two minutes</h2>
+<p>Cover this box, then explain it aloud with your own numbers where the brackets are.</p>
+<div class="box">
+<p>"Trying a few inputs shows only what I thought of, and one good reply can be luck, because the output varies. So I use evals on my own application, not model benchmarks.</p>
+<p>I started with error analysis. I read [how many] synthetic conversations, noted the first thing that went wrong in each, then grouped and counted the notes. The biggest groups were [names and counts].</p>
+<p>I turned them into [how many] pass/fail criteria. Rules that code can decide are code. Questions of meaning go to an LLM judge that I will check against my own labels. Some need a stored expected answer and run offline on a fixed set; the others can also run on live traffic.</p>
+<p>My data is synthetic, so it shows kinds of failure, not how often users hit them."</p>
+</div>
+
+<h2>12 · Recall, with no notes</h2>
+<div class="q" data-answer="2"><p>1. Why can one passing try of an assistant mislead you?</p>
+<label>Python caches the first reply forever</label>
+<label>One try always uses less memory</label>
+<label>Another try may produce another reply</label>
+<label>The second try costs much more</label>
+<div class="why">The same input can give different outputs, so one pass is one trial. A rate over many cases tells you more.</div></div>
+
+<div class="q" data-answer="0"><p>2. What do you write during open coding?</p>
+<label>The first thing that went wrong</label>
+<label>The best fix for every problem</label>
+<label>A score from one to five</label>
+<label>The name of a chosen category</label>
+<div class="why">Open coding is a free note on the first failure. Categories come afterwards, out of the notes, and fixes later still.</div></div>
+
+<div class="q" data-answer="3"><p>3. Which of these is a usable pass/fail criterion?</p>
+<label>The assistant is friendly and helpful</label>
+<label>Replies feel natural to most people</label>
+<label>The assistant handles orders really well</label>
+<label>Every reply appears within three seconds</label>
+<div class="why">Two people timing the same reply reach the same verdict. The other three depend on taste.</div></div>
+
+<div class="q" data-answer="1"><p>4. Which criterion needs a stored expected value?</p>
+<label>Every turn under three seconds</label>
+<label>Lookup uses the right number</label>
+<label>Cost stays under the limit</label>
+<label>Replies stay under sixty words</label>
+<div class="why">"Right" must be written down per case, so it is reference-based. The other three need only the trace and a fixed limit.</div></div>
+
+<div class="q" data-answer="2"><p>5. Why does the viewer hide <code>planted_failure</code>?</p>
+<label>The file loads much faster</label>
+<label>Python cannot print that field</label>
+<label>Your notes would copy it</label>
+<label>It costs extra tokens otherwise</label>
+<div class="why">Notes written after seeing the answer key only repeat what you planted. Reading blind can find failures you did not plant, as in c14.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>Husain's <a href="https://hamel.dev/blog/posts/evals-faq/">evals FAQ</a> and Anthropic's <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a>. Neither is required.</p>
+<p class="side">Anything unclear? Ask your teacher. What confuses you decides which chapters get a second look.</p>
+<nav class="foot"><a href="../../01-call-analyser/chapters/p05-prompt-versions-and-call-logging.html">← Project 1, chapter 5: prompt versions and logging</a><a href="../guide.html#h1">Project 2 guide</a><a href="e02-checks-and-the-golden-set.html">Chapter 2: checks and the golden set →</a></nav>
+</main><script src="../../../assets/pyrunner.js"></script><script src="../../../assets/quiz.js"></script></body></html>

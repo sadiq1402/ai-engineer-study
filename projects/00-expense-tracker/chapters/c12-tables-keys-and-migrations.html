@@ -1,0 +1,396 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter 12: tables, keys and migrations</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0 · Chapter 12 · Serves step 11</div>
+<h1>Several tables, the rules between them, and changing them safely</h1>
+<p class="lede">Your API keeps everything in one table, and <code>schema.sql</code> can create that table but cannot change it. This chapter splits data into several linked tables, then introduces <strong>migrations</strong>: numbered files that take a database from one structure to the next, keeping its rows. The example is the notes API, which gains notebooks and tags. Then do <a href="../guide.html#s11">step 11</a>.</p>
+
+<div class="box win"><strong>Your win:</strong> you can decide what belongs in its own table, link tables with keys, let the database refuse bad rows, join two tables, and create, apply, undo and inspect migrations on both your development and test databases. About 90 minutes.</div>
+
+<div class="box"><strong>Checked 22 Dec 2026.</strong> Run on Linux with uv 0.13.10, Python 3.12.16, Alembic 1.20.1, SQLAlchemy 2.1.10, psycopg 3.3.10, FastAPI 0.168.4, pytest 9.2.0 and PostgreSQL 18.7 (image <code>postgres:18</code>, Docker 29.9.2). I used a scratch container on host port 5447; this page shows your names, <code>notes-db</code> and port 5432. Paths are shortened and long error output is cut to the lines that matter. I did not test on macOS or Windows.</div>
+
+<p>You need from earlier: the <code>notes-db</code> container running, the <code>notes</code> table with a <code>UNIQUE</code> title and the <code>.env</code> file (<a href="c10-database-in-fastapi.html">chapter 10</a>), and the <code>notes_test</code> database with its <code>conftest.py</code> (<a href="c11-testing-with-a-database.html">chapter 11</a>). SQL basics are in <a href="c09-sql-and-psycopg.html">chapter 9</a>.</p>
+
+<h2>1 · Why more than one table</h2>
+<p>Say every note belongs to a notebook, and a notebook has a name and a price. You could put both on each note. I did that in a temporary table, then changed the price through one note:</p>
+<pre class="cmd">CREATE TEMP TABLE flat_notes (title TEXT, notebook TEXT, price NUMERIC(8,2));
+INSERT INTO flat_notes VALUES ('Groceries','Home',2.50), ('Recipes','Home',2.50), ('Standup','Work',4.00);
+UPDATE flat_notes SET price = 3.00 WHERE title = 'Groceries';
+SELECT notebook, price, count(*) FROM flat_notes GROUP BY notebook, price ORDER BY notebook, price;
+<span class="exp">#  notebook | price | count
+# ----------+-------+-------
+#  Home     |  2.50 |     1
+#  Home     |  3.00 |     1
+#  Work     |  4.00 |     1</span></pre>
+<p>(<code>GROUP BY</code> collects equal rows and <code>count(*)</code> counts each group.) The Home notebook now has two prices, and nothing says which is right. The fix is called <strong>normalisation</strong>: store each fact in exactly one place. A notebook's name and price go in a <code>notebooks</code> table, one row per notebook. A note stores only <em>which</em> notebook it is in.</p>
+<p>A practical test: if the same value is typed again on many rows, and changing it would mean changing all of them, it probably deserves its own table.</p>
+
+<h2>2 · Keys and rules</h2>
+<p>This is the structure we will build. You will not type it into <code>psql</code>; a migration creates it in section 6.</p>
+<pre class="cmd">CREATE TABLE notebooks (
+    id    BIGSERIAL PRIMARY KEY,
+    name  TEXT NOT NULL UNIQUE CHECK (name &lt;&gt; ''),
+    price NUMERIC(8,2) NOT NULL CHECK (price &gt;= 0)
+);
+ALTER TABLE notes ADD COLUMN notebook_id BIGINT REFERENCES notebooks(id);</pre>
+<table>
+<tr><th>Rule</th><th>What the database refuses</th></tr>
+<tr><td><code>PRIMARY KEY</code></td><td>Two rows with the same value, or an empty one. It is the row's identity.</td></tr>
+<tr><td><code>REFERENCES notebooks(id)</code></td><td>A <strong>foreign key</strong>: a <code>notebook_id</code> that matches no notebook. It also refuses to delete a notebook that notes still point at.</td></tr>
+<tr><td><code>UNIQUE</code></td><td>A repeated value.</td></tr>
+<tr><td><code>CHECK (condition)</code></td><td>A row for which the condition is false. <code>&lt;&gt;</code> means "not equal".</td></tr>
+<tr><td><code>NOT NULL</code></td><td>A missing value.</td></tr>
+</table>
+<p><code>notebook_id</code> is <code>BIGINT</code>, the plain big integer, because it must match the type of <code>notebooks.id</code> without counting by itself. It has no <code>NOT NULL</code>, so a note may be in no notebook.</p>
+<p><strong>A trap about NULL.</strong> A <code>CHECK</code> passes when its condition is unknown, and <code>UNIQUE</code> treats two NULLs as different values <a href="https://www.postgresql.org/docs/18/ddl-constraints.html">[source]</a>. I inserted two NULLs into a <code>UNIQUE</code> column and both were stored. If a value must be present <em>and</em> unique, write both <code>NOT NULL</code> and <code>UNIQUE</code>.</p>
+
+<h2>3 · Money is NUMERIC</h2>
+<p>Chapter 9 showed that floating-point types (<code>float8</code>) cannot hold 0.1 exactly. The error piles up when you add many rows. This adds 0.1 a thousand times (<code>generate_series</code> makes 1000 rows):</p>
+<pre class="cmd">SELECT sum(0.1::float8) AS float_total, sum(0.1::numeric) AS numeric_total FROM generate_series(1, 1000);
+<span class="exp">#    float_total    | numeric_total
+# ------------------+---------------
+#  99.9999999999986 |         100.0</span></pre>
+<p>In <code>NUMERIC(8,2)</code>, 8 is the total number of digits and 2 is how many come after the point <a href="https://www.postgresql.org/docs/18/datatype-numeric.html">[source]</a>. So the largest value is 999999.99. Extra decimals are rounded; too many digits before the point are an error:</p>
+<pre class="cmd">SELECT 12.345::numeric(8,2);
+<span class="exp">#    12.35</span>
+SELECT 1234567.00::numeric(8,2);
+<span class="exp"># ERROR:  numeric field overflow</span></pre>
+<p>In Python, psycopg hands you a <code>Decimal</code>, an exact decimal number, not a <code>float</code>. This is <code>SELECT name, price FROM notebooks ORDER BY id</code>, run after section 7:</p>
+<pre class="cmd">[('Home', Decimal('2.50')), ('Work', Decimal('4.00'))]</pre>
+
+<h2>4 · Why <code>schema.sql</code> is not enough</h2>
+<p><code>CREATE TABLE IF NOT EXISTS</code> asks one question: is there a table with this name? If so, it does nothing, whatever columns you wrote. I added a <code>pinned</code> column to <code>schema.sql</code> and applied it to the existing database:</p>
+<pre class="cmd">docker exec -i notes-db psql -U postgres -d notes &lt; schema.sql
+<span class="exp"># NOTICE:  relation "notes" already exists, skipping
+# CREATE TABLE</span></pre>
+<p>It printed <code>CREATE TABLE</code>, yet <code>\d notes</code> showed no <code>pinned</code> column. Dropping the table would work, and would delete every row. You need a way to say "from the structure you have, make this change".</p>
+
+<h2>5 · Setting up Alembic</h2>
+<p>A <strong>migration</strong> is a Python file with two functions: <code>upgrade()</code> makes a change and <code>downgrade()</code> reverses it. Each has an id, called a <strong>revision</strong>, and names the revision before it, so they form a chain. <strong>Alembic</strong> is the tool that runs them, and it records in a small table, <code>alembic_version</code>, which revision a database is at. <code>base</code> means "before the first migration"; <code>head</code> means "the newest". <a href="https://alembic.sqlalchemy.org/en/latest/tutorial.html">[Alembic tutorial]</a></p>
+<pre class="cmd">uv add alembic
+<span class="exp">#  + alembic==1.20.1
+#  + mako==1.4.3
+#  + sqlalchemy==2.1.10</span>
+uv run alembic init migrations
+<span class="exp"># Creating directory .../notes-api/migrations ...  done
+# ... Generating .../notes-api/alembic.ini ...  done</span></pre>
+<table>
+<tr><th>Created</th><th>What it is</th></tr>
+<tr><td><code>alembic.ini</code></td><td>Settings: where the migrations folder is, how to print progress. Leave it alone.</td></tr>
+<tr><td><code>migrations/env.py</code></td><td>Code Alembic runs to connect to the database. You edit it once.</td></tr>
+<tr><td><code>migrations/versions/</code></td><td>Your migrations. Commit them to git.</td></tr>
+<tr><td><code>migrations/script.py.mako</code></td><td>The template for new migration files.</td></tr>
+</table>
+<p>Alembic connects through <strong>SQLAlchemy</strong>, a database library. It can also map Python classes to tables (an <em>ORM</em>); we do not use that. We write the SQL ourselves.</p>
+<p>SQLAlchemy reads the driver from the start of the URL. <code>postgresql+psycopg://</code> means psycopg 3. In SQLAlchemy 2.1 a plain <code>postgresql://</code> means the same, but older versions look for a different driver, psycopg2, so name it <a href="https://docs.sqlalchemy.org/en/21/changelog/migration_21.html">[source]</a>. Your app's <code>psycopg.connect</code> does not understand <code>+psycopg</code> (it fails with <code>missing "=" after ...</code>). So keep <code>DATABASE_URL</code> as it is and convert it inside Alembic. Replace the whole of <code>migrations/env.py</code> with:</p>
+<pre class="cmd">import os
+from logging.config import fileConfig
+
+from alembic import context
+from sqlalchemy import create_engine, pool
+
+# alembic.ini also says how Alembic prints its progress lines
+fileConfig(context.config.config_file_name)
+
+# same variable the app reads; SQLAlchemy is told to use psycopg 3 by name
+url = os.environ["DATABASE_URL"].replace("postgresql://", "postgresql+psycopg://", 1)
+engine = create_engine(url, poolclass=pool.NullPool)
+
+with engine.connect() as connection:
+    context.configure(connection=connection)
+    with context.begin_transaction():
+        context.run_migrations()</pre>
+<p>An <em>engine</em> is SQLAlchemy's object that knows how to open connections; <code>NullPool</code> says "close each one when done". The last block opens a connection, hands it to Alembic and runs the migrations inside a transaction. Check that it connects:</p>
+<pre class="cmd">uv run --env-file .env alembic current
+<span class="exp"># INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+# INFO  [alembic.runtime.migration] Will assume transactional DDL.</span></pre>
+<p>No revision is printed because none has been applied. <strong>DDL</strong> means SQL that changes structure (<code>CREATE</code>, <code>ALTER</code>, <code>DROP</code>). "Transactional DDL" means PostgreSQL can roll those back too. Those two <code>INFO</code> lines appear on every run; I leave them out below.</p>
+
+<h2>6 · Worked example: two migrations</h2>
+<h3>The first one describes what you already have</h3>
+<pre class="cmd">uv run alembic revision --rev-id 0001 -m "create notes"
+<span class="exp"># Generating .../migrations/versions/0001_create_notes.py ...  done</span></pre>
+<p><code>revision</code> writes a new empty file; <code>-m</code> is its message; <code>--rev-id</code> picks the id (without it you get a random one like <code>6f59519761c2</code>). The file starts with a text block that <code>alembic history</code> reads, then <code>revision = '0001'</code> and <code>down_revision = None</code> (nothing comes before it). Leave all that, including the import of <code>op</code>. Replace only the two functions:</p>
+<pre class="cmd">def upgrade() -> None:
+    op.execute("""
+        CREATE TABLE notes (
+            id         BIGSERIAL PRIMARY KEY,
+            title      TEXT NOT NULL UNIQUE,
+            body       TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )
+    """)
+
+
+def downgrade() -> None:
+    op.execute("DROP TABLE notes")</pre>
+<p><code>op.execute</code> runs the SQL string you give it <a href="https://alembic.sqlalchemy.org/en/latest/ops.html">[source]</a>. Write one statement per call. <code>upgrade head</code> applies everything not yet applied. On the development database, where <code>schema.sql</code> already made the table, it fails:</p>
+<pre class="cmd">uv run --env-file .env alembic upgrade head
+<span class="exp"># INFO  [alembic.runtime.migration] Running upgrade  -> 0001, create notes
+# ...
+# sqlalchemy.exc.ProgrammingError: (psycopg.errors.DuplicateTable) relation "notes" already exists</span></pre>
+<p>Alembic has no record of a table made by hand. Nothing was harmed, and you have two choices:</p>
+<table>
+<tr><th>If the rows</th><th>Do this</th></tr>
+<tr><td>matter</td><td><code>alembic stamp 0001</code>: record "this database is at 0001" without running anything. Alembic does not check that the table matches; that is your job.</td></tr>
+<tr><td>are throwaway</td><td><code>DROP TABLE notes</code> in <code>psql</code>, then <code>upgrade head</code>.</td></tr>
+</table>
+<pre class="cmd">uv run --env-file .env alembic stamp 0001
+<span class="exp"># INFO  [alembic.runtime.migration] Running stamp_revision  -> 0001</span>
+uv run --env-file .env alembic current
+<span class="exp"># 0001 (head)</span>
+docker exec notes-db psql -U postgres -d notes -c 'SELECT id, title FROM notes ORDER BY id'
+<span class="exp">#  id |   title
+# ----+-----------
+#   1 | Groceries
+#   2 | Ideas</span></pre>
+
+<h3>The second one changes it</h3>
+<pre class="cmd">uv run alembic revision --rev-id 0002 -m "add notebooks"</pre>
+<p>The new file says <code>down_revision = '0001'</code>. Fill it, creating the table that is pointed at before the column that points:</p>
+<pre class="cmd">def upgrade() -> None:
+    op.execute("""
+        CREATE TABLE notebooks (
+            id    BIGSERIAL PRIMARY KEY,
+            name  TEXT NOT NULL UNIQUE CHECK (name &lt;&gt; ''),
+            price NUMERIC(8,2) NOT NULL CHECK (price &gt;= 0)
+        )
+    """)
+    op.execute("ALTER TABLE notes ADD COLUMN notebook_id BIGINT REFERENCES notebooks(id)")
+
+
+def downgrade() -> None:
+    op.execute("ALTER TABLE notes DROP COLUMN notebook_id")
+    op.execute("DROP TABLE notebooks")</pre>
+<p>My first attempt had a typo, <code>REFERENCES notebook(id)</code>. The upgrade failed with <code>relation "notebook" does not exist</code>, and afterwards there was no <code>notebooks</code> table either, although its <code>CREATE</code> had already run: the transaction was rolled back and <code>current</code> still said <code>0001</code>. Fix the file and run again:</p>
+<pre class="cmd">uv run --env-file .env alembic upgrade head
+<span class="exp"># INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, add notebooks</span>
+uv run alembic history
+<span class="exp"># 0001 -> 0002 (head), add notebooks
+# &lt;base> -> 0001, create notes</span>
+uv run --env-file .env alembic downgrade -1
+<span class="exp"># INFO  [alembic.runtime.migration] Running downgrade 0002 -> 0001, add notebooks</span>
+uv run --env-file .env alembic upgrade head
+<span class="exp"># INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, add notebooks</span></pre>
+<table>
+<tr><th>Command</th><th>Meaning</th></tr>
+<tr><td><code>upgrade head</code></td><td>Apply all pending migrations.</td></tr>
+<tr><td><code>downgrade -1</code></td><td>Undo the newest applied one. <code>downgrade base</code> undoes all.</td></tr>
+<tr><td><code>current</code></td><td>Which revision this database is at.</td></tr>
+<tr><td><code>history</code></td><td>The chain of files, newest first.</td></tr>
+</table>
+<p><code>downgrade</code> can destroy data: dropping a column or table deletes what was in it. Use it on development and test databases.</p>
+<p><strong>Never edit a migration that has been applied elsewhere or committed and shared; write a new one.</strong> Alembic only compares ids. I added a column inside 0002 after applying it, ran <code>upgrade head</code>, and nothing happened. While a migration is still only on your machine, you may <code>downgrade -1</code>, edit it, and upgrade again.</p>
+
+<h2>7 · Rules in action, and joining two tables</h2>
+<p>Put rows in with <code>psql</code>, then try to break each rule:</p>
+<pre class="cmd">INSERT INTO notebooks (name, price) VALUES ('Home', 2.50), ('Work', 4.00);
+UPDATE notes SET notebook_id = 1 WHERE title = 'Groceries';
+INSERT INTO notes (title, body) VALUES ('Standup', 'say what is blocked');
+UPDATE notes SET notebook_id = 2 WHERE title = 'Standup';
+
+INSERT INTO notebooks (name, price) VALUES ('Home', 1.00);
+<span class="exp"># ERROR:  duplicate key value violates unique constraint "notebooks_name_key"</span>
+INSERT INTO notebooks (name, price) VALUES ('Travel', -1);
+<span class="exp"># ERROR:  new row for relation "notebooks" violates check constraint "notebooks_price_check"</span>
+UPDATE notes SET notebook_id = 99 WHERE title = 'Ideas';
+<span class="exp"># ERROR:  insert or update on table "notes" violates foreign key constraint "notes_notebook_id_fkey"
+# DETAIL:  Key (notebook_id)=(99) is not present in table "notebooks".</span>
+DELETE FROM notebooks WHERE name = 'Home';
+<span class="exp"># ERROR:  update or delete on table "notebooks" violates foreign key constraint "notes_notebook_id_fkey" on table "notes"
+# DETAIL:  Key (id)=(1) is still referenced from table "notes".</span></pre>
+<p>A <strong>join</strong> puts matching rows from two tables side by side. <code>ON</code> states what "matching" means. <code>n</code> and <code>b</code> are short names (<em>aliases</em>) for the tables, and <code>AS</code> renames an output column. <a href="https://www.postgresql.org/docs/18/tutorial-join.html">[joins]</a></p>
+<pre class="cmd">SELECT n.id, n.title, b.name AS notebook, b.price
+FROM notes n
+JOIN notebooks b ON b.id = n.notebook_id
+ORDER BY n.id;
+<span class="exp">#  id |   title   | notebook | price
+# ----+-----------+----------+-------
+#   1 | Groceries | Home     |  2.50
+#   3 | Standup   | Work     |  4.00</span></pre>
+<p>"Ideas" is missing: it has no notebook, so nothing matched. A <code>LEFT JOIN</code> keeps every row of the left table and leaves the other side empty (NULL, which Python sees as <code>None</code>) when there is no match:</p>
+<pre class="cmd">SELECT n.id, n.title, b.name AS notebook
+FROM notes n
+LEFT JOIN notebooks b ON b.id = n.notebook_id
+ORDER BY n.id;
+<span class="exp">#  id |   title   | notebook
+# ----+-----------+----------
+#   1 | Groceries | Home
+#   2 | Ideas     |
+#   3 | Standup   | Work</span></pre>
+
+<h2>8 · Tests run the same migrations</h2>
+<p>The chapter 11 fixture built the test table from <code>schema.sql</code>. Now the migrations are the only description of the structure, so tests must use them; then <code>schema.sql</code> can be deleted (<code>git rm schema.sql</code>) so nobody applies it by mistake. In <code>tests/conftest.py</code> below, the new parts are the two <code>alembic</code> imports, <code>INI</code>, the <code>schema</code> fixture and the list of tables:</p>
+<pre class="cmd"># tests/conftest.py
+import os
+from pathlib import Path
+
+TEST_URL = os.environ.get(
+    "TEST_DATABASE_URL", "postgresql://postgres:devpass@localhost:5432/notes_test"
+)
+os.environ["DATABASE_URL"] = TEST_URL  # must happen before app.main is imported
+
+import psycopg
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+
+import app.main
+
+INI = Path(__file__).parent.parent / "alembic.ini"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def schema():
+    assert app.main.DATABASE_URL.endswith("/notes_test"), "app is not using the test database"
+    with psycopg.connect(TEST_URL, autocommit=True) as conn:
+        conn.execute("DROP SCHEMA public CASCADE")
+        conn.execute("CREATE SCHEMA public")
+    command.upgrade(Config(INI), "head")
+
+
+@pytest.fixture(autouse=True)
+def clean_table(schema):
+    with psycopg.connect(TEST_URL, autocommit=True) as conn:
+        conn.execute("TRUNCATE notes, notebooks, tags, note_tags RESTART IDENTITY")
+
+
+@pytest.fixture(scope="session")
+def test_url():
+    return TEST_URL
+
+
+@pytest.fixture
+def client():
+    return TestClient(app.main.app)</pre>
+<p><code>command.upgrade</code> is <code>alembic upgrade head</code> called from Python. <code>public</code> is the named space inside a database where your tables live (PostgreSQL also calls such a space a "schema"). Dropping it with <code>CASCADE</code> removes every table, including <code>alembic_version</code>, so each run starts from nothing. That is destructive, which is why the <code>assert</code> guard must stay. <code>tags</code> and <code>note_tags</code> come from your exercise below; until you add them, list only <code>notes, notebooks</code>. If a migration inserts fixed rows, leave that table out of <code>TRUNCATE</code>.</p>
+<p>To run migrations on a database by hand, set the variable for that one command (<code>NAME=value command</code>):</p>
+<pre class="cmd">uv run pytest -q
+<span class="exp"># 5 passed in 0.29s</span>
+uv run pytest -q
+<span class="exp"># 5 passed in 0.29s</span>
+DATABASE_URL=postgresql://postgres:devpass@localhost:5432/notes_test uv run alembic current
+<span class="exp"># 0003 (head)      (0002 if you have not done the exercise)</span></pre>
+<p>(These are five of chapter 11's tests; your count may differ.)</p>
+
+<h2>9 · Your turn: faded task</h2>
+<ol>
+<li><strong>Completed example:</strong> sections 5 to 8. Type it.</li>
+<li><strong>Half-completed: tags.</strong> A note can have many tags, and a tag can be on many notes. One column cannot hold that, so you need a third table with one row per (note, tag) pair. Run <code>uv run alembic revision --rev-id 0003 -m "add tags"</code> and fill the gaps (<code>___</code>). Rules: a tag name is unique and lower case; the same pair cannot be stored twice; deleting a note removes its pairs.
+<pre class="cmd">def upgrade() -> None:
+    op.execute("""
+        CREATE TABLE tags (
+            id   BIGSERIAL PRIMARY KEY,
+            name TEXT NOT NULL ______ CHECK (name = lower(name))
+        )
+    """)
+    op.execute("""
+        CREATE TABLE note_tags (
+            note_id BIGINT NOT NULL ______ notes(id) ON DELETE ______,
+            tag_id  BIGINT NOT NULL REFERENCES tags(id),
+            PRIMARY KEY (______, ______)
+        )
+    """)
+
+
+def downgrade() -> None:
+    op.execute("DROP TABLE ______")
+    op.execute("DROP TABLE ______")</pre>
+Then upgrade, try to store one pair twice, delete a tagged note, and run <code>downgrade -1</code> followed by <code>upgrade head</code>.
+<details><summary>Solution</summary>
+<pre class="cmd">def upgrade() -> None:
+    op.execute("""
+        CREATE TABLE tags (
+            id   BIGSERIAL PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE CHECK (name = lower(name))
+        )
+    """)
+    op.execute("""
+        CREATE TABLE note_tags (
+            note_id BIGINT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+            tag_id  BIGINT NOT NULL REFERENCES tags(id),
+            PRIMARY KEY (note_id, tag_id)
+        )
+    """)
+
+
+def downgrade() -> None:
+    op.execute("DROP TABLE note_tags")
+    op.execute("DROP TABLE tags")</pre>
+<p>A primary key over two columns means the <em>pair</em> must be unique. <code>ON DELETE CASCADE</code> says "when the note goes, delete its rows here too". The table that points is dropped first. My run:</p>
+<pre class="cmd">INSERT INTO tags (name) VALUES ('urgent'), ('food');
+INSERT INTO note_tags (note_id, tag_id) VALUES (1, 2), (3, 1);
+INSERT INTO note_tags (note_id, tag_id) VALUES (1, 2);
+<span class="exp"># ERROR:  duplicate key value violates unique constraint "note_tags_pkey"</span>
+SELECT n.title, t.name AS tag
+FROM notes n
+JOIN note_tags nt ON nt.note_id = n.id
+JOIN tags t ON t.id = nt.tag_id
+ORDER BY n.id;
+<span class="exp">#    title   |  tag
+# -----------+--------
+#  Groceries | food
+#  Standup   | urgent</span>
+DELETE FROM notes WHERE id = 3;
+SELECT * FROM note_tags;
+<span class="exp">#  note_id | tag_id
+# ---------+--------
+#        1 |      2</span></pre></details></li>
+<li><strong>Your own:</strong> <a href="../guide.html#s11">step 11</a> lists the tables your tracker needs. For each column, ask what it may never be. Create tables that are pointed at first, drop them last, and decide what to do with your existing table (section 6). Prove the chain works: <code>downgrade base</code>, then <code>upgrade head</code>, on the test database.</li>
+</ol>
+
+<h2>10 · What goes wrong, and what it means</h2>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td><code>psycopg.errors.DuplicateTable: relation "notes" already exists</code></td><td>The table was made outside Alembic. Stamp, or drop it (section 6).</td></tr>
+<tr><td><code>KeyError: 'DATABASE_URL'</code></td><td>You ran <code>alembic</code> without <code>--env-file .env</code> and without the variable set.</td></tr>
+<tr><td><code>NoSuchModuleError: Can't load plugin: sqlalchemy.dialects:driver</code></td><td><code>env.py</code> is still the generated one, reading the placeholder URL in <code>alembic.ini</code>. Replace it (section 5).</td></tr>
+<tr><td><code>ModuleNotFoundError: No module named 'psycopg2'</code></td><td>The URL given to SQLAlchemy says <code>postgresql://</code> and your SQLAlchemy is older than 2.1. Keep the <code>replace</code> line.</td></tr>
+<tr><td><code>FAILED: Can't locate revision identified by '0002'</code></td><td>The database says it is at 0002 but no file has that id: it was deleted or renamed. Restore it from git.</td></tr>
+<tr><td><code>column "mood" of relation "notes" contains null values</code></td><td>You added a <code>NOT NULL</code> column with no <code>DEFAULT</code> to a table with rows. Give a default, or allow NULL.</td></tr>
+<tr><td><code>DependentObjectsStillExist: cannot drop table tags because other objects depend on it</code></td><td><code>downgrade()</code> drops in the wrong order. Drop the table with the foreign key first.</td></tr>
+<tr><td><code>cannot truncate a table referenced in a foreign key constraint</code></td><td>The test cleanup names only some tables. List them all in one <code>TRUNCATE</code>.</td></tr>
+<tr><td>You edited a migration and nothing changed</td><td>Its id is already applied. Write a new migration.</td></tr>
+</table>
+<p class="side">Log anything that stops you for more than a few minutes in <code>walls.md</code>.</p>
+
+<h2>11 · Recall, with no notes</h2>
+<div class="q" data-answer="2"><p>1. Why is a notebook's price stored in <code>notebooks</code> and not on each note?</p>
+<label>Joins make queries faster</label>
+<label>Notes cannot hold numbers</label>
+<label>One fact, one place</label>
+<label>PostgreSQL limits column counts</label>
+<div class="why">A repeated value can be changed on some rows and not others. Stored once, it cannot disagree with itself.</div></div>
+
+<div class="q" data-answer="0"><p>2. You add a column inside <code>CREATE TABLE IF NOT EXISTS notes</code> and apply the file to an existing database. What happens?</p>
+<label>Nothing changes at all</label>
+<label>The column is added</label>
+<label>The table is rebuilt</label>
+<label>An error stops everything</label>
+<div class="why">The statement only asks whether a table with that name exists. It does, so it is skipped with a notice.</div></div>
+
+<div class="q" data-answer="3"><p>3. What does <code>alembic stamp 0001</code> do?</p>
+<label>Runs the upgrade function</label>
+<label>Deletes all existing tables</label>
+<label>Creates a revision file</label>
+<label>Only records the version</label>
+<div class="why">It writes <code>0001</code> into <code>alembic_version</code> and runs no migration. You use it when the tables already have that structure.</div></div>
+
+<div class="q" data-answer="1"><p>4. A column is <code>UNIQUE</code> but not <code>NOT NULL</code>. You insert two rows without a value for it. What happens?</p>
+<label>The second is rejected</label>
+<label>Both rows are stored</label>
+<label>The first is replaced</label>
+<label>Neither row is stored</label>
+<div class="why">Two NULLs are not considered equal, so <code>UNIQUE</code> allows both. Add <code>NOT NULL</code> when the value is required.</div></div>
+
+<div class="q" data-answer="2"><p>5. (Chapter 11.) Why does the <code>schema</code> fixture assert that the URL ends in <code>/notes_test</code>?</p>
+<label>To create the database</label>
+<label>To speed up fixtures</label>
+<label>To protect development data</label>
+<label>To reset id counters</label>
+<div class="why">The fixtures drop and empty tables. The guard stops the run if the app points anywhere else.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>The <a href="https://alembic.sqlalchemy.org/en/latest/tutorial.html">Alembic tutorial</a> and PostgreSQL's page on <a href="https://www.postgresql.org/docs/18/ddl-constraints.html">constraints</a>.</p>
+<nav class="foot"><a href="c11-testing-with-a-database.html">← Chapter 11: testing with a database</a><a href="../guide.html#s11">Step 11</a><a href="c13-parsing-raw-text.html">Chapter 13: parsing raw text →</a></nav>
+</main><script src="../../../assets/quiz.js"></script></body></html>

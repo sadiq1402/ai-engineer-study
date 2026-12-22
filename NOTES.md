@@ -1,19 +1,22 @@
 # Notes
 
-## Current rules (set 2026-12-14; these override older schedule notes below)
-- Restart: week 1 = Tue 15 Dec 2026, week 22 ends Mon 17 May 2027, no carry-over. Old week plans are archived in `weeks/archive-2026-11/`.
-- Build first, lecture after, using the six-step loop (ticket, ugly build, walls, debrief, upgrade, write-up).
-- Every lecture stands alone: everything needed is on the page. Outside links are optional "go deeper".
-- Project guides use a hint ladder: outcome and check, then hint, then design sketch, then one small snippet for the single hard part. Never a full solution.
-- Guides and lectures are made by `/teach week N`, one week at a time. Week N produces guides for that week's project steps and debrief lectures for the walls logged in week N-1. Gate topics (RAG, the agent loop, the eval setup) get their lecture in the same week as the build.
-- Week 1 produces only the project 0 guide, because there is no walls log yet.
+## Current rules (set 2026-12-19; these override the 2026-12-14 build-first rules and all older notes)
+- Calendar: week 1 = Tue 15 Dec 2026, week 22 ends Mon 17 May 2027, no carry-over. Old week plans are archived in `weeks/archive-2026-11/`.
+- **Teach, then fade, then build.** On 2026-12-19 the learner said the week 1 guide handed over a project with no theory and sent them to outside docs. Research (Kirschner, Sweller and Clark 2006 on minimal guidance; expertise reversal; worked-example studies for programming; Dunlosky et al. 2013 on practice testing and spacing) says beginners learn best from explanation plus worked examples, with guidance faded as skill grows. Build-first (productive failure) is kept only for design and judgment topics, after a primer.
+- **Every project step has a chapter first.** A chapter is self-contained: concept, every command and syntax form explained, one fully worked example in a different domain (so the learner's project code stays their own), then a faded task (completed example, then half-completed, then the learner's own build), then recall questions with no notes. Nothing outside the page is needed to finish the step; outside links are optional "go deeper" only.
+- Chapters live in `projects/NN-name/chapters/`; guides (`guide.html`) hold the steps and point into chapters. Hint rungs point to chapter sections, never to external docs.
+- Spacing: each later week's plan includes a short recall block drawn from earlier chapters.
+- Walls log stays: the learner's `walls.md` drives debrief chapters and revisions, in addition to the chapters taught up front.
+- Every lecture/chapter stands alone and is fact-checked against primary sources or by running the commands; record the check date on the page. Show the versions used.
+- Project guides use a hint ladder: outcome and check, then hint, then design sketch, then one small snippet for the single hard part. Never a full solution to the learner's own project. Worked examples use a different domain.
+- Guides and chapters are made by `/teach week N`, one week at a time. Week N produces the chapters and guide steps for that week's project steps, plus debrief chapters for the walls logged in week N-1. Gate topics (RAG, the agent loop, the eval setup) are taught in the same week as the build.
 - The learner reports walls at the end of each week.
 - Existing lessons are source material. Audit each against the self-contained standard and rewrite it only when its subject comes up in the new calendar.
 - Use synthetic or public data only; never employer data or code.
 - Projects are hand-written by the learner. The teacher reviews and never writes project code.
 - DSA keeps its four pattern lessons and its log (no problems logged yet) and restarts problem solving in order.
-- Saved browser ticks use new keys (`teach2:`, `dash2:items`), so the restart starts clean.
-- Where any older bullet below conflicts with these rules, these rules win. This covers the lesson-first rules ("Teach in order, one lesson per section", "Core items get full lessons and a build", "build before import"), the older start dates and the "week 10" / "week 11" schedule notes, the last working day "about 7 Mar 2027", the "employer-system project work done before" rule, and the `weeks/week-0N.html` paths (now in `weeks/archive-2026-11/`).
+- Saved browser ticks use new keys (`teach2:`, `dash2:items`).
+- Where any older bullet below conflicts with these rules, these rules win. This covers the lesson-first rules ("Teach in order, one lesson per section", "Core items get full lessons and a build", "build before import"), the older start dates and schedule notes, the last working day "about 7 Mar 2027", the "employer-system project work done before" rule, and the `weeks/week-0N.html` paths.
 
 ## Older notes (history)
 - Learner works as an engineer and is switching into GenAI/AI-engineer roles. 2026-11-10: never assume JS/TS knowledge or compare with JS in lessons; teach as a beginner. Use examples from typical AI-engineer work (RAG, agents, evals, voice agents, LLM API orchestration); NOT the tutor product. (Lessons written before 2026-11-01 use tutor examples; leave them.)
@@ -39,3 +42,5 @@
 - 2026-12-08: Design 0002 (classic system design, one lesson for the four weeks 3–6 sittings) written via /teach with sources checked on 8 Dec; registered under `classic-system-design`. Not sourced, labelled as course reasoning in the lesson: backpressure definition, "assume at-least-once, make the consumer idempotent", pgvector-vs-dedicated-store rule. No learning record yet (waits for quiz feedback). Not yet seen in a browser.
 - 2026-12-13: Week 4 built via /teach (learning record 0005) one day before it ends: Python 0010–0013, DSA 04, Evals 0003, LLMOps 0002, weeks/week-04.html; design/index.html added. Week 4 plan notes that unchecked items roll into week 5; stack stretch problems, Docker Compose and the project README slip to week 5. Python MISSION P10–P15 were ticked in the original file with no lessons (P9 and P10 now have lessons; P11–P15 ticks are stale). Nothing seen in a browser yet.
 - 2026-12-14: Week 1 built via /teach (learning record 0007): `projects/00-expense-tracker/guide.html` (steps 1 to 6, hint ladders, new component `assets/guide.css`) and `weeks/week-01.html`. No lectures, per the current rules. Guide registered on the 0.8 heading in `lesson-map.json`. All guide commands were run in a scratch project first; the plain `uv run pytest` import error is a planned wall. Nothing opened by the learner yet.
+- 2026-12-19: Method changed to chapter-first (learning record 0008). Weeks 1 and 2 built via /teach (learning record 0009): chapters c01-c11 (Project 0) and p01-p03 (Project 1), guides and plans for weeks 1 and 2, `tools/check_chapters.py`. The commands in the chapters were run in scratch folders; links, quiz format and HTML structure are checked by the tool. Not yet opened in a browser, and nothing seen by the learner yet.
+- 2026-12-22: Week 3 built early via /teach (learning record 0010): chapters c12, c13, p04, p05, e01, e02, the Project 2 guide and `weeks/week-03.html`. The learner reports weeks 1 and 2 complete (work not yet seen on this machine). Ask for the project folders and `walls.md` before building week 4.

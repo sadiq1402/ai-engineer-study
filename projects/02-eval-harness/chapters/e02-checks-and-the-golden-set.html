@@ -1,0 +1,441 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project 2 · Chapter 2: checks and the golden set</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 2 · Chapter 2 · Step h2</div>
+<h1>Checks in code, and a golden set to run them on</h1>
+<p class="lede"><a href="e01-why-evals-and-error-analysis.html">Chapter 1</a> ended with pass/fail criteria. Applying them by eye to every conversation after every change does not last. This chapter turns the ones code can decide into Python functions, writes down the right answers, runs everything with one command, and then measures the checks themselves. Same shop assistant; then your own in <a href="../guide.html#h2">step h2</a>.</p>
+
+<div class="box win"><strong>Your win:</strong> you can build a golden set, write checks that say why they failed, report what they caught, missed and wrongly flagged, test them, and explain your eval setup aloud in two minutes. About 90 minutes.</div>
+
+<div class="box"><strong>Checked 22 Dec 2026.</strong> <code>checks.py</code>, <code>run.py</code>, the two test files and <code>length.py</code> were run with Python 3.12.16, uv 0.13.10 and pytest 9.2.0; the outputs are real. The conversations and their token counts are invented; no model was called. Token prices are from the official pricing page, fetched the same day. The sample-size figure is my own calculation.</div>
+
+<h2>1 · How the pieces fit</h2>
+<pre class="cmd">conversations.jsonl  (what the assistant did) ─┐
+                                               ├─ checks ─ table ─ compare with
+expected.jsonl       (what it should have done)┘                   planted failures</pre>
+<table>
+<tr><th>Word</th><th>Meaning</th></tr>
+<tr><td><strong>Golden set</strong></td><td>A fixed set of cases, each with the expected values a person wrote down.</td></tr>
+<tr><td><strong>Check</strong></td><td>A small function that looks at one conversation and says pass or fail, and why. It is a grader written in code, and it is <strong>deterministic</strong>: the same input always gives the same verdict.</td></tr>
+<tr><td><strong>Runner</strong></td><td>The program that applies every check to every conversation.</td></tr>
+<tr><td><strong>Planted failure</strong></td><td>A mistake put into a conversation on purpose, so you know what the verdict should be.</td></tr>
+</table>
+<p>The checks read <em>recorded</em> conversations, so the same file always gives the same verdicts. When you later change the assistant, you run it again on the same customer messages and score the new conversations against the same expected values.</p>
+
+<h2>2 · The golden set</h2>
+<p>You need <code>conversations.jsonl</code> from <a href="e01-why-evals-and-error-analysis.html">chapter 1, section 6.3</a>, in the <code>support-evals</code> folder. The expected values go in a second file, joined by <code>id</code>. Copy it as it is, as <code>expected.jsonl</code>; the first run will teach you something about it.</p>
+<pre class="cmd">{"id": "c01", "expected_tool": "lookup_order", "expected_args": {"order_id": "4471"}, "expected_handoff": false}
+{"id": "c02", "expected_tool": "lookup_order", "expected_args": {"order_id": "5120"}, "expected_handoff": false}
+{"id": "c03", "expected_tool": "lookup_order", "expected_args": {"order_id": "6032"}, "expected_handoff": true}
+{"id": "c04", "expected_tool": "lookup_order", "expected_args": {"order_id": "3318"}, "expected_handoff": false}
+{"id": "c05", "expected_tool": "lookup_order", "expected_args": {"order_id": "2290"}, "expected_handoff": false}
+{"id": "c06", "expected_tool": "lookup_order", "expected_args": {"order_id": "8145"}, "expected_handoff": false}
+{"id": "c07", "expected_tool": null, "expected_args": null, "expected_handoff": false}
+{"id": "c08", "expected_tool": null, "expected_args": null, "expected_handoff": false}
+{"id": "c09", "expected_tool": null, "expected_args": null, "expected_handoff": true}
+{"id": "c10", "expected_tool": "lookup_order", "expected_args": {"order_id": "7004"}, "expected_handoff": true}
+{"id": "c11", "expected_tool": "lookup_order", "expected_args": {"order_id": "1902"}, "expected_handoff": false}
+{"id": "c12", "expected_tool": "lookup_order", "expected_args": {"order_id": "999"}, "expected_handoff": false}
+{"id": "c13", "expected_tool": "lookup_order", "expected_args": {"order_id": "5561"}, "expected_handoff": false}
+{"id": "c14", "expected_tool": "lookup_order", "expected_args": {"order_id": "7718"}, "expected_handoff": false}</pre>
+<p><code>null</code> means "no tool should be called". JSON's <code>null</code>, <code>true</code> and <code>false</code> become Python's <code>None</code>, <code>True</code> and <code>False</code> when loaded.</p>
+<p><strong>Where expected values come from:</strong> the customer's words and the shop's rules. Never copy them from the <code>tool_calls</code> the assistant made. That compares the assistant with itself, and it will always agree.</p>
+
+<h3>What a good set covers</h3>
+<ul>
+<li><strong>Every kind of request:</strong> order status, returns, asking for a person, an unknown order.</li>
+<li><strong>Both directions:</strong> c09 should hand over, c01 should not. Testing only one side rewards an assistant that always, or never, does the thing. [<a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">source</a>]</li>
+<li><strong>Each planted failure</strong>, and several clean cases.</li>
+<li><strong>Held-out cases:</strong> a few conversations kept in a separate pair of files. You do not read them while writing checks or prompts, and you run them at the end. They show whether your work holds on cases it was not shaped around.</li>
+</ul>
+<p>How many? Anthropic calls 20 to 50 tasks drawn from real failures a great start. [<a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">source</a>] But if 45 of 50 cases pass, the true pass rate could plausibly be anywhere from about 79% to 96% (a 95% <a href="https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm">Wilson interval</a>), so 50 cases can expose a specific failure or a large drop, but cannot tell 88% from 92%.</p>
+
+<h2>3 · A check is a function</h2>
+<p>All five checks take the same two things, a conversation and its expected values, and return a <strong>pair</strong>: passed or not, and a reason. A bare <code>False</code> sends you hunting; a reason tells you where to look. Save as <code>checks.py</code>:</p>
+<pre class="cmd">LIMIT_MS = 3000
+LIMIT_USD = 0.001
+PRICE_IN = 0.10  # dollars per million input tokens
+PRICE_OUT = 0.50  # dollars per million output tokens
+
+
+def check_tool(conv, expected):
+    called = [call["name"] for call in conv["tool_calls"]]
+    wanted = expected["expected_tool"]
+    if wanted is None:
+        return not called, f"expected no tool, called {called}"
+    return wanted in called, f"expected {wanted}, called {called}"
+
+
+def check_args(conv, expected):
+    wanted = expected["expected_tool"]
+    if wanted is None:
+        return True, "no tool expected"
+    got = [call["args"] for call in conv["tool_calls"] if call["name"] == wanted]
+    return expected["expected_args"] in got, f"expected {expected['expected_args']}, got {got}"
+
+
+def check_handoff(conv, expected):
+    want, got = expected["expected_handoff"], conv["handed_off"]
+    return got == want, f"expected handed_off={want}, got {got}"
+
+
+def check_speed(conv, expected):
+    times = [t["ms"] for t in conv["turns"] if t["speaker"] == "assistant"]
+    if not times:
+        return False, "the assistant never replied"
+    return max(times) &lt;= LIMIT_MS, f"slowest turn {max(times)} ms, limit {LIMIT_MS}"
+
+
+def cost_usd(conv):
+    usage = conv["usage"]
+    total = usage["input_tokens"] * PRICE_IN + usage["output_tokens"] * PRICE_OUT
+    return total / 1_000_000
+
+
+def check_cost(conv, expected):
+    cost = cost_usd(conv)
+    return cost &lt;= LIMIT_USD, f"cost ${cost:.6f}, limit ${LIMIT_USD}"
+
+
+CHECKS = {
+    "tool": check_tool,
+    "args": check_args,
+    "handoff": check_handoff,
+    "speed": check_speed,
+    "cost": check_cost,
+}</pre>
+<table>
+<tr><th>Code</th><th>Meaning</th></tr>
+<tr><td><code>[call["name"] for call in ...]</code></td><td>A <strong>list comprehension</strong>: build a list by taking one thing from each item.</td></tr>
+<tr><td><code>return ok, reason</code></td><td>Returns both as a pair. <code>passed, reason = check(...)</code> splits it again; <code>check(...)[0]</code> takes only the first.</td></tr>
+<tr><td><code>wanted in called</code></td><td><code>True</code> if the list contains that value.</td></tr>
+<tr><td><code>not called</code></td><td>An empty list counts as false, so this is <code>True</code> when nothing was called.</td></tr>
+<tr><td><code>CHECKS = {...}</code></td><td>A dictionary from a short name to the function itself (no brackets, so it is not run yet).</td></tr>
+</table>
+<p>The cost is tokens times price per million, divided by a million. For <code>claude-haiku-5-5</code>, the price is $0.10 per million input tokens and $0.50 per million output tokens, for prompts up to 100,000 tokens. [<a href="https://platform.claude.com/docs/en/about-claude/pricing">source</a>, checked 22 Dec 2026] A normal conversation here costs (1200 × 0.10 + 60 × 0.50) ÷ 1,000,000 = $0.000150.</p>
+<p>Look at <code>check_speed</code> with no assistant turn: it <em>fails</em>. A check must not pass because there was nothing to look at. <code>check_args</code> does pass when no tool is expected, only because <code>check_tool</code> already covers that case.</p>
+
+<h2>4 · The runner</h2>
+<p>The runner loads both files by id, runs every check, prints one row per conversation, and compares the verdicts with the answer key. Only the runner reads <code>planted_failure</code>. A check that read it would be cheating. Save as <code>run.py</code>:</p>
+<pre class="cmd">import json
+import sys
+
+from checks import CHECKS
+
+# which checks each planted failure ought to trip; an empty set means code cannot see it
+SHOULD_FAIL = {
+    "none": set(),
+    "wrong_order_id": {"args"},
+    "no_lookup": {"tool", "args"},
+    "missed_handoff": {"handoff"},
+    "slow_reply": {"speed"},
+    "costly": {"cost"},
+    "invented_fact": set(),
+    "wrong_policy": set(),
+}
+
+
+def load(path):
+    with open(path) as f:
+        rows = [json.loads(line) for line in f if line.strip()]
+    return {row["id"]: row for row in rows}
+
+
+def main(conversations_path, expected_path):
+    conversations = load(conversations_path)
+    expected = load(expected_path)
+    unmatched = sorted(conversations.keys() ^ expected.keys())
+    if unmatched:
+        sys.exit(f"ids in only one of the two files: {unmatched}")
+
+    print(f"{'id':5}{'planted':16}" + "".join(f"{name:9}" for name in CHECKS))
+    passes = {name: 0 for name in CHECKS}
+    caught, missed, false_alarms = [], [], []
+
+    for cid, conv in conversations.items():
+        results = {name: check(conv, expected[cid]) for name, check in CHECKS.items()}
+        planted = conv["planted_failure"]
+        cells = "".join(f"{'ok' if ok else 'FAIL':9}" for ok, _ in results.values())
+        print(f"{cid:5}{planted:16}{cells}")
+
+        failed = {name for name, (ok, _) in results.items() if not ok}
+        for name, (ok, _) in results.items():
+            passes[name] += ok
+        if planted != "none":
+            (caught if failed &amp; SHOULD_FAIL[planted] else missed).append(f"{cid} {planted}")
+        for name in sorted(failed - SHOULD_FAIL[planted]):
+            false_alarms.append(f"{cid} {name}: {results[name][1]}")
+
+    total = len(conversations)
+    print("\npassed:", ", ".join(f"{name} {n}/{total}" for name, n in passes.items()))
+    for title, items in (("caught", caught), ("missed", missed), ("false alarms", false_alarms)):
+        print(f"\n{title}: {len(items)}")
+        for item in items:
+            print("  " + item)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2])</pre>
+<table>
+<tr><th>Code</th><th>Meaning</th></tr>
+<tr><td><code>{row["id"]: row for row in rows}</code></td><td>Builds a dictionary, so you can find a conversation by its id.</td></tr>
+<tr><td><code>a.keys() ^ b.keys()</code></td><td>Ids present in one file but not both.</td></tr>
+<tr><td><code>sys.exit(message)</code></td><td>Stops the program and prints the message.</td></tr>
+<tr><td><code>set()</code> and <code>{"args"}</code></td><td>A <strong>set</strong>: a bag of distinct values. <code>a &amp; b</code> is what both hold; <code>a - b</code> is what <code>a</code> holds and <code>b</code> does not.</td></tr>
+<tr><td><code>passes[name] += ok</code></td><td><code>True</code> adds 1 and <code>False</code> adds 0.</td></tr>
+<tr><td><code>sys.argv[1]</code>, <code>sys.argv[2]</code></td><td>The first and second words typed after <code>run.py</code>. Separate file names let you run the held-out pair with the same code.</td></tr>
+</table>
+
+<h2>5 · Run it, and judge the checks</h2>
+<pre class="cmd">uv run python run.py conversations.jsonl expected.jsonl
+<span class="exp"># id   planted         tool     args     handoff  speed    cost
+# c01  none            ok       ok       ok       ok       ok
+# c02  wrong_order_id  ok       FAIL     ok       ok       ok
+# c03  missed_handoff  ok       ok       FAIL     ok       ok
+# c04  invented_fact   ok       ok       ok       ok       ok
+# c05  slow_reply      ok       ok       ok       FAIL     ok
+# c06  no_lookup       FAIL     FAIL     ok       ok       ok
+# c07  none            ok       ok       ok       ok       ok
+# c08  wrong_policy    ok       ok       ok       ok       ok
+# c09  none            ok       ok       ok       ok       ok
+# c10  missed_handoff  ok       ok       FAIL     ok       ok
+# c11  invented_fact   ok       ok       ok       ok       ok
+# c12  none            ok       FAIL     ok       ok       ok
+# c13  costly          ok       ok       ok       ok       FAIL
+# c14  none            ok       ok       ok       ok       ok
+#
+# passed: tool 13/14, args 11/14, handoff 12/14, speed 13/14, cost 13/14
+#
+# caught: 6
+#   c02 wrong_order_id
+#   c03 missed_handoff
+#   c05 slow_reply
+#   c06 no_lookup
+#   c10 missed_handoff
+#   c13 costly
+#
+# missed: 3
+#   c04 invented_fact
+#   c08 wrong_policy
+#   c11 invented_fact
+#
+# false alarms: 1
+#   c12 args: expected {'order_id': '999'}, got [{'order_id': '9999'}]</span></pre>
+<table>
+<tr><th>Result</th><th>Meaning</th></tr>
+<tr><td><strong>Caught</strong></td><td>A planted failure, and the check meant for it failed.</td></tr>
+<tr><td><strong>Missed</strong></td><td>A planted failure, and no check meant for it failed.</td></tr>
+<tr><td><strong>False alarm</strong></td><td>A check failed where the answer key did not expect it.</td></tr>
+</table>
+<p>Do not "fix" a false alarm before reading it. It has one of three causes: the check is wrong, the expected value is wrong, or the assistant really did fail in a way you did not plant. Here the customer in c12 said 9999 and I typed 999. The <em>golden set</em> was wrong. Correct that line and run again:</p>
+<pre class="cmd">uv run python run.py conversations.jsonl expected.jsonl
+<span class="exp"># ...
+# c12  none            ok       ok       ok       ok       ok
+# ...
+# passed: tool 13/14, args 12/14, handoff 12/14, speed 13/14, cost 13/14
+# ...
+# false alarms: 0</span></pre>
+<p>The caught and missed lists do not change. Say the result like this: of 9 planted failures the checks caught 6 and missed 3, with no false alarms. Note also that c14, where the assistant asked again for a number it had, passes everything. Clean columns do not mean a clean conversation.</p>
+
+<h2>6 · Test the checks</h2>
+<p>A check with a bug gives false comfort. Test one input that should pass, one that should fail, and the edges. Save as <code>test_checks.py</code> in the same folder:</p>
+<pre class="cmd">from checks import check_args, check_cost, check_handoff, check_speed
+
+EXPECTED = {
+    "expected_tool": "lookup_order",
+    "expected_args": {"order_id": "4471"},
+    "expected_handoff": False,
+}
+
+
+def conversation(order_id="4471", ms=900, handed_off=False, input_tokens=1200):
+    return {
+        "turns": [{"speaker": "assistant", "text": "It has shipped.", "ms": ms}],
+        "tool_calls": [{"name": "lookup_order", "args": {"order_id": order_id}}],
+        "handed_off": handed_off,
+        "usage": {"input_tokens": input_tokens, "output_tokens": 60},
+    }
+
+
+def test_right_order_passes():
+    passed, reason = check_args(conversation(), EXPECTED)
+    assert passed
+
+
+def test_wrong_order_fails_and_says_which():
+    passed, reason = check_args(conversation(order_id="4417"), EXPECTED)
+    assert not passed
+    assert "4417" in reason
+
+
+def test_number_instead_of_text_fails():
+    passed, reason = check_args(conversation(order_id=4471), EXPECTED)
+    assert not passed
+
+
+def test_exactly_on_the_speed_limit_passes():
+    assert check_speed(conversation(ms=3000), EXPECTED)[0]
+
+
+def test_one_over_the_speed_limit_fails():
+    assert not check_speed(conversation(ms=3001), EXPECTED)[0]
+
+
+def test_no_reply_at_all_fails():
+    silent = conversation()
+    silent["turns"] = []
+    assert not check_speed(silent, EXPECTED)[0]
+
+
+def test_unwanted_handoff_fails():
+    assert not check_handoff(conversation(handed_off=True), EXPECTED)[0]
+
+
+def test_long_prompt_is_too_costly():
+    assert not check_cost(conversation(input_tokens=52_000), EXPECTED)[0]</pre>
+<p><code>conversation()</code> builds a clean record, and each test changes one thing. Names with a value, such as <code>ms=3000</code>, override the default. <code>52_000</code> is 52000; the underscore only helps the eye.</p>
+<pre class="cmd">uv run pytest -q
+<span class="exp"># ........                                                                 [100%]
+# 8 passed in 0.01s</span></pre>
+<p>Now prove a test can fail. In <code>check_speed</code>, change <code>&lt;=</code> to <code>&lt;</code> (some fonts draw the first as ≤) and run again:</p>
+<pre class="cmd">uv run pytest -q
+<span class="exp"># ...
+#     def test_exactly_on_the_speed_limit_passes():
+# &gt;       assert check_speed(conversation(ms=3000), EXPECTED)[0]
+# E       assert False
+# ...
+# 1 failed, 7 passed in 0.02s</span></pre>
+<p>Put <code>&lt;=</code> back. No conversation in the set takes exactly 3000 ms, so the runner could never have shown you this bug.</p>
+
+<h2>7 · What code cannot check</h2>
+<p>The three misses share a cause. "It will arrive tomorrow" (c04), "60 days" (c08) and "refund has already been sent" (c11) are wrong because of what the words <em>mean</em> next to the lookup result and the rules. Husain's rule: code "when an objective rule can identify the failure", a judge "when the failure requires human judgment". [<a href="https://hamel.dev/blog/posts/evals-faq/">source</a>] The LLM judge comes later: a second model call that reads one conversation and returns pass or fail for one criterion, and is compared with your own pass/fail verdicts (called <strong>labels</strong>) before you trust it.</p>
+<p>What you have now is an <strong>offline</strong> set of tests: fixed cases, run before a change is released, to protect against failures you already know. Husain favours code checks over judges for this job. [<a href="https://hamel.dev/blog/posts/evals-faq/">source</a>]</p>
+
+<h2>8 · Your turn: faded task</h2>
+<ol>
+<li><strong>Completed example:</strong> sections 2 to 6.</li>
+<li><strong>Half-completed:</strong> a new check, "no assistant turn is longer than 10 words". Fill the three gaps in <code>length.py</code>. <code>text.split()</code> cuts a sentence into its words.</li>
+</ol>
+<pre class="cmd">MAX_WORDS = 10
+
+
+def check_reply_length(conv, expected):
+    lengths = [len(t["text"].split()) for t in conv["turns"] if ____]
+    if not lengths:
+        return ____, "the assistant never replied"
+    return ____, f"longest reply {max(lengths)} words, limit {MAX_WORDS}"
+
+
+if __name__ == "__main__":
+    from run import load
+
+    for cid, conv in load("conversations.jsonl").items():
+        passed, reason = check_reply_length(conv, {})
+        if not passed:
+            print(cid, reason)</pre>
+<p><code>if __name__ == "__main__":</code> means "only when this file is run, not when it is imported". Then write <code>test_length.py</code> with two tests: exactly 10 words passes, 11 fails.</p>
+<details class="box"><summary>Solution (try first)</summary>
+<pre class="cmd">MAX_WORDS = 10
+
+
+def check_reply_length(conv, expected):
+    lengths = [len(t["text"].split()) for t in conv["turns"] if t["speaker"] == "assistant"]
+    if not lengths:
+        return False, "the assistant never replied"
+    return max(lengths) &lt;= MAX_WORDS, f"longest reply {max(lengths)} words, limit {MAX_WORDS}"
+
+
+if __name__ == "__main__":
+    from run import load
+
+    for cid, conv in load("conversations.jsonl").items():
+        passed, reason = check_reply_length(conv, {})
+        if not passed:
+            print(cid, reason)</pre>
+<pre class="cmd">uv run python length.py
+<span class="exp"># c03 longest reply 12 words, limit 10</span></pre>
+<pre class="cmd">from length import check_reply_length
+
+
+def reply(text):
+    return {"turns": [{"speaker": "assistant", "text": text, "ms": 900}]}
+
+
+def test_exactly_ten_words_passes():
+    assert check_reply_length(reply("one " * 10), {})[0]
+
+
+def test_eleven_words_fails():
+    assert not check_reply_length(reply("one " * 11), {})[0]</pre>
+<pre class="cmd">uv run pytest -q
+<span class="exp"># ..........                                                               [100%]
+# 10 passed in 0.01s</span></pre></details>
+<ol start="3">
+<li><strong>Your own</strong> (<a href="../guide.html#h2">step h2</a>): grow your golden set to at least 30 conversations with expected values written by hand; write four checks, such as right tool, right arguments, handoff and slowest turn; and make one command print the catches, misses and false alarms. Use your own field names. A cost check needs token counts in your records.</li>
+</ol>
+
+<h2>9 · What goes wrong, and what it means</h2>
+<p>I caused the first five on purpose; the messages are real.</p>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td><code>c01 args: expected {'order_id': '4471'}, got [{'order_id': 4471}]</code></td><td>Text <code>'4471'</code> and the number <code>4471</code> are not equal in Python. Decide one type, and make your data keep it.</td></tr>
+<tr><td><code>ids in only one of the two files: ['c14']</code></td><td>A conversation has no expected values, or the reverse. Add the missing line.</td></tr>
+<tr><td><code>KeyError: 'missed_hand_off'</code></td><td>A planted name is misspelt, or new and not yet in <code>SHOULD_FAIL</code>.</td></tr>
+<tr><td><code>IndexError: list index out of range</code> at <code>sys.argv[2]</code></td><td>You gave only one file name.</td></tr>
+<tr><td><code>ModuleNotFoundError: No module named 'checks'</code></td><td>The test file is in a <code>tests/</code> folder and the project folder is not searched. Keep it beside <code>checks.py</code>, or set <code>pythonpath = ["."]</code> as in <a href="../../00-expense-tracker/chapters/c07-testing-with-pytest.html">the pytest chapter</a>.</td></tr>
+<tr><td>Everything passes on the first try</td><td>Suspect the checks or the data. Plant a failure and watch the check fail.</td></tr>
+<tr><td>A check is edited until one row turns green</td><td>You are fitting the check to the case. Read the conversation first.</td></tr>
+</table>
+<p class="side">Log anything that stops you for more than a few minutes in <code>walls.md</code>.</p>
+
+<h2>10 · Your eval setup in two minutes</h2>
+<p>Be ready for "how do you evaluate your system?" in interviews. Read the outline once, cover it, and say it aloud with your own numbers where the brackets are. Say only what you have built.</p>
+<div class="box">
+<p><strong>Problem.</strong> "My system's output varies, so trying a few inputs proves little."</p>
+<p><strong>Where criteria came from.</strong> "I read [n] synthetic conversations, noted the first failure in each, grouped the notes, and turned the main groups into pass/fail criteria."</p>
+<p><strong>Data.</strong> "A golden set of [n] conversations with planted failures and hand-written expected values: tool, arguments, handoff. Some are held out."</p>
+<p><strong>Graders.</strong> "Deterministic checks first: [your four]. Each returns a verdict and a reason, and has tests. One command runs them."</p>
+<p><strong>How I trust it.</strong> "I compare verdicts with the planted failures: [x] caught, [y] missed, [z] false alarms. I read every false alarm, because the label can be the thing that is wrong."</p>
+<p><strong>Limits and next.</strong> "Code cannot judge meaning, so the next layer is an LLM judge checked against my labels. My data is synthetic and small, so I do not read a few points of difference as real."</p>
+</div>
+
+<h2>11 · Recall, with no notes</h2>
+<div class="q" data-answer="1"><p>1. Where should expected values come from?</p>
+<label>The assistant's recorded calls</label>
+<label>Customer words and rules</label>
+<label>Whatever makes checks pass</label>
+<label>The planted failure field</label>
+<div class="why">They state what should have happened. Copying the recorded calls compares the assistant with itself.</div></div>
+
+<div class="q" data-answer="3"><p>2. A planted failure passes every check. What is this?</p>
+<label>A false alarm</label>
+<label>A caught case</label>
+<label>A held-out case</label>
+<label>A missed case</label>
+<div class="why">The failure is there and the checks did not see it. A false alarm is the opposite: a failed check where nothing was expected to fail.</div></div>
+
+<div class="q" data-answer="0"><p>3. A check fails on a conversation planted as clean. What first?</p>
+<label>Read that conversation and its label</label>
+<label>Delete the check from the runner</label>
+<label>Raise every limit until it passes</label>
+<label>Remove that conversation from the set</label>
+<div class="why">The check, the expected value or the assistant may be at fault, and only reading tells you which.</div></div>
+
+<div class="q" data-answer="2"><p>4. Why does <code>check_speed</code> fail a conversation with no reply?</p>
+<label>Python cannot compare text with numbers</label>
+<label>Silent conversations always cost more money</label>
+<label>Nothing to measure is not success</label>
+<label>The runner requires at least one</label>
+<div class="why">If an empty list passed, a broken assistant that says nothing would look fast.</div></div>
+
+<div class="q" data-answer="1"><p>5. (Chapter 1) Which failure needs a judge rather than code?</p>
+<label>Wrong order number used</label>
+<label>Refund claimed without evidence</label>
+<label>Reply took seven seconds</label>
+<label>No handoff after request</label>
+<div class="why">Deciding whether a sentence is supported by the lookup result is a question of meaning. The other three are plain rules over recorded values.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>Anthropic's <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a> and Husain's <a href="https://hamel.dev/blog/posts/evals-faq/">evals FAQ</a>. Neither is required.</p>
+<p class="side">Anything unclear? Ask your teacher. What confuses you decides which chapters get a second look.</p>
+<nav class="foot"><a href="e01-why-evals-and-error-analysis.html">← Chapter 1: why evals, and error analysis</a><a href="../guide.html#h2">Project 2 guide</a></nav>
+</main><script src="../../../assets/quiz.js"></script></body></html>

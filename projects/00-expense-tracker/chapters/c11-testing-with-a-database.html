@@ -1,0 +1,275 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter 11: testing with a database</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0 · Chapter 11 · Serves step 10</div>
+<h1>Testing an API that has a database</h1>
+<p class="lede">Your tests in <a href="c07-testing-with-pytest.html">chapter 7</a> ran against a dictionary that started empty every time. Now the API writes to Postgres, and a database remembers. This chapter shows what goes wrong if tests share your development database, then builds the standard fix: a separate test database, fixtures that rebuild and empty it, and tests that pass every time you run them. The example is the notes API from <a href="c10-database-in-fastapi.html">chapter 10</a>. Then do <a href="../guide.html#s10">step 10</a> for your own project.</p>
+
+<div class="box win"><strong>Your win:</strong> you can explain why tests must never touch the development database, set up <code>notes_test</code>, write a <code>conftest.py</code> that points the app at it and empties the table between tests, choose a fixture scope, and test the 404, 409 and rollback paths against real Postgres. About 75 minutes.</div>
+
+<div class="box"><strong>Checked 19 Dec 2026.</strong> Everything was run on Linux with uv 0.13.10, Python 3.12.16, pytest 9.2.0, FastAPI 0.168.3, httpx 0.29.0, psycopg 3.3.10, PostgreSQL 18.7 in Docker 29.9.2. Because port 5432 was taken on my machine, I ran Postgres on host port 5433 (container <code>scratch-e-notes-db</code>) and set <code>TEST_DATABASE_URL</code> to port 5433 for my runs; the text below uses your convention, port 5432, where the default in <code>conftest.py</code> works unchanged. The timings in section 6 are from my laptop and will differ on yours. I did not run on macOS or Windows.</div>
+
+<p>You need from earlier: the notes API from chapter 10 (with <code>schema.sql</code> where <code>title</code> is <code>UNIQUE</code>), the container <code>notes-db</code> running, fixtures and <code>pythonpath = ["."]</code> from chapter 7.</p>
+
+<h2>1 · Why tests must never use the development database</h2>
+<p>A function test starts from a known state and checks one thing. A database is state that survives between runs. So a test that writes to it changes the starting state of the next run. Here is the proof. I pointed a normal-looking test at the dev database (<code>DATABASE_URL</code> exported to <code>.../notes</code>) and ran it twice on a fresh table:</p>
+<pre class="cmd">def test_create_note():
+    r = client.post("/notes", json={"title": "Groceries", "body": "milk"})
+    assert r.status_code == 201
+    assert r.json()["id"] == 1</pre>
+<pre class="cmd">uv run pytest -q
+<span class="exp"># 1 passed in 0.39s</span>
+uv run pytest -q
+<span class="exp"># E       assert 409 == 201
+# FAILED tests/test_notes.py::test_create_note - assert 409 == 201</span></pre>
+<p>The second run fails because "Groceries" already exists from the first run (the 409 from chapter 10). The tempting repair is a random title each run, <code>uuid4().hex</code>. Look at what that does:</p>
+<pre class="cmd">uv run pytest -q
+<span class="exp"># 1 passed in 0.39s</span>
+uv run pytest -q
+<span class="exp"># E       assert 2 == 1</span>
+uv run pytest -q
+<span class="exp"># E       assert 3 == 1</span>
+docker exec notes-db psql -U postgres -d notes -c "SELECT count(*) FROM notes"
+<span class="exp">#  count
+# -------
+#      3</span></pre>
+<p>Now rows pile up in your real data (three junk notes), and any assertion about ids fails from the second run on. Worse, a test that deletes or rewrites rows could destroy data you care about. A test whose result depends on how often you ran it is worthless. The rule: <strong>tests get their own database, and it is emptied before every test.</strong></p>
+
+<h2>2 · A separate test database</h2>
+<p>One Postgres server can hold many databases. Create a second, empty one inside the same container (the table is created by your fixtures, not by hand):</p>
+<pre class="cmd">docker exec notes-db psql -U postgres -c "CREATE DATABASE notes_test"
+<span class="exp"># CREATE DATABASE</span></pre>
+<p>Its URL is the dev URL with a different last part: <code>postgresql://postgres:devpass@localhost:5432/notes_test</code>.</p>
+
+<h2>3 · Pointing the app at it</h2>
+<p>The app reads <code>DATABASE_URL</code> once, when <code>app/main.py</code> is imported (chapter 10). There are two simple ways to redirect it in tests:</p>
+<table>
+<tr><th>Mechanism</th><th>How</th><th>Honest trade-off</th></tr>
+<tr><td>Set the variable before the import</td><td>In <code>conftest.py</code>, assign <code>os.environ["DATABASE_URL"]</code> before <code>import app.main</code>.</td><td>The real <code>get_conn</code> is tested, nothing is swapped. But it only works if your assignment really runs first, and an import-order slip silently aims tests at the dev database.</td></tr>
+<tr><td><code>app.dependency_overrides</code></td><td>Put your own connection function in this dictionary under the key <code>get_conn</code>; FastAPI calls it instead <a href="https://fastapi.tiangolo.com/advanced/testing-dependencies/">[source]</a>.</td><td>Explicit and per-test, but you must reset it with <code>app.dependency_overrides = {}</code>, <code>DATABASE_URL</code> must still be set just to import the app, and your override replaces the real <code>get_conn</code> you meant to test.</td></tr>
+</table>
+<p>I ran both and both work (with the override, the unset variable still gave <code>KeyError: 'DATABASE_URL'</code> at import). We use the first, plus a guard that makes a mistake loud: before any test runs, the suite asserts the app's URL ends in <code>/notes_test</code>.</p>
+
+<h2>4 · Fixtures: build, empty, client</h2>
+<p>Three fixtures, all in <code>tests/conftest.py</code> so every test file sees them (pytest finds that file by name):</p>
+<ol>
+<li><code>schema</code>: once per test run, drop the <code>notes</code> table if it exists and create it fresh from <code>schema.sql</code>. Dropping first means a stale table from an older schema never survives.</li>
+<li><code>clean_table</code>: before every test, <code>TRUNCATE notes RESTART IDENTITY</code>. <code>TRUNCATE</code> deletes all rows quickly; <code>RESTART IDENTITY</code> also resets the counter behind <code>BIGSERIAL</code>, so the first note of each test has id 1. Without it ids keep counting (I checked: 2, then 3 after plain <code>TRUNCATE</code>; 1 with the option).</li>
+<li><code>client</code>: the <code>TestClient</code> from chapter 7.</li>
+</ol>
+<p><code>autouse=True</code> makes every test request a fixture without naming it <a href="https://docs.pytest.org/en/stable/how-to/fixtures.html">[source]</a>. <code>clean_table(schema)</code> names <code>schema</code> as a parameter, which forces the table to exist first.</p>
+<pre class="cmd"># tests/conftest.py
+import os
+from pathlib import Path
+
+TEST_URL = os.environ.get(
+    "TEST_DATABASE_URL", "postgresql://postgres:devpass@localhost:5432/notes_test"
+)
+os.environ["DATABASE_URL"] = TEST_URL  # must happen before app.main is imported
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+import app.main
+
+SCHEMA = Path(__file__).parent.parent / "schema.sql"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def schema():
+    assert app.main.DATABASE_URL.endswith("/notes_test"), "app is not using the test database"
+    with psycopg.connect(TEST_URL, autocommit=True) as conn:
+        conn.execute("DROP TABLE IF EXISTS notes")
+        conn.execute(SCHEMA.read_text())
+
+
+@pytest.fixture(autouse=True)
+def clean_table(schema):
+    with psycopg.connect(TEST_URL, autocommit=True) as conn:
+        conn.execute("TRUNCATE notes RESTART IDENTITY")
+
+
+@pytest.fixture(scope="session")
+def test_url():
+    return TEST_URL
+
+
+@pytest.fixture
+def client():
+    return TestClient(app.main.app)</pre>
+<p><code>autocommit=True</code> makes each statement commit at once, so the fixture's own connection needs no <code>with</code>-block commit logic. The <code>assert</code> in <code>schema</code> is the guard from section 3. I proved it works: I deleted the <code>os.environ[...]</code> line while my shell still exported the dev URL, and every test stopped at setup:</p>
+<pre class="cmd">uv run pytest -q --tb=line
+<span class="exp"># E       AssertionError: app is not using the test database
+# ERROR tests/test_notes.py::test_health - AssertionError: app is not using the...
+# ... (one ERROR per test)</span>
+docker exec notes-db psql -U postgres -d notes -tc "SELECT count(*) FROM notes"
+<span class="exp">#      3        (unchanged: the dev data was never touched)</span></pre>
+
+<h2>5 · Worked example: the notes API test suite</h2>
+<p>With fixtures doing the setup, each test only states what it does and expects. Note the two error paths run against the real database: the 409 comes from Postgres's <code>UNIQUE</code> constraint, not from a mock.</p>
+<pre class="cmd"># tests/test_notes.py
+def make(client, title="Groceries", body="milk, eggs"):
+    return client.post("/notes", json={"title": title, "body": body})
+
+
+def test_health(client):
+    assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_create_note(client):
+    r = make(client)
+    assert r.status_code == 201
+    body = r.json()
+    assert body["id"] == 1
+    assert body["title"] == "Groceries"
+    assert "created_at" in body
+
+
+def test_get_note(client):
+    note_id = make(client).json()["id"]
+    r = client.get(f"/notes/{note_id}")
+    assert r.status_code == 200
+    assert r.json()["body"] == "milk, eggs"
+
+
+def test_get_missing_note_is_404(client):
+    r = client.get("/notes/999")
+    assert r.status_code == 404
+    assert r.json() == {"detail": "note not found"}
+
+
+def test_duplicate_title_is_409(client):
+    assert make(client).status_code == 201
+    r = make(client, body="another body")
+    assert r.status_code == 409
+    assert client.get("/notes/2").status_code == 404
+
+
+def test_list_respects_limit(client):
+    for title in ["a", "b", "c"]:
+        make(client, title=title)
+    assert len(client.get("/notes").json()) == 3
+    assert [n["title"] for n in client.get("/notes?limit=2").json()] == ["a", "b"]</pre>
+<p>(<code>test_list_respects_limit</code> uses the <code>GET /notes?limit=</code> endpoint from chapter 10's exercise; skip it if you have not added that.) <code>test_create_note</code> asserts <code>id == 1</code>, the very assertion that failed in section 1; it is safe now because the table restarts. The 409 test also checks that <code>/notes/2</code> is a 404: the rejected insert stored nothing.</p>
+<p>Run it, twice:</p>
+<pre class="cmd">uv run pytest -v
+<span class="exp"># tests/test_notes.py::test_health PASSED                                  [ 14%]
+# tests/test_notes.py::test_create_note PASSED                             [ 28%]
+# tests/test_notes.py::test_get_note PASSED                                [ 42%]
+# tests/test_notes.py::test_get_missing_note_is_404 PASSED                 [ 57%]
+# tests/test_notes.py::test_duplicate_title_is_409 PASSED                  [ 71%]
+# tests/test_notes.py::test_list_respects_limit PASSED                     [ 85%]
+# tests/test_rollback.py::test_failed_request_rolls_back PASSED            [100%]
+# ============================== 7 passed in 0.41s ===============================</span>
+uv run pytest -q
+<span class="exp"># 7 passed in 0.40s</span></pre>
+<p>Same result both times, and the dev database still held its 3 old rows afterwards. <strong>"Passes twice in a row" is the check for any database test suite.</strong> The seventh test is your exercise in section 8.</p>
+
+<h2>6 · Fixture scope: how often to rebuild</h2>
+<p>A fixture's <strong>scope</strong> says how long one result lives. <code>function</code> (the default) rebuilds for every test; <code>session</code> builds once per run <a href="https://docs.pytest.org/en/stable/how-to/fixtures.html">[source]</a>. The trade-off is cost against isolation:</p>
+<table>
+<tr><th>What</th><th>Scope</th><th>Why</th></tr>
+<tr><td>Create the table</td><td><code>session</code></td><td>The structure does not change during a run, so build it once.</td></tr>
+<tr><td>Empty the table</td><td><code>function</code></td><td>Data changes in every test, so each test needs a clean start. This is what keeps tests independent.</td></tr>
+</table>
+<p>I measured it with 100 tiny tests that each insert one note: schema once plus truncate per test took about 3.1 s; dropping and recreating the table before every test took about 3.5 s. The gap is small here because the table is tiny and most of the time is opening connections. It grows with big schemas and thousands of tests, so the default is: structure once, data every test. Never share <em>data</em> across tests to save time; a test that depends on a row another test created breaks when run alone or in a different order.</p>
+
+<h2>7 · Changing the schema</h2>
+<p>The <code>DROP TABLE IF EXISTS</code> in the <code>schema</code> fixture exists because tables outlive code. If it said <code>CREATE TABLE IF NOT EXISTS</code> instead, an old table without <code>UNIQUE</code> would survive and the 409 test would fail with a message about status codes, not about the schema (see section 9). The development database has the same issue: after you edit <code>schema.sql</code>, drop and recreate the dev table by hand as in chapter 10. (Tools called migrations automate this later; you do not need one yet.)</p>
+
+<h2>8 · Your turn: faded task</h2>
+<ol>
+<li><strong>Completed example:</strong> sections 4 and 5.</li>
+<li><strong>Half-completed, notes API:</strong> chapter 10 claimed that a failing request rolls back. Prove it with a test. A tiny second app, <code>mini</code>, has a route that inserts a note and then raises. Fill the gaps (<code>___</code>); the route reuses the real <code>get_conn</code>:
+<pre class="cmd"># tests/test_rollback.py
+import psycopg
+from fastapi import Depends, FastAPI
+from fastapi.testclient import TestClient
+
+from app.main import get_conn
+
+mini = FastAPI()
+
+
+@mini.post("/boom")
+def boom(conn=Depends(___, scope="___")):
+    conn.execute("INSERT INTO notes (title, body) VALUES ('boom', 'x')")
+    raise RuntimeError("something broke after the insert")
+
+
+def test_failed_request_rolls_back(test_url):
+    client = TestClient(mini, raise_server_exceptions=___)
+    assert client.post("/boom").status_code == ___
+    with psycopg.connect(test_url) as conn:
+        count = conn.execute("SELECT count(*) FROM notes").fetchone()[___]
+    assert count == ___</pre>
+Hints: <code>TestClient</code> normally re-raises server exceptions into your test; one flag turns that off so you can look at the 500. <code>fetchone()</code> on a default cursor returns a tuple; the count is its first item.
+<details><summary>Solution</summary>
+<pre class="cmd">@mini.post("/boom")
+def boom(conn=Depends(get_conn, scope="function")):
+    conn.execute("INSERT INTO notes (title, body) VALUES ('boom', 'x')")
+    raise RuntimeError("something broke after the insert")
+
+
+def test_failed_request_rolls_back(test_url):
+    client = TestClient(mini, raise_server_exceptions=False)
+    assert client.post("/boom").status_code == 500
+    with psycopg.connect(test_url) as conn:
+        count = conn.execute("SELECT count(*) FROM notes").fetchone()[0]
+    assert count == 0</pre>
+<p>It passed. Always check that a test <em>can</em> fail: I added <code>conn.commit()</code> before the <code>raise</code> and the test failed with <code>assert 1 == 0</code> (the row survived), then removed it. And with <code>raise_server_exceptions=True</code> (the default) the test errors with <code>RuntimeError: something broke after the insert</code> instead of reaching the asserts.</p></details></li>
+<li><strong>Your own:</strong> <a href="../guide.html#s10">step 10</a> builds the same suite for your tracker, including its error paths. It must pass twice in a row and leave your dev database untouched.</li>
+</ol>
+
+<h2>9 · What goes wrong, and what it means</h2>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td>Test passes once, then <code>assert 409 == 201</code> or <code>assert 2 == 1</code></td><td>Data from a previous run is still there. Either the cleaning fixture is missing, or the tests are talking to the dev database. Check the guard and the database name in the URL.</td></tr>
+<tr><td><code>AssertionError: app is not using the test database</code></td><td>The guard fired. <code>DATABASE_URL</code> was set to something else before the assignment in <code>conftest.py</code> ran, or <code>app.main</code> was imported earlier. Keep the assignment above every <code>app</code> import.</td></tr>
+<tr><td><code>FATAL:  database "notes_test" does not exist</code> (inside <code>psycopg.OperationalError: connection failed</code>)</td><td>You never ran <code>CREATE DATABASE notes_test</code>, or you are on another container or volume. Create it as in section 2.</td></tr>
+<tr><td><code>psycopg.errors.UndefinedTable: relation "notes" does not exist</code></td><td>The table is missing in the test database: the <code>schema</code> fixture did not run (is it in <code>tests/conftest.py</code>, with <code>autouse=True</code>?).</td></tr>
+<tr><td>The 409 test fails with <code>assert 201 == 409</code> although <code>schema.sql</code> has <code>UNIQUE</code></td><td>A stale table: <code>notes_test</code> still has the older table because the fixture kept it. I reproduced this with <code>CREATE TABLE IF NOT EXISTS</code>. Drop first, as the fixture above does.</td></tr>
+<tr><td><code>KeyError: 'DATABASE_URL'</code> when collecting tests</td><td>The app was imported before <code>conftest.py</code> set the variable, or your <code>conftest.py</code> is not in <code>tests/</code>.</td></tr>
+</table>
+<p class="side">Log anything that stops you for more than a few minutes in <code>walls.md</code>.</p>
+
+<h2>10 · Recall, with no notes</h2>
+<div class="q" data-answer="2"><p>1. Why is a test run against the development database harmful?</p>
+<label>It makes tests run slower</label>
+<label>It hides every failing assertion</label>
+<label>Leftover rows change later runs</label>
+<label>It forbids the SELECT statement</label>
+<div class="why">The database remembers between runs, so one run's rows become the next run's starting state. Results then depend on how often you ran the suite, and real data can be damaged.</div></div>
+
+<div class="q" data-answer="0"><p>2. What does <code>RESTART IDENTITY</code> do in the TRUNCATE?</p>
+<label>Resets the id counter</label>
+<label>Reconnects to the database</label>
+<label>Rebuilds the table structure</label>
+<label>Restarts the Docker container</label>
+<div class="why">Without it, <code>BIGSERIAL</code> continues counting (I saw 2, then 3). With it, each test's first row has id 1.</div></div>
+
+<div class="q" data-answer="3"><p>3. Which fixture scope fits creating the table, and which fits emptying it?</p>
+<label>Empty once, create each test</label>
+<label>Both once per test run</label>
+<label>Both again for every test</label>
+<label>Create once, empty each test</label>
+<div class="why">The structure is the same all run, so build it once (session). Data changes every test, so empty it every test (function) to keep tests independent.</div></div>
+
+<div class="q" data-answer="1"><p>4. After the suite finishes twice, how do you know tests never touched dev data?</p>
+<label>pytest prints a warning</label>
+<label>Dev row count unchanged</label>
+<label>Tests ran quite fast</label>
+<label>Docker reports no errors</label>
+<div class="why">The guard plus the separate database mean the dev table is never written; counting its rows before and after shows it (3 and 3 in my run).</div></div>
+
+<div class="q" data-answer="2"><p>5. (Chapter 10 revisited.) A POST fails with a duplicate title. What state is the transaction left in?</p>
+<label>Committed with new row</label>
+<label>Committed with empty row</label>
+<label>Rolled back, nothing stored</label>
+<label>Paused until next request</label>
+<div class="why">The <code>HTTPException(409)</code> leaves the <code>with</code> block as an exception, so psycopg rolls back. The 409 test confirms it by finding no note 2.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>pytest's <a href="https://docs.pytest.org/en/stable/how-to/fixtures.html">fixtures guide</a> and FastAPI's <a href="https://fastapi.tiangolo.com/advanced/testing-dependencies/">overriding dependencies in tests</a>.</p>
+<nav class="foot"><a href="c10-database-in-fastapi.html">← Chapter 10: database in FastAPI</a><a href="../guide.html#s10">Step 10</a><a href="../guide.html">Project 0 guide →</a></nav>
+</main><script src="../../../assets/quiz.js"></script></body></html>

@@ -55,18 +55,18 @@ The bar is high where interviews probe, and lighter everywhere else.
 
 **How the plan is taught**
 
-From the restart on 15 Dec 2026 the plan is project-based. Each project follows one loop:
+From the restart on 15 Dec 2026 the plan is project-based, and from 19 Dec 2026 each project step is **taught before it is built** (learning record 0008). Each step follows one loop:
 
 1. **Ticket.** The problem in real terms, with the done bar.
-2. **Ugly build.** Timeboxed, built from the guide, with no lecture read first.
-3. **Walls.** A short log of what broke or confused you; it feeds the lectures.
-4. **Debrief.** The lectures that explain the walls, written after the build.
-5. **Upgrade.** Fix the project using what you learned.
+2. **Chapter.** A self-contained chapter: the concept, every command and syntax form explained, and a fully worked example in a different domain. Nothing outside the page is needed.
+3. **Faded task.** Complete the half-finished example, then build your own step with the hint ladder. Guidance shrinks as you gain skill.
+4. **Walls.** A short log of what broke or confused you; it drives debrief chapters.
+5. **Recall and spacing.** Chapter questions answered without notes, then repeated in later weeks.
 6. **Write-up.** Your Track C write-up plus a two-minute aloud explanation, which replaces the separate teach-back.
 
-Guides have numbered steps, each with an outcome and a check. Each step has a hint ladder, collapsed by default: a hint (which idea to use), a design sketch (signatures and structure), then one small snippet for the single hard part. A guide never gives a full solution. Lectures are written after the build and stand alone: everything needed is on the page, and outside sources are linked only as optional "go deeper". Use synthetic or public data; never copy company data or code.
+Design and judgment topics (schema design, eval design, system design) keep a short try-first step after a primer, because the evidence for problem-solving before instruction is strongest for conceptual topics, not for syntax and tools. Guides have numbered steps, each with an outcome, a check and a hint ladder (hint, design sketch, one small snippet for the single hard part). A guide never gives a full solution to your own project. Chapters stand alone and are fact-checked; outside sources are optional "go deeper". Use synthetic or public data; never copy company data or code.
 
-Each week produces the guides for that week's project steps, the debrief lectures for the walls you logged the week before (so lectures lag the build by about a week), and anything a gate or deadline needs sooner. Week 1 produces only the first guide steps of project 0. The "0.8 Project — Expense tracker backend" heading is project 0.
+Each week produces the chapters and guide steps for that week's project steps, the debrief chapters for the walls you logged the week before, and anything a gate or deadline needs sooner. The "0.8 Project — Expense tracker backend" heading is project 0.
 
 The "until week 10" and "from week 11" hour ramps elsewhere in this file describe the old schedule. The jump to about 40 hours a week now happens at week 7.
 

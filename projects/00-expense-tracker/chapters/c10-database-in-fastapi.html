@@ -1,0 +1,305 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter 10: a database behind FastAPI</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0 · Chapter 10 · Serves step 9</div>
+<h1>A database behind FastAPI: configuration, connections per request, and clean errors</h1>
+<p class="lede">So far your API keeps its data in a Python dictionary, which vanishes when the server restarts. In <a href="c08-docker-and-postgres.html">chapter 8</a> you started Postgres and in <a href="c09-sql-and-psycopg.html">chapter 9</a> you talked to it from Python. This chapter joins the two: the API reads its database address from the environment, opens one connection per request, runs SQL, and turns database failures into proper HTTP answers. The example is the notes API again, so nothing here is your tracker. Read, type the example, then do <a href="../guide.html#s9">step 9</a>.</p>
+
+<div class="box win"><strong>Your win:</strong> you can explain why the database address must come from the environment and must fail loudly when missing; write a <code>yield</code> dependency that gives each request its own connection; say exactly when its cleanup runs and what that means for commit and rollback; and map "not found" and "duplicate" to 404 and 409. About 75 minutes.</div>
+
+<div class="box"><strong>Checked 19 Dec 2026.</strong> Everything below was run on Linux with uv 0.13.10, Python 3.12.16, FastAPI 0.168.3, Starlette 1.11.1, psycopg 3.3.10, pytest 9.2.0, PostgreSQL 18.7 in Docker 29.9.2. <strong>One difference:</strong> another process was using port 5432 on my machine, so I ran Postgres on host port 5433 (container <code>scratch-e-notes-db</code>) and my <code>DATABASE_URL</code> said <code>:5433</code>. This page uses your convention (<code>notes-db</code>, port 5432); nothing else changes. I ran the dev server on port 8012; you will see 8000. I did not test on macOS or Windows.</div>
+
+<p>This chapter assumes what chapters 8 and 9 gave you: the container <code>notes-db</code> is running (<code>docker start notes-db</code> if not), the database <code>notes</code> has the table below, <code>psycopg[binary]</code> is installed in the project, and you know <code>%s</code> placeholders and <code>dict_row</code> (a setting that makes each row a dictionary keyed by column name).</p>
+<pre class="cmd">CREATE TABLE notes (
+    id         BIGSERIAL PRIMARY KEY,
+    title      TEXT NOT NULL,
+    body       TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);</pre>
+
+<h2>1 · Configuration comes from the environment</h2>
+<p>The program needs one secret-ish setting: the database address. It differs between your laptop, your tests and a real server, so it must not be written into the code. The standard place is the <strong>environment</strong>: named values (<strong>environment variables</strong>) that every program started from a shell inherits. The address is a <strong>connection URL</strong>: <code>postgresql://user:password@host:port/database</code>. Ours is <code>postgresql://postgres:devpass@localhost:5432/notes</code>. (<code>devpass</code> is a development-only password; never reuse it anywhere real.)</p>
+<p>In Python you read it with <code>os.environ</code>, a dictionary-like object. Two ways, and the difference matters:</p>
+<table>
+<tr><th>Code</th><th>If the variable is missing</th></tr>
+<tr><td><code>os.environ["DATABASE_URL"]</code></td><td>Raises <code>KeyError</code> immediately.</td></tr>
+<tr><td><code>os.environ.get("DATABASE_URL", "postgresql://...notes")</code></td><td>Silently uses the default.</td></tr>
+</table>
+<p>Prefer the first. A default that points at your development database means a test run, or a server where you forgot the variable, quietly reads and writes <em>development data</em> and nobody notices. A crash at startup with a clear name is cheaper than that. We read it once at the top of <code>app/main.py</code>, so the server refuses to start without it:</p>
+<pre class="cmd">uv run fastapi run app/main.py
+<span class="exp"># ...
+#   File "&lt;frozen os&gt;", line 715, in __getitem__
+# KeyError: 'DATABASE_URL'</span></pre>
+
+<h3>Two ways to supply it</h3>
+<p><strong>Exporting</strong> sets the variable for the current terminal window only; every program you start from that window inherits it, and it is gone when you close the window:</p>
+<pre class="cmd">export DATABASE_URL=postgresql://postgres:devpass@localhost:5432/notes
+echo $DATABASE_URL
+<span class="exp"># postgresql://postgres:devpass@localhost:5432/notes</span></pre>
+<p>A <strong><code>.env</code> file</strong> is the same thing written down: one <code>NAME=value</code> per line, no spaces around <code>=</code>. It holds credentials, so <strong>keep it out of git</strong> before you create it. uv's generated <code>.gitignore</code> does not list it, so add it, then ask git to confirm:</p>
+<pre class="cmd">echo ".env" &gt;&gt; .gitignore
+echo "DATABASE_URL=postgresql://postgres:devpass@localhost:5432/notes" &gt; .env
+git check-ignore -v .env
+<span class="exp"># .gitignore:11:.env	.env</span></pre>
+<p>If <code>git check-ignore</code> prints nothing, the file is not ignored; fix that before <code>git add .</code>. To load the file, give uv the flag <code>--env-file</code> (listed in <code>uv run --help</code>) <a href="https://docs.astral.sh/uv/reference/cli/">[source]</a>. Plain <code>uv run</code> does <em>not</em> read <code>.env</code>; I checked:</p>
+<pre class="cmd">uv run python -c "import os; print(os.environ.get('DATABASE_URL'))"
+<span class="exp"># None</span>
+uv run --env-file .env python -c "import os; print(os.environ['DATABASE_URL'])"
+<span class="exp"># postgresql://postgres:devpass@localhost:5432/notes</span>
+uv run --env-file .env fastapi dev app/main.py   <span class="exp"># this is how you start the server from now on</span></pre>
+
+<h2>2 · Dependencies and <code>yield</code></h2>
+<p>An endpoint needs a database connection. You could open one inside every endpoint, but you would repeat yourself and forget to close some. FastAPI's answer is a <strong>dependency</strong>: a plain function that FastAPI calls for you before your endpoint, passing its result in. You declare it as a parameter default with <code>Depends(function)</code> <a href="https://fastapi.tiangolo.com/tutorial/dependencies/">[source]</a>:</p>
+<pre class="cmd">def get_name():
+    return "Ada"
+
+@app.get("/hello")
+def hello(name=Depends(get_name)):
+    return {"hello": name}</pre>
+<p>Each request calls <code>get_name()</code> afresh and hands the result to <code>name</code>. Now the useful variant: a dependency that uses <code>yield</code> instead of <code>return</code>. Code before <code>yield</code> sets something up, the yielded value goes to the endpoint, and code after <code>yield</code> cleans up once the request is done <a href="https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/">[source]</a>. A connection is exactly that shape:</p>
+<pre class="cmd">def get_conn():
+    with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
+        yield conn</pre>
+<p>Read it slowly. <code>with psycopg.connect(...)</code> opens a connection and, when the <code>with</code> block ends, <strong>commits</strong> if all went well, <strong>rolls back</strong> if an exception left the block, and closes the connection <a href="https://www.psycopg.org/psycopg3/docs/basic/transactions.html">[source]</a>. A <strong>transaction</strong> is a group of SQL statements that either all take effect (commit) or none do (rollback). Postgres starts one automatically at your first statement, so nothing you insert is visible to other connections until the commit. Because the <code>yield</code> sits inside the <code>with</code>, the endpoint runs inside the block. If the endpoint raises an exception, FastAPI throws that exception into the dependency at the <code>yield</code> line, the <code>with</code> block sees it and rolls back.</p>
+
+<h2>3 · Exactly when does the cleanup run?</h2>
+<p>The docs say the code after <code>yield</code> runs "after the response" is sent, unless you pass <code>scope="function"</code> to <code>Depends</code>, which closes the dependency "before the response is sent" <a href="https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/">[source]</a>. For a database that decides whether the commit happens before or after the client hears "201 Created". Do not take my word; here is an experiment with a 2-second sleep in the cleanup:</p>
+<pre class="cmd"># order.py
+import time
+from fastapi import Depends, FastAPI
+
+app = FastAPI()
+T0 = time.monotonic()
+
+def log(msg):
+    print(f"{time.monotonic() - T0:6.2f}s  {msg}", flush=True)
+
+def get_thing():
+    log("dependency: before yield")
+    try:
+        yield "thing"
+    finally:
+        log("dependency: exit code starts")
+        time.sleep(2)
+        log("dependency: exit code ends")
+
+@app.get("/request-scope")
+def a(thing=Depends(get_thing)):
+    log("endpoint runs")
+    return {"ok": True}
+
+@app.get("/function-scope")
+def b(thing=Depends(get_thing, scope="function")):
+    log("endpoint runs")
+    return {"ok": True}</pre>
+<pre class="cmd">uv run fastapi run order.py --port 8011 &amp;
+curl -s -o /dev/null -w "client got status %{http_code} after %{time_total}s\n" localhost:8011/request-scope
+<span class="exp"># client got status 200 after 0.042568s</span>
+curl -s -o /dev/null -w "client got status %{http_code} after %{time_total}s\n" localhost:8011/function-scope
+<span class="exp"># client got status 200 after 2.003019s</span>
+<span class="exp"># server log:
+#   1.79s  dependency: before yield
+#   1.79s  endpoint runs
+#   1.79s  dependency: exit code starts      (request scope: client already has its answer)
+#   3.79s  dependency: exit code ends
+#   4.81s  dependency: before yield
+#   4.81s  endpoint runs
+#   4.81s  dependency: exit code starts      (function scope: client is still waiting)
+#   6.81s  dependency: exit code ends</span></pre>
+<p>With the default scope, the client had its answer after 0.04 s while cleanup ran for 2 more seconds. With <code>scope="function"</code> the client waited 2 s, because cleanup finished first. Now the same idea with a real commit. I added <code>time.sleep(2)</code> after the <code>yield</code> inside the <code>with</code>, so the commit happens 2 seconds after cleanup starts, then asked a <em>second</em> connection (psql) how many rows exist, right after the response:</p>
+<pre class="cmd">curl -s -o /dev/null -w "client got %{http_code} at %{time_total}s\n" -X POST localhost:8013/slow-request-scope
+<span class="exp"># client got 200 at 0.012936s</span>
+docker exec notes-db psql -U postgres -d notes -tc "SELECT count(*) FROM notes WHERE title='slow'"
+<span class="exp">#      0          &lt;- the client was told "done", the row is not committed yet</span>
+<span class="exp">#      1          &lt;- the same query 2.5 s later</span></pre>
+<p>That is the danger of the default scope: <strong>the client can be told success before the commit happens</strong>, and if the commit then fails, nobody can tell the client. So for database connections, use <code>scope="function"</code>: the connection closes, and commits, right after your endpoint returns and before the response is sent. In this chapter every endpoint uses <code>Depends(get_conn, scope="function")</code>. (The <code>scope</code> argument exists in the FastAPI version I used, 0.168.3; if yours rejects it, update FastAPI with <code>uv add -U fastapi</code>.)</p>
+
+<h3>Proof that a failed request rolls back</h3>
+<pre class="cmd">@app.post("/boom")
+def boom(conn=Depends(get_conn, scope="function")):
+    conn.execute("INSERT INTO notes (title, body) VALUES ('boom', 'x')")
+    n = conn.execute("SELECT count(*) AS n FROM notes").fetchone()["n"]
+    print(f"inside the transaction I see {n} notes")
+    raise RuntimeError("something broke after the insert")</pre>
+<pre class="cmd">curl -s -i -X POST localhost:8013/boom | head -1
+<span class="exp"># HTTP/1.1 500 Internal Server Error
+# (server log: inside the transaction I see 3 notes)</span>
+docker exec notes-db psql -U postgres -d notes -tc "SELECT count(*) FROM notes WHERE title='boom'"
+<span class="exp">#      0</span></pre>
+<p>Inside the request the endpoint saw its own insert (3 notes, one of them the new one); afterwards the table holds none of it. That is rollback, and you did not write any rollback code: the <code>with</code> block did it.</p>
+
+<h2>4 · Replacing the dictionary with SQL</h2>
+<p>Three patterns cover the notes API. <code>conn.execute(sql, params)</code> runs a statement and returns a cursor; <code>.fetchone()</code> gives the next row or <code>None</code> if there is none; <code>.fetchall()</code> gives a list.</p>
+<table>
+<tr><th>Endpoint</th><th>SQL and Python</th></tr>
+<tr><td>Create</td><td><code>INSERT INTO notes (title, body) VALUES (%s, %s) RETURNING id, title, body, created_at</code>, then <code>.fetchone()</code>. <code>RETURNING</code> makes Postgres hand back the new row, including the <code>id</code> and <code>created_at</code> it generated, so you need no second query.</td></tr>
+<tr><td>Read one</td><td><code>SELECT id, title, body, created_at FROM notes WHERE id = %s</code>, then <code>.fetchone()</code>. If the result is <code>None</code> no such row exists: <code>raise HTTPException(status_code=404, ...)</code>.</td></tr>
+</table>
+<p>Pass values only as the second argument, <code>(note.title, note.body)</code>, never by pasting them into the SQL string; psycopg then sends them separately, which is what prevents SQL injection. A row from <code>dict_row</code> is a dictionary, and FastAPI turns a returned dictionary into JSON, so the endpoint can simply <code>return row</code>.</p>
+
+<h2>5 · How a <code>datetime</code> reaches the client</h2>
+<p>The column <code>created_at</code> comes back as a Python <code>datetime</code> object. JSON has no date type, so FastAPI writes it as a string in ISO 8601 format, such as <code>2008-09-15T15:53:00+05:00</code> <a href="https://fastapi.tiangolo.com/tutorial/extra-data-types/">[source]</a>. Our real response shows it: <code>"created_at":"2026-12-19T05:03:04.029963+00:00"</code>. Read it as date, <code>T</code>, time with microseconds, then the offset from UTC (<code>+00:00</code> means UTC). I did nothing to make that happen. Whoever reads the JSON parses the string back into a date.</p>
+
+<h2>6 · A database rule becomes a 409</h2>
+<p>Suppose notes must have unique titles. Do not check in Python first ("does this title exist?") because two requests can both pass that check; let the database enforce it, since it is the only place that cannot be raced. Make the title column <code>UNIQUE</code>. Change <code>schema.sql</code> to the variant below, then rebuild the dev table (this deletes its rows, which is fine for development):</p>
+<pre class="cmd">CREATE TABLE notes (
+    id         BIGSERIAL PRIMARY KEY,
+    title      TEXT NOT NULL UNIQUE,
+    body       TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);</pre>
+<pre class="cmd">docker exec notes-db psql -U postgres -d notes -c "DROP TABLE notes"
+docker exec -i notes-db psql -U postgres -d notes &lt; schema.sql
+<span class="exp"># DROP TABLE
+# CREATE TABLE</span></pre>
+<p>An insert with a repeated title now fails. psycopg raises one exception class per kind of database error <a href="https://www.psycopg.org/psycopg3/docs/api/errors.html">[source]</a>; this one is <code>psycopg.errors.UniqueViolation</code> (a kind of <code>IntegrityError</code>). I provoked it directly:</p>
+<pre class="cmd">psycopg.errors.UniqueViolation: duplicate key value violates unique constraint "notes_title_key"
+DETAIL:  Key (title)=(Ideas) already exists.     <span class="exp"># its .sqlstate is "23505"</span></pre>
+<p>Catch that class in the create endpoint and raise <code>HTTPException(409)</code>. <strong>409 Conflict</strong> means "your request clashes with the current state". Raising the exception still makes the <code>with</code> block roll back, which matters: after a failed statement Postgres has marked the transaction as aborted, so it could not be committed anyway.</p>
+<p>One surprise worth knowing: a failed insert still consumes an id from the sequence behind <code>BIGSERIAL</code>. In the run below, after a rejected duplicate, the next note got id 3, not 2. Ids are unique, not gap-free; never write code that expects no gaps.</p>
+
+<h2>7 · Worked example: the whole notes API on Postgres</h2>
+<p>Everything in one file, <code>app/main.py</code>. Compare with the dictionary version you have: the routes are the same, only the bodies changed.</p>
+<pre class="cmd">import os
+
+import psycopg
+from fastapi import Depends, FastAPI, HTTPException
+from psycopg.errors import UniqueViolation
+from psycopg.rows import dict_row
+from pydantic import BaseModel
+
+DATABASE_URL = os.environ["DATABASE_URL"]
+
+app = FastAPI()
+
+
+class NoteIn(BaseModel):
+    title: str
+    body: str
+
+
+def get_conn():
+    with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
+        yield conn
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.post("/notes", status_code=201)
+def create_note(note: NoteIn, conn=Depends(get_conn, scope="function")):
+    try:
+        row = conn.execute(
+            "INSERT INTO notes (title, body) VALUES (%s, %s) RETURNING id, title, body, created_at",
+            (note.title, note.body),
+        ).fetchone()
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail="a note with this title already exists")
+    return row
+
+
+@app.get("/notes/{note_id}")
+def get_note(note_id: int, conn=Depends(get_conn, scope="function")):
+    row = conn.execute(
+        "SELECT id, title, body, created_at FROM notes WHERE id = %s", (note_id,)
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="note not found")
+    return row</pre>
+<p>Start the server in one terminal (<code>uv run --env-file .env fastapi dev app/main.py</code>) and use a second terminal. The transcript (the <code>sed</code> only trims the headers):</p>
+<pre class="cmd">curl -s localhost:8000/health
+<span class="exp"># {"status":"ok"}</span>
+curl -s -i -X POST localhost:8000/notes -H 'content-type: application/json' -d '{"title":"Groceries","body":"milk, eggs"}' | sed -n '1p;$p'
+<span class="exp"># HTTP/1.1 201 Created
+# {"id":1,"title":"Groceries","body":"milk, eggs","created_at":"2026-12-19T05:03:04.029963+00:00"}</span>
+curl -s -i -X POST localhost:8000/notes -H 'content-type: application/json' -d '{"title":"Groceries","body":"again"}' | sed -n '1p;$p'
+<span class="exp"># HTTP/1.1 409 Conflict
+# {"detail":"a note with this title already exists"}</span>
+curl -s -X POST localhost:8000/notes -H 'content-type: application/json' -d '{"title":"Ideas","body":"a note about ideas"}'
+<span class="exp"># {"id":3,"title":"Ideas","body":"a note about ideas","created_at":"2026-12-19T05:03:04.071748+00:00"}</span>
+curl -s localhost:8000/notes/1
+<span class="exp"># {"id":1,"title":"Groceries","body":"milk, eggs","created_at":"2026-12-19T05:03:04.029963+00:00"}</span>
+curl -s -i localhost:8000/notes/99 | sed -n '1p;$p'
+<span class="exp"># HTTP/1.1 404 Not Found
+# {"detail":"note not found"}</span>
+docker exec notes-db psql -U postgres -d notes -c "SELECT id, title FROM notes ORDER BY id"
+<span class="exp">#  id |   title
+# ----+-----------
+#   1 | Groceries
+#   3 | Ideas</span></pre>
+<p>Now stop the server (<code>Ctrl+C</code>) and start it again. <code>GET /notes/1</code> still answers: the data lives in Postgres, not in the server's memory. That was the point.</p>
+
+<h2>8 · Your turn: faded task</h2>
+<ol>
+<li><strong>Completed example:</strong> section 7. Type it; do not paste.</li>
+<li><strong>Half-completed, notes API:</strong> add <code>GET /notes</code>, returning all notes ordered by <code>id</code>, at most <code>limit</code> of them, <code>?limit=</code> being optional with a default of 10. Fill the gaps (<code>___</code>):
+<pre class="cmd">@app.get("/notes")
+def list_notes(limit: int = ___, conn=Depends(get_conn, scope="function")):
+    return conn.execute(
+        "SELECT id, title, body, created_at FROM notes ORDER BY id LIMIT ___", (___,)
+    ).___()</pre>
+Check: with notes 1 and 3 stored, <code>curl localhost:8000/notes?limit=1</code> returns a list with one note; without <code>?limit=</code> you get both.
+<details><summary>Solution</summary>
+<pre class="cmd">@app.get("/notes")
+def list_notes(limit: int = 10, conn=Depends(get_conn, scope="function")):
+    return conn.execute(
+        "SELECT id, title, body, created_at FROM notes ORDER BY id LIMIT %s", (limit,)
+    ).fetchall()</pre>
+<p>Run result: <code>curl "localhost:8000/notes?limit=1"</code> gave <code>[{"id":1,"title":"Groceries",...}]</code>. Known gap: <code>?limit=-1</code> gives a 500 with <code>psycopg.errors.InvalidRowCountInLimitClause: LIMIT must not be negative</code>. A parameter in the path or query that is wrong deserves a 422, not a 500; think about how you would reject it before it reaches SQL.</p></details></li>
+<li><strong>Your own:</strong> <a href="../guide.html#s9">step 9</a> asks for the same change in your tracker. Its check must pass, and it must survive a server restart.</li>
+</ol>
+
+<h2>9 · What goes wrong, and what it means</h2>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td><code>KeyError: 'DATABASE_URL'</code></td><td>The variable is not set in this terminal, or you started with plain <code>uv run</code> and not <code>--env-file .env</code>. Export it or add the flag.</td></tr>
+<tr><td><code>connection failed: ... port 5432 failed: Connection refused</code> then <code>Is the server running on that host and accepting TCP/IP connections?</code></td><td>Nothing listens at that host and port. Is the container up (<code>docker ps</code>), is the port in the URL the published one?</td></tr>
+<tr><td><code>FATAL:  password authentication failed for user "postgres"</code></td><td>The password in the URL differs from the one the container was created with. If the volume already existed, the original password still applies.</td></tr>
+<tr><td><code>FATAL:  database "nope" does not exist</code></td><td>The name after the last <code>/</code> in the URL is wrong, or the database was never created.</td></tr>
+<tr><td><code>psycopg.errors.UndefinedTable: relation "notes" does not exist</code> (the client sees a bare 500)</td><td>You are connected, but the table is missing: <code>schema.sql</code> was never applied to <em>this</em> database. Apply it with the <code>docker exec -i ... &lt; schema.sql</code> command.</td></tr>
+<tr><td>A POST returns 201 but the row is missing a moment later</td><td>The dependency cleanup (and the commit) ran after the response. Add <code>scope="function"</code>.</td></tr>
+<tr><td>A repeated title still returns 201</td><td>The table was created before you added <code>UNIQUE</code>. <code>schema.sql</code> does not alter an existing table: drop it and apply the file again.</td></tr>
+</table>
+<p class="side">Log anything that stops you for more than a few minutes in <code>walls.md</code>.</p>
+
+<h2>10 · Recall, with no notes</h2>
+<div class="q" data-answer="1"><p>1. Why does <code>os.environ["DATABASE_URL"]</code> beat a default value?</p>
+<label>It makes the server faster</label>
+<label>It reveals missing settings early</label>
+<label>It encrypts the stored password</label>
+<label>It lets servers share databases</label>
+<div class="why">A missing variable stops the program at once with a clear <code>KeyError</code>. A default would silently point tests or a server at the development database.</div></div>
+
+<div class="q" data-answer="3"><p>2. A <code>yield</code> dependency with the default scope runs its cleanup when?</p>
+<label>Before the endpoint function starts</label>
+<label>Before the response is sent</label>
+<label>Only when an error occurs</label>
+<label>After the response is sent</label>
+<div class="why">The timing experiment showed the client answered after 0.04 s while cleanup ran for 2 more seconds. <code>scope="function"</code> moves cleanup before the response.</div></div>
+
+<div class="q" data-answer="0"><p>3. The endpoint raises <code>RuntimeError</code> after an INSERT inside <code>with psycopg.connect(...)</code>. What happens to the row?</p>
+<label>Rolled back, never stored</label>
+<label>Committed before the crash</label>
+<label>Kept until next request</label>
+<label>Stored but hidden away</label>
+<div class="why">The exception is thrown into the dependency at <code>yield</code>, leaves the <code>with</code> block, and psycopg rolls the transaction back. We checked: the count stayed 0.</div></div>
+
+<div class="q" data-answer="2"><p>4. Two notes may not share a title. Where should that rule live?</p>
+<label>In a Python check</label>
+<label>In the browser form</label>
+<label>In the database constraint</label>
+<label>In the status text</label>
+<div class="why">Two concurrent requests can both pass a Python check. The database constraint cannot be raced; the endpoint just translates its <code>UniqueViolation</code> into a 409.</div></div>
+
+<div class="q" data-answer="0"><p>5. (Chapter 6 revisited.) <code>GET /notes/abc</code> returns 422 and never reaches your SQL. Why?</p>
+<label>The parameter is typed int</label>
+<label>Postgres rejected the SQL text</label>
+<label>The note was not found</label>
+<label>The connection was refused here</label>
+<div class="why">FastAPI validates <code>note_id: int</code> before calling the function, so <code>abc</code> gets a 422 with an <code>int_parsing</code> message. A valid but unknown id such as 99 reaches SQL and becomes a 404.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>FastAPI's page on <a href="https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/">dependencies with yield</a> and psycopg's page on <a href="https://www.psycopg.org/psycopg3/docs/basic/transactions.html">transactions</a>. Neither is required.</p>
+<nav class="foot"><a href="c09-sql-and-psycopg.html">← Chapter 9: SQL and psycopg</a><a href="../guide.html#s9">Step 9</a><a href="c11-testing-with-a-database.html">Chapter 11: testing with a database →</a></nav>
+</main><script src="../../../assets/quiz.js"></script></body></html>

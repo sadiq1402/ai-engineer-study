@@ -1,0 +1,362 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter 7: testing with pytest</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0 · Chapter 7 · Before step 6</div>
+<h1>Automated tests with pytest, and the import wall</h1>
+<p class="lede">Until now you checked your API by typing curl commands and reading the answers. That does not scale: every new endpoint means retyping old checks, and you will forget some. A <strong>test</strong> is a small Python function that does the check for you and says pass or fail. This chapter teaches pytest (the test runner), FastAPI's test client, fixtures, and the first wall almost everyone hits: <code>ModuleNotFoundError: No module named 'app'</code>. The example is the notes API from chapter 1. Then you do <a href="../guide.html#s6">step 6</a> on your own project.</p>
+
+<div class="box win"><strong>Your win:</strong> you can write tests for an endpoint, run all of them or just one, read a failure, keep tests from leaking data into each other, and fix the import wall by knowing why it happens. About 75 minutes.</div>
+
+<div class="box"><strong>Checked 19 Dec 2026.</strong> Every command and output was run on Linux with Python 3.12.16, uv 0.13.10, pytest 9.2.0, FastAPI 0.168.3, Starlette 1.11.1 and httpx 0.29.0. Long folder paths in the output are shortened to <code>/home/you/notes-api</code>. Behaviour that I did not run myself is cited to the pytest or FastAPI documentation. I did not test other import modes (<code>append</code>, <code>importlib</code>) or other pytest versions.</div>
+
+<h2>1 · Why write tests at all</h2>
+<p>A test records "when I do X, I must get Y" in a form a computer can run in under a second. Three benefits:</p>
+<ul>
+<li><strong>Regression protection.</strong> A <strong>regression</strong> is something that worked yesterday and is broken today because of a change elsewhere. Run all tests after every change and you find it in seconds, not in a week.</li>
+<li><strong>A precise spec.</strong> Writing <code>assert status == 404</code> forces you to decide what the API should do.</li>
+<li><strong>Safe changes.</strong> In chapters 8 to 10 you will replace the in-memory store with a database. If your tests still pass afterwards, the API still behaves the same.</li>
+</ul>
+
+<h2>2 · pytest: the rules and your first test</h2>
+<p><strong>pytest</strong> is a program that finds your tests, runs each one, and reports. You installed it as a dev dependency in chapter 1. It finds tests by <strong>discovery rules</strong>, which are naming conventions: <a href="https://docs.pytest.org/en/stable/explanation/goodpractices.html">[source: pytest conventions]</a></p>
+<table>
+<tr><th>Thing</th><th>Rule (pytest's defaults)</th></tr>
+<tr><td>Test file</td><td>Named <code>test_*.py</code> (such as <code>test_notes.py</code>) or <code>*_test.py</code>. I use the first form everywhere.</td></tr>
+<tr><td>Test function</td><td>Named <code>test_</code> followed by anything, written outside any class. A plain <code>def</code>.</td></tr>
+<tr><td>Where it looks</td><td>The folder you point it at, or the current folder, and below.</td></tr>
+</table>
+<p>I checked these. A file called <code>notes_test.py</code> was collected; a file called <code>check_notes.py</code> was not; a function called <code>check_x</code> inside <code>test_names.py</code> was not. <strong>Collected</strong> means pytest found it and will run it. A misnamed test is silently skipped, which is the most dangerous kind of broken test: it never runs and never fails.</p>
+<p>The check inside a test is an <code>assert</code> statement: <code>assert condition</code>. If the condition is true, nothing happens. If it is false, Python raises <code>AssertionError</code> and pytest marks the test failed. A test passes when its function finishes without any error.</p>
+<pre class="cmd">def test_addition():
+    assert 1 + 1 == 2</pre>
+
+<h2>3 · The wall: <code>No module named 'app'</code></h2>
+<p>Before we test the API, hit the problem on purpose, because you will hit it in step 6. We need the <strong>test client</strong> first. FastAPI provides <code>TestClient</code>: an object that sends requests straight into your app <em>inside the same Python process</em>. No server is started and no network is used; you call <code>client.get("/health")</code> and get a response object back. It is built on <strong>httpx</strong>, an HTTP library, which is why you installed <code>httpx</code> as a dev dependency. <a href="https://fastapi.tiangolo.com/tutorial/testing/">[source: FastAPI testing]</a> The test functions are ordinary <code>def</code> functions.</p>
+<p>The project layout (from chapter 1) has the application package <code>app</code> and a <code>tests</code> folder <strong>with no <code>__init__.py</code> in it</strong>. Create <code>tests/test_notes.py</code>:</p>
+<pre class="cmd">from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def test_health():
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}</pre>
+<p><code>response.status_code</code> is the number (200) and <code>response.json()</code> turns the JSON body into a Python dictionary. Run it:</p>
+<pre class="cmd">uv run pytest
+<span class="exp"># ============================= test session starts ==============================
+# platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+# rootdir: /home/you/notes-api
+# configfile: pyproject.toml
+# collected 0 items / 1 error
+#
+# ==================================== ERRORS ====================================
+# _____________________ ERROR collecting tests/test_notes.py _____________________
+# ...
+# tests/test_notes.py:3: in &lt;module&gt;
+#     from app.main import app
+# E   ModuleNotFoundError: No module named 'app'
+# =========================== short test summary info ============================
+# ERROR tests/test_notes.py
+# !!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+# =============================== 1 error in 0.37s ===============================</span></pre>
+<p>The code is fine and <code>app/main.py</code> exists. The problem is <em>where Python looks</em>. When a file says <code>from app.main import app</code>, Python searches a list of folders called <code><strong>sys.path</strong></code>, in order, for a folder or file named <code>app</code>. <a href="c02-python-modules-types-decorators.html">Chapter 2</a> teaches <code>sys.path</code>; in short, if <code>app</code> is not inside one of those folders, the import fails. So the question is: what is in <code>sys.path</code> while pytest runs? I printed it from inside a test (a throwaway file with <code>print(sys.path[:4])</code> loop, run with <code>-s</code>, which lets <code>print</code> output show):</p>
+<pre class="cmd">uv run pytest -s -q tests/test_path.py
+<span class="exp"># /home/you/notes-api/tests
+# /home/you/notes-api/.venv/bin
+# /home/.../python3.12.zip
+# /home/.../lib/python3.12</span></pre>
+<p>The project folder <code>/home/you/notes-api</code>, which contains <code>app</code>, is <strong>not in the list</strong>. What <em>is</em> there: the <code>tests</code> folder and the <code>.venv/bin</code> folder where the <code>pytest</code> command lives. Why <code>tests</code>? pytest's default import mode, <code>prepend</code>, puts the folder of each test file at the front of <code>sys.path</code> so it can import that file. With no <code>__init__.py</code>, that folder is <code>tests</code> itself. <a href="https://docs.pytest.org/en/stable/explanation/pythonpath.html">[source: pytest import modes]</a> The project root never gets added, so <code>app</code> is invisible.</p>
+
+<h3>Fix 1: <code>python -m pytest</code></h3>
+<p><code>python -m pytest</code> means "run the module named pytest with Python". Python's rule for <code>-m</code> is to add the <em>current folder</em> to <code>sys.path</code>. pytest's docs say exactly this. <a href="https://docs.pytest.org/en/stable/how-to/usage.html">[source: pytest usage]</a> I ran it and the path list became:</p>
+<pre class="cmd">uv run python -m pytest -s -q tests/test_path.py
+<span class="exp"># /home/you/notes-api/tests
+# /home/you/notes-api            &lt;- now present
+# /home/.../python3.12.zip
+# /home/.../lib/python3.12</span>
+uv run python -m pytest
+<span class="exp"># tests/test_notes.py .                                                    [100%]
+# 1 passed in 0.26s</span></pre>
+<p>It works, but you must remember to type it every time, and so must your teammates and your automation.</p>
+
+<h3>Fix 2 (the one this course uses): tell pytest in <code>pyproject.toml</code></h3>
+<p>pytest reads settings from <code>pyproject.toml</code> under the heading <code>[tool.pytest.ini_options]</code>. The setting <code>pythonpath</code> is a list of folders to add to the front of <code>sys.path</code>, relative to the <strong>rootdir</strong>. <a href="https://docs.pytest.org/en/stable/reference/reference.html">[source: pytest settings]</a> The <strong>rootdir</strong> is the folder pytest decides is the project's root: it finds your <code>pyproject.toml</code> and uses its folder (the <code>rootdir:</code> and <code>configfile:</code> lines in the report show it). <a href="https://docs.pytest.org/en/stable/reference/customize.html">[source: rootdir]</a> Add these lines at the bottom of <code>pyproject.toml</code>:</p>
+<pre class="cmd">[tool.pytest.ini_options]
+pythonpath = ["."]</pre>
+<p><code>"."</code> means "the rootdir itself". Now plain <code>uv run pytest</code> works from any folder inside the project, because the setting is part of the project:</p>
+<pre class="cmd">uv run pytest -s -q tests/test_path.py
+<span class="exp"># /home/you/notes-api/tests
+# /home/you/notes-api            &lt;- added by the pythonpath setting
+# /home/you/notes-api/.venv/bin
+# /home/.../python3.12.zip</span>
+uv run pytest -q
+<span class="exp"># ..                                                                       [100%]</span></pre>
+<p class="side">Do not confuse <code>rootdir</code> with the import path. pytest's docs say plainly that the rootdir "is NOT used to modify sys.path". It only locates the config file and names things in reports. The <code>pythonpath</code> setting is what changes <code>sys.path</code>.</p>
+
+<h3>What about <code>__init__.py</code> and <code>conftest.py</code>?</h3>
+<p>Two other layouts also make the error disappear, and you will see them in other projects. I tested both, starting from the failing state:</p>
+<ul>
+<li>Adding an empty <code>tests/__init__.py</code> made the test pass. With it, <code>tests</code> becomes a package, and pytest puts the folder <em>above</em> the top package (the project root) on <code>sys.path</code>. The docs recommend this style for large suites, but its side effect is accidental: the import works because of a layout detail, not because you said so.</li>
+<li>An empty <code>conftest.py</code> in the project root also worked, because pytest imports a <code>conftest.py</code> the same way and so adds its folder. Again accidental.</li>
+</ul>
+<p>The course uses neither. It keeps <code>tests/</code> without <code>__init__.py</code> and states the path in <code>pyproject.toml</code>, so the reason is written down. One consequence of "no <code>__init__.py</code>": every test file name must be unique across the whole suite. With two files called <code>test_dup.py</code> in <code>tests/</code> and <code>tests/sub/</code> I got <code>import file mismatch: imported module 'test_dup' has this __file__ attribute ...</code> and an error. Give test files distinct names.</p>
+
+<h2>4 · Running tests: the flags you need</h2>
+<p>Add more tests (section 7 has the full file), then use these. A <strong>flag</strong> is a word starting with <code>-</code> that changes a command's behaviour.</p>
+<table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>uv run pytest</code></td><td>Runs every collected test. Each <code>.</code> is a pass, <code>F</code> a failure, <code>E</code> an error outside the assert.</td></tr>
+<tr><td><code>-q</code></td><td>Quiet: shorter output.</td></tr>
+<tr><td><code>-v</code></td><td>Verbose: one line per test with its name and PASSED/FAILED.</td></tr>
+<tr><td><code>-x</code></td><td>Stop at the first failure. Useful when one break causes twenty.</td></tr>
+<tr><td><code>-k "words"</code></td><td>Run only tests whose names contain the words. <code>-k "missing or health"</code> picks tests with either word.</td></tr>
+<tr><td><code>tests/test_notes.py</code></td><td>Run one file.</td></tr>
+<tr><td><code>tests/test_notes.py::test_health</code></td><td>Run one test: file path, two colons, function name. <a href="https://docs.pytest.org/en/stable/how-to/usage.html">[source]</a></td></tr>
+<tr><td><code>--collect-only -q</code></td><td>List what would run, without running it. Use it to check that your test is found.</td></tr>
+<tr><td><code>--lf</code></td><td>Run only the tests that failed last time.</td></tr>
+<tr><td><code>-s</code></td><td>Show <code>print</code> output (pytest hides it by default).</td></tr>
+</table>
+<pre class="cmd">uv run pytest -v -k "missing or health"
+<span class="exp"># collected 6 items / 4 deselected / 2 selected
+#
+# tests/test_notes.py::test_health PASSED                                  [ 50%]
+# tests/test_notes.py::test_get_missing_note_is_404 PASSED                 [100%]
+# ======================= 2 passed, 4 deselected in 0.28s ========================</span>
+uv run pytest -q tests/test_notes.py::test_get_note
+<span class="exp"># .                                                                        [100%]
+# 1 passed in 0.26s</span></pre>
+
+<h2>5 · Reading a red failure</h2>
+<p>A test that fails is <strong>red</strong>; passing is <strong>green</strong>. Reading red output is a skill. I changed the create test to expect the wrong status (<code>200</code> instead of the <code>201</code> our endpoint sends) and ran it:</p>
+<pre class="cmd">uv run pytest tests/test_notes.py::test_create_note
+<span class="exp"># collected 1 item
+#
+# tests/test_notes.py F                                                    [100%]
+#
+# =================================== FAILURES ===================================
+# _______________________________ test_create_note _______________________________
+#
+#     def test_create_note():
+#         response = client.post("/notes", json={"title": "Shopping", "body": "milk"})
+# &gt;       assert response.status_code == 200
+# E       assert 201 == 200
+# E        +  where 201 = &lt;Response [201 Created]&gt;.status_code
+#
+# tests/test_notes.py:16: AssertionError
+# =========================== short test summary info ============================
+# FAILED tests/test_notes.py::test_create_note - assert 201 == 200
+# ============================== 1 failed in 0.28s ===============================</span></pre>
+<p>Read it from the middle. The line starting with <code>&gt;</code> is the exact line that failed. The <code>E</code> lines say why: pytest took your <code>assert</code>, worked out the actual value (<code>201</code>) and the expected value (<code>200</code>), and printed both. The <code>where</code> line shows where the 201 came from. Last, the file and line number. You rarely need more. Fix the code or fix the test, whichever is wrong, then rerun.</p>
+
+<h2>6 · Arrange, Act, Assert</h2>
+<p>Every good test has three parts, in this order, and a blank line between them helps:</p>
+<ol>
+<li><strong>Arrange</strong>: set up what the test needs (create a note so there is something to fetch).</li>
+<li><strong>Act</strong>: do the one thing under test (<code>client.get(...)</code>).</li>
+<li><strong>Assert</strong>: check the result.</li>
+</ol>
+<pre class="cmd">def test_get_note(client):
+    created = client.post("/notes", json={"title": "Plan", "body": "sleep"}).json()
+
+    response = client.get(f"/notes/{created['id']}")
+
+    assert response.status_code == 200
+    assert response.json() == created</pre>
+<p>Keep each test to one behaviour, and name it as a sentence: <code>test_get_missing_note_is_404</code>. When it fails, the name tells you what broke. (The <code>client</code> parameter is a fixture; the next section explains it.)</p>
+
+<h2>7 · Fixtures, and a bug that makes tests lie</h2>
+<p>Look at the tests so far: each starts with the module-level line <code>client = TestClient(app)</code>. That one client and the app's in-memory <code>notes</code> dictionary are shared by <em>every</em> test. Add two more tests to the file, the first creating a note, the last expecting an empty list:</p>
+<pre class="cmd">def test_create_note():
+    response = client.post("/notes", json={"title": "Shopping", "body": "milk"})
+    assert response.status_code == 201
+    assert response.json()["id"] == 1
+
+
+def test_list_starts_empty():
+    response = client.get("/notes")
+    assert response.json() == []</pre>
+<p>Run the whole file, then the last test alone:</p>
+<pre class="cmd">uv run pytest
+<span class="exp"># tests/test_notes.py .....F                                               [100%]
+#
+# ____________________________ test_list_starts_empty ____________________________
+#     def test_list_starts_empty():
+#         response = client.get("/notes")
+# &gt;       assert response.json() == []
+# E       AssertionError: assert [{'id': 1, 't...dy': 'sleep'}] == []
+# E         Left contains 2 more items, first extra item: {'id': 1, 'title': 'Shopping', 'body': 'milk'}
+# 1 failed, 5 passed in 0.37s</span>
+uv run pytest -q tests/test_notes.py::test_list_starts_empty
+<span class="exp"># .                                                                        [100%]
+# 1 passed in 0.31s</span></pre>
+<p>Same test, same code: it fails in the full run and passes alone. This is a <strong>test leak</strong>: earlier tests left notes in the shared dictionary and a later test saw them. It is a real, common bug, and it makes results depend on order, which is the worst kind of unreliable. The cure is that <strong>every test starts from a clean store</strong>.</p>
+<p>A <strong>fixture</strong> is a function that prepares something for tests and hands it over. You mark it with <code>@pytest.fixture</code> (a <em>decorator</em>: a line above a function that changes how it behaves; chapter 2 covers decorators). A test <em>asks</em> for a fixture by naming it as a parameter; pytest runs the fixture and passes in what it produced. Shared fixtures live in a file called <code>conftest.py</code> that pytest loads automatically, so tests never import it. Create <code>tests/conftest.py</code>:</p>
+<pre class="cmd">import pytest
+from fastapi.testclient import TestClient
+
+from app import main
+
+
+@pytest.fixture
+def client():
+    main.notes.clear()
+    main.next_id = 1
+    with TestClient(main.app) as c:
+        yield c
+    main.notes.clear()</pre>
+<p>Read it top to bottom. Before the test: empty the dictionary and reset the id counter (if your own store has a counter, reset that too, or ids will carry over). Then build a test client. <code>yield c</code> pauses the fixture and hands <code>c</code> to the test. When the test ends, pytest resumes the fixture after the <code>yield</code> and runs the cleanup lines (<code>main.notes.clear()</code>). A <strong>yield fixture</strong> is pytest's way of expressing "set up, hand over, tear down". <a href="https://docs.pytest.org/en/stable/how-to/fixtures.html">[source: pytest fixtures]</a> The <code>with ... as c</code> form is the one FastAPI's docs use: entering it runs the app's startup code and leaving it runs the cleanup. Our app has none, so here it is harmless. <a href="https://fastapi.tiangolo.com/advanced/testing-lifespan/">[source: FastAPI]</a></p>
+<p>Now delete the <code>client = TestClient(app)</code> lines from the test file and give each test a <code>client</code> parameter, as in section 6. Rerun:</p>
+<pre class="cmd">uv run pytest -v
+<span class="exp"># tests/test_notes.py::test_health PASSED                                  [ 16%]
+# tests/test_notes.py::test_create_note PASSED                             [ 33%]
+# tests/test_notes.py::test_get_note PASSED                                [ 50%]
+# tests/test_notes.py::test_get_missing_note_is_404 PASSED                 [ 66%]
+# tests/test_notes.py::test_create_note_without_title_is_422 PASSED        [ 83%]
+# tests/test_notes.py::test_list_starts_empty PASSED                       [100%]
+# ============================== 6 passed in 0.06s ===============================</span></pre>
+<p>The leak is gone. Each test now gets its own empty store, and tests can run in any order, alone or together.</p>
+
+<h2>8 · Prove a test can fail</h2>
+<p>A test that cannot fail proves nothing. After you write a test, break the code on purpose and watch it go red. I replaced the 404 check in <code>get_note</code> with <code>return notes.get(note_id)</code> (the mistake from chapter 6) and ran everything:</p>
+<pre class="cmd">uv run pytest -q
+<span class="exp"># ...F..                                                                   [100%]
+# _________________________ test_get_missing_note_is_404 _________________________
+#     def test_get_missing_note_is_404(client):
+#         response = client.get("/notes/999")
+# &gt;       assert response.status_code == 404
+# E       assert 200 == 404
+# 1 failed, 5 passed in 0.07s</span></pre>
+<p>The right test went red for the right reason. I restored the code and got <code>6 passed</code> again. Make this a habit: red first, then green.</p>
+
+<h2>9 · A complete worked example</h2>
+<p>The finished <code>tests/test_notes.py</code> for the notes API (health, create, get, 404, 422, list). The <code>client</code> fixture is in <code>conftest.py</code> from section 7.</p>
+<pre class="cmd">def test_health(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_create_note(client):
+    response = client.post("/notes", json={"title": "Shopping", "body": "milk"})
+    assert response.status_code == 201
+    data = response.json()
+    assert data["title"] == "Shopping"
+    assert data["id"] == 1
+
+
+def test_get_note(client):
+    created = client.post("/notes", json={"title": "Plan", "body": "sleep"}).json()
+    response = client.get(f"/notes/{created['id']}")
+    assert response.status_code == 200
+    assert response.json() == created
+
+
+def test_get_missing_note_is_404(client):
+    response = client.get("/notes/999")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Note not found"}
+
+
+def test_create_note_without_title_is_422(client):
+    response = client.post("/notes", json={"body": "no title"})
+    assert response.status_code == 422
+
+
+def test_list_starts_empty(client):
+    response = client.get("/notes")
+    assert response.json() == []</pre>
+<p>Notice <code>client.post(..., json={...})</code>: the <code>json=</code> argument turns a dictionary into a JSON request body. <code>f"/notes/{created['id']}"</code> is an f-string that builds the URL from the id the server returned.</p>
+
+<h2>10 · Your turn: faded task</h2>
+<ol>
+<li><strong>Completed example:</strong> section 9. Type it, run it, break something on purpose, and see red.</li>
+<li><strong>Half-completed:</strong> write a test for the notes API's <code>DELETE /notes/{note_id}</code> (chapter 6: 204 on success, 404 when missing). Fill the gaps:
+<pre class="cmd">def test_delete_note(client):
+    created = client.post("/notes", json={"title": "Old", "body": "x"}).json()
+
+    response = client.delete(f"/notes/{created['id']}")
+
+    assert response.status_code == ___
+    assert response.content == ___
+    assert client.get(f"/notes/{created['id']}").status_code == ___
+
+
+def test_delete_missing_note_is_404(client):
+    assert client.___("/notes/999").status_code == 404</pre>
+Gap 1: the success status. Gap 2: an empty body, as bytes (<code>response.content</code> is the raw body). Gap 3: what a get should give after the delete. Gap 4: the client method for a delete. Then break the endpoint on purpose (for example, remove the <code>del</code> line) and check the test goes red.
+<details class="rung"><summary>Solution</summary><div>
+<pre class="cmd">def test_delete_note(client):
+    created = client.post("/notes", json={"title": "Old", "body": "x"}).json()
+
+    response = client.delete(f"/notes/{created['id']}")
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert client.get(f"/notes/{created['id']}").status_code == 404
+
+
+def test_delete_missing_note_is_404(client):
+    assert client.delete("/notes/999").status_code == 404</pre>
+<p><code>b""</code> is an empty bytes value. I ran both tests against the chapter 6 endpoint: <code>8 passed</code> for the whole file.</p>
+</div></details></li>
+<li><strong>Your own:</strong> <a href="../guide.html#s6">step 6</a> asks for tests for your own project's endpoints, including the import fix and the clean-store fixture. Use the check at the end of that step.</li>
+</ol>
+
+<h2>11 · What goes wrong, and what it means</h2>
+<p>I produced each of these on purpose.</p>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td><code>ModuleNotFoundError: No module named 'app'</code> during collection</td><td>The project root is not on <code>sys.path</code>. Add <code>[tool.pytest.ini_options]</code> with <code>pythonpath = ["."]</code> to <code>pyproject.toml</code> (section 3). Quick workaround: <code>uv run python -m pytest</code>.</td></tr>
+<tr><td><code>fixture 'clinet' not found</code> followed by a list of available fixtures</td><td>A test parameter names a fixture that does not exist. Usually a typo; compare with the list printed under it. The list shows <code>client</code> only if <code>conftest.py</code> was found.</td></tr>
+<tr><td><code>fixture 'client' not found</code>, though you wrote it</td><td>The fixture is in a file pytest does not load. I moved <code>conftest.py</code> out of <code>tests/</code> and got this; the list no longer contained <code>client</code>. The file must be named exactly <code>conftest.py</code> and sit in <code>tests/</code> (or above it).</td></tr>
+<tr><td><code>NameError: name 'client' is not defined</code></td><td>You used <code>client</code> in the test but forgot to put it in the parameter list: <code>def test_a(client):</code>.</td></tr>
+<tr><td><code>collected 0 items</code>, or fewer than you expect</td><td>Naming. Check the file begins <code>test_</code> and the function begins <code>test_</code>. Run <code>uv run pytest --collect-only -q</code> to see what was found.</td></tr>
+<tr><td>A test passes alone and fails in the full run</td><td>A leak: shared state, usually the store. Reset it in a fixture (section 7).</td></tr>
+<tr><td><code>import file mismatch: imported module 'test_dup' has this __file__ attribute</code></td><td>Two test files share a name and <code>tests/</code> has no <code>__init__.py</code>. Rename one.</td></tr>
+<tr><td>Tests pass but you suspect they check nothing</td><td>Break the code on purpose and look for red (section 8).</td></tr>
+</table>
+<p class="side">Log anything that stops you for more than a few minutes in <code>walls.md</code>. The import wall is expected; log it anyway with the minutes it cost.</p>
+
+<h2>12 · Recall, with no notes</h2>
+<div class="q" data-answer="2"><p>1. Why does <code>test_list_starts_empty</code> pass alone but fail in the full run, with a module-level client?</p>
+<label>The client fixture was never created</label>
+<label>Pytest ignores the file name pattern</label>
+<label>Earlier tests left notes in store</label>
+<label>FastAPI resets its store each run</label>
+<div class="why">The dictionary is shared by every test in the process. Earlier tests added notes and nothing cleared them. A fixture that clears the store before each test cures it.</div></div>
+
+<div class="q" data-answer="0"><p>2. <code>uv run pytest</code> says <code>No module named 'app'</code>. What is the cause?</p>
+<label>The project root is missing from sys.path</label>
+<label>The app package was deleted by uv</label>
+<label>The tests folder lacks a README file</label>
+<label>The test function names are misspelt wrongly</label>
+<div class="why">pytest put <code>tests</code> and <code>.venv/bin</code> on <code>sys.path</code>, not the folder that contains <code>app</code>. Setting <code>pythonpath = ["."]</code> adds it.</div></div>
+
+<div class="q" data-answer="3"><p>3. In a fixture, what does the line <code>yield c</code> do?</p>
+<label>Stops the whole test run immediately</label>
+<label>Repeats the test one more time</label>
+<label>Deletes c once the file ends</label>
+<label>Hands c over, then resumes afterwards</label>
+<div class="why">The fixture pauses at <code>yield</code>, the test runs with the value, and pytest then resumes the fixture so the lines after the yield run as cleanup.</div></div>
+
+<div class="q" data-answer="1"><p>4. Which command runs only one test, named <code>test_health</code>, in <code>tests/test_notes.py</code>?</p>
+<label>pytest tests/test_notes.py --only test_health</label>
+<label>uv run pytest tests/test_notes.py::test_health</label>
+<label>uv run pytest tests/test_notes.py.test_health</label>
+<label>pytest tests/test_notes.py -x test_health</label>
+<div class="why">File path, two colons, then the function name. <code>-k test_health</code> would also work by matching names; <code>-x</code> only stops at the first failure.</div></div>
+
+<div class="q" data-answer="1"><p>5. (Chapter 6) A route is <code>/notes/{note_id}</code> with <code>note_id: int</code>. A test calls <code>client.get("/notes/abc")</code>. Which status results?</p>
+<label>404 Not Found</label>
+<label>422 Unprocessable Entity</label>
+<label>500 Server Error</label>
+<label>200 with null</label>
+<div class="why">The text <code>abc</code> cannot become an integer, so FastAPI rejects the request before your function runs: 422. A 404 is for a valid id with no record.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>pytest's page <a href="https://docs.pytest.org/en/stable/explanation/pythonpath.html">import mechanisms and sys.path</a> describes the other import modes and why packages with <code>__init__.py</code> behave differently, and <a href="https://docs.pytest.org/en/stable/how-to/fixtures.html">how to use fixtures</a> covers fixture scopes and teardown. FastAPI's <a href="https://fastapi.tiangolo.com/tutorial/testing/">testing tutorial</a> shows the client in more detail.</p>
+<p class="side">Anything unclear? Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="c06-path-parameters-and-errors.html">← Chapter 6: path parameters and errors</a><a href="../guide.html#s6">Step 6 in the guide</a><a href="c08-docker-and-postgres.html">Chapter 8: Docker and Postgres →</a></nav>
+</main><script src="../../../assets/quiz.js"></script></body></html>

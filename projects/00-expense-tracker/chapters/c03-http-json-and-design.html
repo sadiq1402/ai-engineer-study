@@ -1,0 +1,237 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter 3: HTTP, JSON and the one-page design</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0 · Chapter 3 · Before step 2</div>
+<h1>HTTP, JSON, and how to write a one-page design</h1>
+<p class="lede">A backend is a program that answers requests sent over HTTP, mostly in JSON. Before you decide anything about your own system you need to know what a request and a response contain, what the numbers in a response mean, and how data is written in JSON. Then comes a different skill: writing a short design that records <em>decisions</em> with reasons. This chapter teaches both, using a tiny notes API for every example. It ends with a task: you write your own design for <a href="../guide.html#s2">step 2</a>, then compare it with mine.</p>
+
+<div class="box win"><strong>Your win:</strong> you can read a raw request and response, pick the right status code for a situation, convert between JSON and Python, name resources in REST style, and explain five design ideas well enough to decide them for your own project. About 75 minutes.</div>
+
+<div class="box"><strong>Checked 19 Dec 2026.</strong> The curl outputs below came from a real notes server I wrote for this chapter (FastAPI 0.168.3, Pydantic 2.14.4, uvicorn, Python 3.14.8, uv 0.13.10) and curl 8.23.0 on Linux. The JSON cell was run with Python 3.14.8. Status-code and method definitions are quoted from <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110 (HTTP Semantics)</a>, which I downloaded and read. I did not run the design table as code: it is a set of decisions, not a program. My notes server is not part of your course; you build yours in later chapters.</div>
+
+<h2>1 · What HTTP is</h2>
+<p><strong>HTTP</strong> is the set of rules a client and a server follow to talk. The <strong>client</strong> is the program asking (a browser, <code>curl</code>, your own code). The <strong>server</strong> is the program answering (your backend). One exchange is always a <strong>request</strong> followed by a <strong>response</strong>.</p>
+<table>
+<tr><th></th><th>Parts</th></tr>
+<tr><td><strong>Request</strong></td><td>a <strong>method</strong> (what to do: <code>GET</code>, <code>POST</code>, ...), a <strong>path</strong> (which thing: <code>/notes</code>), <strong>headers</strong> (labelled extra information), and an optional <strong>body</strong> (the data being sent).</td></tr>
+<tr><td><strong>Response</strong></td><td>a <strong>status code</strong> (a number saying how it went), headers, and a body.</td></tr>
+</table>
+<p>This is a real request my terminal sent, shown by <code>curl -v</code> (lines starting <code>&gt;</code> are sent, lines starting <code>&lt;</code> are received):</p>
+<pre class="cmd">&gt; POST /notes HTTP/1.1
+&gt; Host: 127.0.0.1:8765
+&gt; content-type: application/json
+&gt; authorization: Bearer secret123
+&gt; Content-Length: 34
+&gt;
+&lt; HTTP/1.1 201 Created
+&lt; content-length: 41
+&lt; content-type: application/json
+&lt;
+{"id":2,"title":"Milk","body":"buy milk"}</pre>
+<p>Read it top to bottom: method <code>POST</code>, path <code>/notes</code>, three headers, a blank line, then the body (not shown by the <code>&gt;</code> lines, but its length, 34 bytes, is in <code>Content-Length</code>). The reply starts with status <code>201 Created</code>, has headers, a blank line, and a body of 41 bytes.</p>
+
+<h2>2 · curl: sending requests from the terminal</h2>
+<p><code>curl</code> is a command that sends one HTTP request and prints what comes back. You will use it to test every endpoint you build.</p>
+<table>
+<tr><th>Flag</th><th>Meaning</th></tr>
+<tr><td><code>-s</code></td><td>Silent: hide the progress meter. Without it curl prints a table of speeds on the error stream that clutters the output.</td></tr>
+<tr><td><code>-i</code></td><td>Include the response status line and headers in the output, not just the body.</td></tr>
+<tr><td><code>-X METHOD</code></td><td>Choose the method, for example <code>-X POST</code> or <code>-X DELETE</code>. Plain curl uses <code>GET</code>.</td></tr>
+<tr><td><code>-H "name: value"</code></td><td>Add a request header. Repeat the flag for more headers.</td></tr>
+<tr><td><code>-d 'data'</code></td><td>Send <code>data</code> as the body. It also switches the method to POST unless you set one.</td></tr>
+</table>
+<p>A GET with <code>-s -i</code>:</p>
+<pre class="cmd">curl -s -i http://127.0.0.1:8765/health
+<span class="exp"># HTTP/1.1 200 OK
+# date: Sat, 19 Dec 2026 05:01:43 GMT
+# server: uvicorn
+# content-length: 15
+# content-type: application/json
+#
+# {"status":"ok"}</span></pre>
+<p>A POST that creates a note. The single quotes keep the shell from touching the JSON:</p>
+<pre class="cmd">curl -s -i -X POST -H "content-type: application/json" -H "authorization: Bearer secret123" -d '{"title":"Milk","body":"buy milk"}' http://127.0.0.1:8765/notes
+<span class="exp"># HTTP/1.1 201 Created
+# ...
+# {"id":1,"title":"Milk","body":"buy milk"}</span></pre>
+<p>If you forget the <code>content-type</code> header, curl sends the body as <code>application/x-www-form-urlencoded</code> (a different format) and my server answered <code>422 Unprocessable Entity</code>. If the server is not running, curl prints nothing with <code>-s</code> and exits with code 7 (I checked on a closed port).</p>
+
+<h2>3 · Status codes</h2>
+<p>The first digit is the <em>family</em>. RFC 9110 section 15 defines them as <a href="https://www.rfc-editor.org/rfc/rfc9110.html#name-status-codes">Informational 1xx, Successful 2xx, Redirection 3xx, Client Error 4xx, Server Error 5xx</a>. For an API you live in three of them: <strong>2xx</strong> "it worked", <strong>4xx</strong> "the client's request is wrong, do not repeat it unchanged", <strong>5xx</strong> "the server failed".</p>
+<table>
+<tr><th>Code</th><th>Use it when</th><th>Seen from my server</th></tr>
+<tr><td><code>200 OK</code></td><td>A request succeeded and the response has a body: a read, or an update.</td><td><code>GET /health</code></td></tr>
+<tr><td><code>201 Created</code></td><td>A new resource was created. RFC 9110 section 15.3.2.</td><td><code>POST /notes</code></td></tr>
+<tr><td><code>204 No Content</code></td><td>Success and there is nothing to send back, typically after a delete. The response has no body.</td><td><code>DELETE /notes/1</code></td></tr>
+<tr><td><code>400 Bad Request</code></td><td>The request is malformed in a way the server cannot parse at all.</td><td>(my framework used 422 instead, see below)</td></tr>
+<tr><td><code>401 Unauthorized</code></td><td>"Lacks valid authentication credentials" (section 15.5.2): no key, or a wrong one. Despite the name it means <em>not authenticated</em>.</td><td>POST with no <code>authorization</code> header</td></tr>
+<tr><td><code>404 Not Found</code></td><td>No resource at that path, such as a note id that does not exist.</td><td><code>GET /notes/99</code></td></tr>
+<tr><td><code>409 Conflict</code></td><td>"Conflict with the current state of the target resource" (section 15.5.10): for example the same idempotency key arriving twice.</td><td>Second POST with the same key</td></tr>
+<tr><td><code>422 Unprocessable Content</code></td><td>The body is well-formed JSON but cannot be processed, for example a required field is missing (section 15.5.21).</td><td>POST with no <code>body</code> field</td></tr>
+<tr><td><code>500 Internal Server Error</code></td><td>Your code crashed. Never send it on purpose.</td><td>A route that divides by zero</td></tr>
+</table>
+<p>Real outputs, trimmed to the first line and body:</p>
+<pre class="cmd">404:  {"detail":"note not found"}
+401:  {"detail":"missing or wrong key"}
+409:  {"detail":"duplicate"}
+422:  {"detail":[{"type":"missing","loc":["body","body"],"msg":"Field required","input":{"title":"Milk"}}]}
+500:  Internal Server Error</pre>
+<p>Two honest notes. First, FastAPI answered <strong>422</strong>, not 400, even for broken JSON like <code>{"title": }</code> (<code>"type":"json_invalid"</code>). Other frameworks use 400 there; the families matter more than the exact member. Second, RFC 9110 says a 401 response <em>MUST</em> carry a <code>WWW-Authenticate</code> header; my quick demo did not send one. For a one-user API key this is common, but you now know the rule exists. Also: a <code>PUT</code> to <code>/health</code> gave <code>405 Method Not Allowed</code> with an <code>allow: GET</code> header, which tells the client what <em>is</em> allowed.</p>
+
+<h2>4 · Two headers you will use</h2>
+<table>
+<tr><th>Header</th><th>Meaning</th></tr>
+<tr><td><code>content-type</code></td><td>Names the format of the body. <code>application/json</code> means "this body is JSON". Both requests and responses carry it. Header names are not case-sensitive.</td></tr>
+<tr><td><code>authorization</code></td><td>Carries credentials. A common shape is <code>authorization: Bearer &lt;key&gt;</code>: the word <code>Bearer</code>, a space, then the secret.</td></tr>
+</table>
+
+<h2>5 · JSON and how it maps to Python</h2>
+<p><strong>JSON</strong> is a text format for data. It has six kinds of value. Keys must be strings in <em>double</em> quotes, and no trailing commas are allowed.</p>
+<table>
+<tr><th>JSON</th><th>Python</th><th>Example</th></tr>
+<tr><td>object <code>{...}</code></td><td><code>dict</code></td><td><code>{"title": "Milk"}</code></td></tr>
+<tr><td>array <code>[...]</code></td><td><code>list</code></td><td><code>["home", "shop"]</code></td></tr>
+<tr><td>string</td><td><code>str</code></td><td><code>"Milk"</code></td></tr>
+<tr><td>number without a dot</td><td><code>int</code></td><td><code>3</code></td></tr>
+<tr><td>number with a dot</td><td><code>float</code></td><td><code>2.5</code></td></tr>
+<tr><td><code>true</code> / <code>false</code></td><td><code>True</code> / <code>False</code></td><td>lower-case in JSON</td></tr>
+<tr><td><code>null</code></td><td><code>None</code></td><td>"no value"</td></tr>
+</table>
+<p>Python's <code>json</code> module does the conversion: <code>json.loads(text)</code> turns JSON text into Python values ("load string"), and <code>json.dumps(value)</code> turns values into JSON text ("dump string"). Run it, change things, and break it on purpose:</p>
+<div class="py box" data-py><textarea>import json
+
+raw = '{"title": "Milk", "pages": 3, "price": 2.5, "done": false, "tags": ["home", "shop"], "owner": null}'
+d = json.loads(raw)
+print(d)
+print(type(d["pages"]), type(d["price"]), type(d["done"]), d["owner"])
+print(json.dumps(d))
+print(json.dumps({"ok": True, "n": None}, indent=2))
+
+for bad in ["{'a': 1}", '{"a": 1,}']:
+    try:
+        json.loads(bad)
+    except json.JSONDecodeError as e:
+        print(e)</textarea></div>
+<p>My run printed <code>{'title': 'Milk', 'pages': 3, ..., 'owner': None}</code>, then <code>&lt;class 'int'&gt; &lt;class 'float'&gt; &lt;class 'bool'&gt; None</code>, the JSON text with <code>false</code> and <code>null</code>, and these two errors: <code>Expecting property name enclosed in double quotes: line 1 column 2 (char 1)</code> and <code>Illegal trailing comma before end of object: line 1 column 8 (char 7)</code>. Two more facts I checked: <code>json.dumps({1: "x"})</code> gives <code>{"1": "x"}</code> (keys become strings), and a Python <code>set</code> cannot be written: <code>TypeError: Object of type set is not JSON serializable</code>. The format is defined in <a href="https://www.rfc-editor.org/rfc/rfc8259">RFC 8259</a>; <a href="https://www.json.org/json-en.html">json.org</a> has the syntax diagrams.</p>
+
+<h2>6 · REST naming, safe and idempotent</h2>
+<p><strong>REST</strong> here means a naming habit: the path names a <em>thing</em> (a <strong>resource</strong>), and the method says the action. Use plural nouns, never verbs in the path.</p>
+<table>
+<tr><th>Request</th><th>Meaning</th></tr>
+<tr><td><code>POST /notes</code></td><td>Create a note.</td></tr>
+<tr><td><code>GET /notes</code></td><td>List notes.</td></tr>
+<tr><td><code>GET /notes/7</code></td><td>Read note 7.</td></tr>
+<tr><td><code>PUT /notes/7</code></td><td>Replace note 7.</td></tr>
+<tr><td><code>DELETE /notes/7</code></td><td>Delete note 7.</td></tr>
+</table>
+<p>Avoid <code>/createNote</code> or <code>/getNotes</code>: the method already says it. Two properties of methods matter for design, both defined in RFC 9110:</p>
+<ul>
+<li><strong>Safe</strong> (section 9.2.1): methods whose "defined semantics are essentially read-only", so the client does not expect a state change. <code>GET</code> is safe.</li>
+<li><strong>Idempotent</strong> (section 9.2.2): "the intended effect on the server of multiple identical requests with that method is the same as the effect for a single such request". The RFC lists <code>PUT</code>, <code>DELETE</code> and the safe methods as idempotent. <code>POST</code> is <em>not</em>. Sending <code>POST /notes</code> twice may create two notes; sending <code>DELETE /notes/7</code> twice leaves the same end state, no note 7. The RFC adds that idempotency lets a client safely repeat a request after a connection failure.</li>
+</ul>
+
+<h2>7 · How to write a one-page design</h2>
+<p>A <strong>design</strong> is a short document written <em>before</em> you build, recording the choices that are expensive to change later. It is not a diagram and not a plan of tasks. Its value is in the reasons: in a month you will not remember why you chose something, and an interviewer will ask. The format is one table, one row per decision:</p>
+<pre class="cmd">| Decision | My choice | Why | Rejected alternative and why |</pre>
+<p>Rules for a good row:</p>
+<ul>
+<li><strong>Choice:</strong> one concrete sentence someone could build from. "Use a queue" is vague; "do the work inside the request" is a choice.</li>
+<li><strong>Why:</strong> a reason tied to <em>your</em> size and constraints (one user, one developer, five weeks), not a general virtue like "it is better".</li>
+<li><strong>Rejected alternative:</strong> a real option you considered, with the cost that made you say no. If you cannot name one, you have not decided; you have just picked the first thing you thought of.</li>
+<li>Below the table, list <strong>open questions</strong>: things you could not yet answer. That is honest and useful.</li>
+</ul>
+<p>Five ideas come up in almost every backend that takes in data. Learn them here with the notes API; then decide them for your own project in step 2. I will not tell you what to choose for yours.</p>
+
+<h3>Idea 1 · Input sources and their trade-offs</h3>
+<p>Data reaches a system in one of three ways. <strong>Push:</strong> an outside party sends each item to you the moment it exists (a web form posting a note to <code>POST /notes</code>, or a mail service forwarding an email to your URL). You get fresh data, but you must be reachable and you must handle what arrives. <strong>Pull:</strong> your program goes and fetches data on a schedule (reading an inbox every five minutes). You control the pace, but data is late and you must store where you stopped. <strong>File import:</strong> a person uploads a batch (a file of notes exported from another app). Simple and complete, but arrives in bulk, in a format you must parse, and often overlaps with data you already have. Each source brings different failure modes, so building one first is a decision with consequences.</p>
+
+<h3>Idea 2 · Idempotency and idempotency keys</h3>
+<p>The same input can reach you twice: a user double-clicks, a client retries after a timeout, a file import overlaps with earlier posts. If creating twice means two notes, you have a bug. An <strong>idempotency key</strong> is a value that identifies one logical request or item, so the server can recognise "I already handled this". Two common forms: the client invents a unique string and sends it in a header such as <code>idempotency-key</code> (a widespread convention, not defined in RFC 9110), or you pick a field of the data that is unique by nature (a message id in a forwarded email). The server stores the key, ideally with a uniqueness rule in the database, and on a repeat does something deliberate: return <code>409 Conflict</code>, or return the original result again. In my demo server the second POST with key <code>k1</code> returned <code>409</code>. "Deliberate" is the point; silently creating a second row is the bug.</p>
+
+<h3>Idea 3 · Work inside the request, or a background worker</h3>
+<p>When a request arrives, the client <em>waits</em> for the response. If the work takes a few milliseconds (one insert into a database), do it inside the request: simplest, and the client learns the result at once. If the work takes seconds or minutes (summarising a note with a language model, sending an email), or must survive a server restart, put a job on a queue, answer quickly with <code>202 Accepted</code> (RFC 9110 section 15.3.3, "accepted for processing" but not complete), and let a separate <strong>worker</strong> program finish it. A worker adds moving parts: a queue, retries, a way to report status. The design question is whether the extra parts are worth it at your size, and what <em>measurable</em> change would make them worth it.</p>
+
+<h3>Idea 4 · Rule-based or model-based classification</h3>
+<p>Classifying means giving an item a label, such as tagging a note <code>task</code> or <code>idea</code>. A <strong>rule-based</strong> classifier is code you write: "if the title starts with <code>todo</code>, the tag is <code>task</code>". It is free, instant, predictable and easy to test, but you must write a rule for every case and it misses wording you did not foresee. A <strong>model-based</strong> classifier asks a trained model (for example a language model through an API) to choose the label. It copes with varied wording, but costs money per call, adds seconds of delay, can change its answer between runs, and needs examples to check it is right. A sound habit is to start with rules, record where they fail, and add a model only for what the rules cannot do.</p>
+
+<h3>Idea 5 · API-key authentication and where a secret may live</h3>
+<p><strong>Authentication</strong> answers "who is calling?". The simplest scheme for a one-user service is an <strong>API key</strong>: a long random string only you and the server know. The client sends it with each request, here as <code>authorization: Bearer &lt;key&gt;</code>, and the server compares it with its own copy and answers <code>401</code> on a mismatch. A key is a <strong>secret</strong>: anyone holding it is you. So it may live in an <strong>environment variable</strong> (a named value set outside your code, read in Python with <code>os.environ["NOTES_API_KEY"]</code>) or a local file such as <code>.env</code> that git ignores. It must <strong>never</strong> be written in a source file and never committed, because git history is permanent and anyone with the repository can read it. Check this yourself: the <code>.gitignore</code> that <code>uv init</code> wrote on my machine lists <code>.venv</code> and build folders but <em>not</em> <code>.env</code>, so you must add that line before you create the file.</p>
+
+<h2>8 · A fully worked design: the notes API</h2>
+<p>Context for this design: one user, one developer, a few notes a day, built in five weeks. Notes arrive by web form, by email forward, or from a file import. A different project with different constraints could reasonably choose differently; compare the <em>reasoning</em>, not the answers.</p>
+<table>
+<tr><th>Decision</th><th>My choice</th><th>Why</th><th>Rejected alternative and why</th></tr>
+<tr><td>1. Input source</td><td>Web form posting to <code>POST /notes</code> first (push).</td><td>One request creates one note and I get the result at once. I can test it with curl today.</td><td>Email forward: needs a mail service and parsing of messy email text before I have a working API. File import: later, once single notes work.</td></tr>
+<tr><td>2. Duplicates</td><td>Client sends an <code>idempotency-key</code> header; the server stores it with a database uniqueness rule; a repeat gets <code>409</code>.</td><td>Double-clicks and retries are certain with a web form. A stored key makes the second request harmless.</td><td>Compare title and body to detect duplicates: two genuine notes can share a title like "Milk", so real notes would be refused.</td></tr>
+<tr><td>3. Where work runs</td><td>Inside the request; no worker.</td><td>Creating a note is one database insert, milliseconds. A worker needs a queue and retries I do not need yet.</td><td>Background worker now: extra moving parts for no measurable benefit. I will add one if a step (such as summarising) takes over a few seconds.</td></tr>
+<tr><td>4. Tagging</td><td>Rule-based: title starting <code>todo</code> gets tag <code>task</code>; otherwise <code>note</code>.</td><td>Free, instant and testable with a handful of cases. I have no examples yet to judge a model against.</td><td>Language-model tagging: cost per note, seconds of delay, answers that can vary, and nothing to measure it by.</td></tr>
+<tr><td>5. Auth</td><td>One API key in the environment variable <code>NOTES_API_KEY</code>, sent as <code>authorization: Bearer &lt;key&gt;</code>; <code>.env</code> listed in <code>.gitignore</code>.</td><td>One user means one key is enough. Keeping it in the environment keeps it out of the code and out of git.</td><td>Key written as a constant in <code>main.py</code>: it would be committed and readable in history forever. Full user accounts with passwords: far more work than one user needs.</td></tr>
+</table>
+<p><strong>Open questions:</strong> what should the second POST return, the old note or <code>409</code>? How long are idempotency keys kept? Do I ever need a second user?</p>
+<p>Check my table against the rules in section 7: every choice is concrete, every reason mentions my size, every rejected option has a real cost. That is the standard your own table must meet.</p>
+
+<h2>9 · Your turn: faded task</h2>
+<ol>
+<li><strong>Completed example:</strong> the table above.</li>
+<li><strong>Half-completed:</strong> for the notes API, a new need arrives: "a note may be deleted". Fill the gaps, then open the solution.
+<pre>| Decision | My choice | Why | Rejected alternative and why |
+| Delete method | ____ /notes/{id} | It is idempotent, so a retry is safe | POST /notes/delete: a verb in the path |
+| Success status | ____ | Nothing to send back | 200 with an empty body |
+| Unknown id | ____ | No such resource | 400 |</pre>
+<details class="rung"><summary>Solution</summary><div>
+<p>The method is <code>DELETE</code> (idempotent, RFC 9110 section 9.2.2). Success is <code>204 No Content</code>. An unknown id is <code>404 Not Found</code>. A second <code>DELETE</code> of the same id also gives 404 in many designs; the end state is the same, which is what idempotent means.</p>
+</div></details></li>
+<li><strong>Try first, then compare:</strong> in <a href="../guide.html#s2">step 2 of your guide</a> you write the same kind of table for your own project: five rows, your choices, your reasons, your rejected alternatives. <strong>Write it before you look at mine again.</strong> Struggling to decide is the learning: it is how you find out what you do not yet understand. When done, compare row by row: Is each choice concrete? Does each reason mention your constraints? Is each rejected option a real one? Fix your table, then bring it to your teacher to defend.</li>
+</ol>
+
+<h2>10 · What goes wrong, and what it means</h2>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td><code>422</code> with <code>"type":"missing"</code> and <code>"loc":["body","body"]</code></td><td>A required field is missing from your JSON. <code>loc</code> says where: in the body, field <code>body</code>.</td></tr>
+<tr><td><code>422</code> with <code>"type":"json_invalid"</code></td><td>Your JSON text is broken (missing value, trailing comma, single quotes). Fix the quotes in your curl command.</td></tr>
+<tr><td><code>422</code> although the JSON looks right</td><td>You forgot <code>-H "content-type: application/json"</code>, so the server did not treat the body as JSON.</td></tr>
+<tr><td><code>401 {"detail":"missing or wrong key"}</code></td><td>The <code>authorization</code> header is absent or the key differs. Check spelling and the word <code>Bearer</code>.</td></tr>
+<tr><td><code>405 Method Not Allowed</code></td><td>The path exists, but not for that method. Read the <code>allow</code> header.</td></tr>
+<tr><td>curl prints nothing, exit code 7</td><td>Nothing is listening at that address: the server is not running, or the port is wrong.</td></tr>
+<tr><td><code>json.JSONDecodeError: Expecting property name enclosed in double quotes</code></td><td>JSON needs double quotes. <code>{'a': 1}</code> is a Python dict, not JSON.</td></tr>
+</table>
+
+<h2>11 · Recall, with no notes</h2>
+<div class="q" data-answer="2"><p>1. A client sends valid JSON to <code>POST /notes</code>, but the required <code>body</code> field is missing. Which response fits best?</p>
+<label>200 with an error inside</label>
+<label>500 because the server broke</label>
+<label>422, the content is invalid</label>
+<label>204 with nothing to return</label>
+<div class="why">The request is well-formed but cannot be processed, which is exactly 422 (RFC 9110 section 15.5.21). A 2xx would tell the client it worked, and 500 would blame your server for the client's mistake.</div></div>
+
+<div class="q" data-answer="3"><p>2. Which request is NOT idempotent according to RFC 9110?</p>
+<label>GET of one note</label>
+<label>PUT of one note</label>
+<label>DELETE of one note</label>
+<label>POST creating one note</label>
+<div class="why">Safe methods, PUT and DELETE are idempotent: repeating them has the same effect as one request. Repeating a POST may create two notes, which is why duplicate protection needs an idempotency key.</div></div>
+
+<div class="q" data-answer="0"><p>3. Where may your API key live?</p>
+<label>In an environment variable</label>
+<label>Committed in a constant</label>
+<label>In the README file</label>
+<label>In the URL path</label>
+<div class="why">An environment variable (or an ignored <code>.env</code> file) keeps the secret out of the code and out of git history. Anything committed stays readable in history even if you delete it later.</div></div>
+
+<div class="q" data-answer="1"><p>4. After <code>json.loads</code>, JSON <code>false</code> and <code>null</code> become which Python values?</p>
+<label>0 and empty</label>
+<label>False and None</label>
+<label>False and NULL</label>
+<label>'no' and 'none'</label>
+<div class="why">JSON <code>false</code> maps to <code>False</code> and <code>null</code> maps to <code>None</code>. Python has no <code>NULL</code>, and the conversion never produces strings for them.</div></div>
+
+<div class="q" data-answer="2"><p>5. Looking back at chapter 2: what does a route registry like <code>routes = {}</code> store?</p>
+<label>Notes mapped to titles</label>
+<label>Functions mapped to results</label>
+<label>Paths mapped to functions</label>
+<label>Modules mapped to folders</label>
+<div class="why">The decorator stores each function under its path, so a request for that path can look the function up and call it. FastAPI's <code>@app.get(...)</code> does the same job in its own table.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>MDN's <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status">HTTP response status codes</a> and <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview">Overview of HTTP</a> pages repeat this material with more codes. RFC 9110 is the full reference.</p>
+<nav class="foot"><a href="c02-python-modules-types-decorators.html">← Chapter 2: modules, types, decorators</a><a href="../guide.html#s2">Guide step 2 →</a></nav>
+</main><script src="../../../assets/quiz.js"></script><script src="../../../assets/pyrunner.js"></script></body></html>

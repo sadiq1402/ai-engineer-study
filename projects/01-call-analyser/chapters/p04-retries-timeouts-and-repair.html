@@ -1,0 +1,465 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter P4: retries, timeouts and repair</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 1 · Chapter 4 · Before step 6</div>
+<h1>Retries, timeouts and repair</h1>
+<p class="lede">The analyser of <a href="p03-structured-output-and-validation.html">chapter 3</a> gives up at the first problem. Some problems go away if you try again. Others never will, and trying again only costs time and money. This chapter teaches which is which, what the library already does for you, how to fix a bad reply, and how to stop after a fixed number of tries with a failure that has a name. The example is still the support-ticket analyser. Then do <a href="../guide.html#q6">step 6</a>.</p>
+
+<div class="box win"><strong>Your win:</strong> an <code>analyse</code> that survives a slow, rate-limited or invalid reply, gives up after a capped number of attempts with a named failure, and tests that prove it without a key or a network. About 60 minutes of reading, then your build.</div>
+
+<div class="box"><strong>Checked 22 Dec 2026.</strong> Python 3.12.16, uv 0.13.10, <code>anthropic</code> 2.24.0, <code>pydantic</code> 2.14.4, <code>pytest</code> 9.2.0. Every listing ran. Retry and timeout defaults were read from the installed SDK's source (<code>_constants.py</code> and <code>_base_client.py</code>) and compared with the official <a href="https://platform.claude.com/docs/en/api/errors">errors page</a>. <strong>I had no API key and never called the live API.</strong> The tests use fake objects. The other outputs come from a small local stub server that answers in the shape of the documented Messages API, so the replies and failures in them are ones I scripted. The one in-browser cell was run with ordinary Python, not in a browser.</div>
+
+<h2>1 · Which failures are worth another try</h2>
+<p>A failure is worth retrying when <strong>the same request could succeed a moment later</strong>. A <strong>retry</strong> is sending it again. Status numbers are the HTTP codes you met in <a href="p01-calling-an-llm-api.html">chapter 1</a>.</p>
+<table>
+<tr><th>Failure</th><th>Try again?</th><th>Who handles it here</th></tr>
+<tr><td>429, too many requests</td><td>Yes, after waiting</td><td>The SDK</td></tr>
+<tr><td>500 and above, including 529 overloaded</td><td>Yes, after waiting</td><td>The SDK</td></tr>
+<tr><td>Connection failed, or the reply was too slow (timeout)</td><td>Yes</td><td>The SDK</td></tr>
+<tr><td>400 bad request, 401 bad key, 404 wrong model name</td><td><strong>No.</strong> The request itself is wrong.</td><td>Nobody: let the program stop</td></tr>
+<tr><td>Refusal (<code>stop_reason</code> is <code>refusal</code>)</td><td><strong>No.</strong> The same input is likely to be refused again.</td><td>Your code: report it</td></tr>
+<tr><td>Cut off (<code>max_tokens</code>)</td><td>Only with a <strong>bigger limit</strong></td><td>Your code</td></tr>
+<tr><td>Reply does not match the schema</td><td>Once, <strong>telling the model what was wrong</strong></td><td>Your code</td></tr>
+</table>
+<p>One kind of 429 is different. If you reach your account's monthly spend cap, the calls keep failing until access returns, so waiting does not help [<a href="https://platform.claude.com/docs/en/api/errors">source</a>]. A spend limit you set yourself arrives as a 400.</p>
+
+<h2>2 · What the SDK already retries</h2>
+<p>You do not need a retry loop for network trouble. By default the library sends a failed request up to <strong>2 more times</strong> (3 in all) for connection errors, timeouts, and statuses 408, 409, 429 and 500 and above. If the response carries an <code>x-should-retry</code> header, the library obeys it instead [<a href="https://platform.claude.com/docs/en/api/errors#retries">source</a>]. A <code>retry-after</code> header says how many seconds to wait, and the library waits that long. With <code>retry-after: 5</code> from the stub, one 429 followed by a good reply took 5.0 seconds in all and raised nothing.</p>
+<p>You set the count when you create the client: <code>anthropic.Anthropic(max_retries=2)</code>. <code>0</code> turns retries off. A <strong>client</strong> is the object you call <code>messages.create</code> on.</p>
+<p><strong>Do not stack retries.</strong> If you wrap a loop of your own around a client that also retries, the counts multiply. Three tries of yours, each with the library's three, against a stub that always answers 529:</p>
+<pre class="cmd">for attempt in range(3):
+    try:
+        client.messages.create(...)
+    except anthropic.APIStatusError as e:
+        print("attempt", attempt + 1, type(e).__name__, e.status_code)
+<span class="exp"># attempt 1 OverloadedError 529
+# attempt 2 OverloadedError 529
+# attempt 3 OverloadedError 529
+# the stub counted 9 requests, not 3</span></pre>
+<p>So give each kind of failure <strong>one owner</strong>: the library retries network trouble, and your loop retries only bad <em>replies</em>, which the library cannot see because a bad reply is a successful HTTP response.</p>
+
+<h2>3 · Timeouts</h2>
+<p>A <strong>timeout</strong> is how long you are prepared to wait before giving up. The library's default is 10 minutes (5 seconds to open the connection), far too long for a small job. Set your own, in seconds: <code>anthropic.Anthropic(timeout=30.0)</code>. A timeout raises <code>anthropic.APITimeoutError</code>, after the library's retries. To see it, <code>slow_demo.py</code> waits only 1 second and retries once, against a stub that takes 5 seconds:</p>
+<pre class="cmd">import time
+
+import anthropic
+
+client = anthropic.Anthropic(timeout=1.0, max_retries=1)
+
+start = time.perf_counter()
+try:
+    client.messages.create(
+        model="claude-haiku-5-5",
+        max_tokens=4000,
+        messages=[{"role": "user", "content": "Subject: Crash\nThe app closes when I open it."}],
+    )
+    print("got a reply")
+except anthropic.APIError as e:
+    print(type(e).__name__, "-", e)
+print(f"after {time.perf_counter() - start:.1f} seconds")</pre>
+<p>Run with <code>ANTHROPIC_LOG=info</code> in front, which makes the library report what it does:</p>
+<pre class="cmd">ANTHROPIC_LOG=info uv run python slow_demo.py
+<span class="exp"># [... INFO] Retrying request to /v1/messages in 0.407929 seconds
+# APITimeoutError - Request to 127.0.0.1:8761 timed out after 1s
+# after 2.4 seconds</span></pre>
+<p>Two things to notice. The total, 2.4 seconds, is two tries of 1 second plus the pause between them. And the limit applies to <strong>each wait for data</strong>, not to the whole call: when the stub sent its reply in six pieces half a second apart, the same script printed <code>got a reply</code> after <code>3.0 seconds</code>.</p>
+<p>So work out your worst case. With 2 attempts of your own, 3 library tries each and 30 seconds per try, one ticket can take 180 seconds plus the pauses.</p>
+
+<h2>4 · Backoff and jitter</h2>
+<p>Retrying at once usually fails again, because the server has had no time to recover. <strong>Exponential backoff</strong> doubles the pause after each failure: 0.5 seconds, then 1, then 2, up to a ceiling. <strong>Jitter</strong> is a small random change to each pause. Without it, a thousand programs that failed at the same moment would all come back at the same moment and knock the server over again.</p>
+<p>This is the rule the installed library uses when there is no <code>retry-after</code> header. Run it twice and compare the numbers. <code>**</code> means "to the power of", and <code>random.random()</code> gives a number from 0 up to 1.</p>
+<div class="py box" data-py><textarea>import random
+
+
+def backoff_delay(retry_number, first=0.5, longest=8.0):
+    delay = min(first * 2 ** retry_number, longest)
+    return delay * (1 - 0.25 * random.random())  # jitter: up to a quarter shorter
+
+
+for retry_number in range(6):
+    print(retry_number, round(backoff_delay(retry_number), 2))</textarea></div>
+<p class="side">You will not call this function in the analyser. It is here so that "the SDK backs off" is something you can see.</p>
+
+<h2>5 · Bad replies: repair, raise the limit, or stop</h2>
+<p><strong>Repair</strong> means sending the conversation again with two turns added: the model's bad reply (role <code>assistant</code>), then your complaint (role <code>user</code>) containing the validation error. The model has no memory between calls, so you must send back what it said:</p>
+<pre class="cmd">messages = messages + [
+    {"role": "assistant", "content": response.content},
+    {"role": "user", "content": f"That reply did not match the schema. {describe(e)}. Answer again."},
+]</pre>
+<p>Pass <code>response.content</code> back exactly as it arrived, thinking block included. <code>describe(e)</code> turns a <code>ValidationError</code> into one line such as <code>urgency: Input should be less than or equal to 5</code>, using <code>e.errors()</code>, a list with one dictionary per problem (<code>loc</code> is where, <code>msg</code> is what).</p>
+<p>A <strong>cut-off</strong> reply is different. Telling the model its JSON was broken does not give it more room. Send the <em>same</em> messages with a bigger <code>max_tokens</code>. The extra room costs nothing unless it is used.</p>
+<p>Both need a <strong>hard cap</strong>: a fixed largest number of attempts, here <code>MAX_ATTEMPTS = 2</code>. Without one, a ticket the model always gets wrong loops forever and bills you every time. With a cap of 2 there can be at most one repair. Each attempt that gets a reply is billed, so a repaired ticket costs more than two ordinary ones: the second request carries the first reply as extra input.</p>
+
+<h2>6 · A named failure</h2>
+<p>After the last attempt, your program needs to know <em>what</em> failed, so that it can count. Give the exception two facts:</p>
+<pre class="cmd">class AnalysisError(Exception):
+    def __init__(self, kind: str, attempts: int):
+        super().__init__(f"{kind} after {attempts} attempt(s)")
+        self.kind = kind
+        self.attempts = attempts</pre>
+<ul>
+<li><code>class AnalysisError(Exception)</code> makes a new kind of exception.</li>
+<li><code>__init__</code> runs when one is created. <code>self</code> is the new object.</li>
+<li><code>super().__init__(...)</code> hands the printable message to <code>Exception</code>.</li>
+<li><code>self.kind = kind</code> stores a value you can read later as <code>e.kind</code>.</li>
+</ul>
+<p>Network failures that survive the library's retries get names too. The <strong>order of the <code>except</code> lines matters</strong>: <code>APITimeoutError</code> is a more specific kind of <code>APIConnectionError</code>, and Python takes the first line that matches. Errors such as 400 and 401 are deliberately not caught. They would fail for every ticket, so the program should stop and show you.</p>
+
+<h2>7 · Worked example: the whole analyser</h2>
+<p>This replaces <code>analyser.py</code> from chapter 3, in the same <code>ticket-summariser</code> folder. New names: <code>TIMEOUT_SECONDS</code>, <code>SDK_RETRIES</code>, <code>MAX_ATTEMPTS</code>, <code>MAX_TOKENS_LIMIT</code>. <code>analyse</code> now also accepts a <code>client</code>, so a test can hand it a fake one, and a <code>system</code> prompt, which <a href="p05-prompt-versions-and-call-logging.html">chapter 5</a> uses. Leave both out and you get the real ones.</p>
+<pre class="cmd">from typing import Literal
+
+import anthropic
+from dotenv import load_dotenv
+from pydantic import BaseModel, Field, ValidationError
+
+load_dotenv()
+
+MODEL = "claude-haiku-5-5"
+MAX_TOKENS = 4000
+MAX_TOKENS_LIMIT = 16000
+MAX_ATTEMPTS = 2  # the first call, plus one repair or one bigger limit
+TIMEOUT_SECONDS = 30.0
+SDK_RETRIES = 2  # network failures, 429 and 5xx are retried here and nowhere else
+
+SYSTEM = (
+    "You triage customer support emails. "
+    "category is one of: billing, bug, account_access, feature_request, other. "
+    "urgency runs from 1 (can wait) to 5 (the customer cannot use the product at all)."
+)
+
+
+class TicketResult(BaseModel):
+    category: Literal["billing", "bug", "account_access", "feature_request", "other"]
+    urgency: int = Field(ge=1, le=5, description="1 can wait, 5 is an outage")
+    summary: str = Field(description="One sentence")
+
+
+class AnalysisError(Exception):
+    def __init__(self, kind: str, attempts: int):
+        super().__init__(f"{kind} after {attempts} attempt(s)")
+        self.kind = kind
+        self.attempts = attempts
+
+
+client = anthropic.Anthropic(timeout=TIMEOUT_SECONDS, max_retries=SDK_RETRIES)
+FORMAT = {"type": "json_schema", "schema": anthropic.transform_schema(TicketResult)}
+
+
+def describe(error: ValidationError) -&gt; str:
+    problems = []
+    for problem in error.errors():
+        field = ".".join(str(part) for part in problem["loc"]) or "reply"
+        problems.append(f"{field}: {problem['msg']}")
+    return "; ".join(problems)
+
+
+def send(client, system, messages, max_tokens, attempt):
+    try:
+        return client.messages.create(
+            model=MODEL,
+            max_tokens=max_tokens,
+            system=system,
+            messages=messages,
+            output_config={"format": FORMAT},
+        )
+    except anthropic.APITimeoutError as e:  # keep first: it is a kind of APIConnectionError
+        raise AnalysisError("timeout", attempt) from e
+    except anthropic.APIConnectionError as e:
+        raise AnalysisError("no_connection", attempt) from e
+    except anthropic.RateLimitError as e:
+        raise AnalysisError("rate_limited", attempt) from e
+    except anthropic.InternalServerError as e:  # 500 and above, 529 overloaded included
+        raise AnalysisError("server_error", attempt) from e
+
+
+def analyse(ticket: str, client=client, system: str = SYSTEM) -&gt; TicketResult:
+    messages = [{"role": "user", "content": ticket}]
+    max_tokens = MAX_TOKENS
+
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        response = send(client, system, messages, max_tokens, attempt)
+
+        if response.stop_reason == "max_tokens":
+            failure = "cut_off"
+            max_tokens = min(max_tokens * 2, MAX_TOKENS_LIMIT)
+            continue
+        if response.stop_reason == "refusal":
+            raise AnalysisError("refused", attempt)
+        if response.stop_reason != "end_turn":
+            raise AnalysisError("unexpected_stop", attempt)
+
+        reply = "".join(b.text for b in response.content if b.type == "text")
+        try:
+            return TicketResult.model_validate_json(reply)
+        except ValidationError as e:
+            failure = "invalid"
+            messages = messages + [
+                {"role": "assistant", "content": response.content},
+                {"role": "user", "content": f"That reply did not match the schema. {describe(e)}. Answer again."},
+            ]
+
+    raise AnalysisError(failure, MAX_ATTEMPTS)</pre>
+<p>Read the loop. <code>range(1, MAX_ATTEMPTS + 1)</code> counts 1, 2. <code>continue</code> jumps to the next attempt. <code>return</code> leaves at once with a good result. The last line runs only when every attempt was used up, and <code>failure</code> holds the name from the last one. Any <code>stop_reason</code> other than <code>end_turn</code> stops the function, including ones newer models add, such as <code>schema_enforcement_failed</code> [<a href="https://platform.claude.com/docs/en/api/errors">source</a>].</p>
+<p><code>run_analyser.py</code> counts failures by name with <code>Counter</code>:</p>
+<pre class="cmd">from collections import Counter
+
+from analyser import AnalysisError, analyse
+
+TICKETS = [
+    "Subject: Charged twice\nI was charged twice for my subscription this month. Please refund one payment.",
+    "Subject: Locked out\nMy password reset email never arrives and I cannot log in.",
+    "Subject: Idea\nCould you add a dark mode to the mobile app? Thanks!",
+]
+
+failures = Counter()
+for ticket in TICKETS:
+    try:
+        print(analyse(ticket).model_dump_json())
+    except AnalysisError as e:
+        failures[e.kind] += 1
+        print("FAILED:", e)
+
+print("failures:", dict(failures))</pre>
+<p>The stub was told: a good reply for ticket 1; urgency 9 and then a good reply for ticket 2; two cut-off replies for ticket 3.</p>
+<pre class="cmd">uv run python run_analyser.py
+<span class="exp"># {"category":"billing","urgency":3,"summary":"Customer was charged twice and wants a refund."}
+# {"category":"account_access","urgency":4,"summary":"Customer cannot log in because the reset email never arrives."}
+# FAILED: cut_off after 2 attempt(s)
+# failures: {'cut_off': 1}</span></pre>
+<p>What the stub received shows the repair and the bigger limit:</p>
+<pre class="cmd">request 1 retry-count=0 max_tokens=4000 roles=['user'] -&gt; good
+request 2 retry-count=0 max_tokens=4000 roles=['user'] -&gt; bad
+request 3 retry-count=0 max_tokens=4000 roles=['user', 'assistant', 'user'] -&gt; good
+   repair text: That reply did not match the schema. urgency: Input should be less than or equal to 5. Answer again.
+   assistant blocks sent back: ['thinking', 'text']
+request 4 retry-count=0 max_tokens=4000 roles=['user'] -&gt; cut
+request 5 retry-count=0 max_tokens=8000 roles=['user'] -&gt; cut</pre>
+<p><strong>Counting attempts.</strong> <code>attempts</code> counts <em>your</em> calls. The library's own retries are inside each call. To see how many it used, ask for the raw response:</p>
+<pre class="cmd">raw = client.messages.with_raw_response.create(...)
+print("SDK retries used:", raw.retries_taken)   <span class="exp"># 1, after one 529</span>
+response = raw.parse()                          <span class="exp"># the usual response object</span></pre>
+
+<h2>8 · Proving it with fakes</h2>
+<p>You cannot ask the real API to be rate-limited on demand. A <strong>fake</strong> is a stand-in that does what the test tells it. The <strong>fake client</strong> below has the one method <code>analyse</code> uses. You give it a list of replies; it hands them out one per call and remembers what it was asked. <code>*replies</code> collects any number of arguments. <code>SimpleNamespace(a=1)</code> makes an object with an attribute <code>a</code>. <code>pop(0)</code> removes and returns the first item. Save as <code>fakes.py</code>:</p>
+<pre class="cmd">from types import SimpleNamespace
+
+import anthropic
+import httpx2
+
+REQUEST = httpx2.Request("POST", "https://api.invalid/v1/messages")
+
+
+class FakeClient:
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.requests = []
+        self.messages = self  # so that fake.messages.create(...) works
+
+    def create(self, **request):
+        self.requests.append(request)
+        next_reply = self.replies.pop(0)
+        if isinstance(next_reply, Exception):
+            raise next_reply
+        return next_reply
+
+
+def reply(text, stop_reason="end_turn"):
+    block = SimpleNamespace(type="text", text=text)
+    return SimpleNamespace(stop_reason=stop_reason, content=[block])
+
+
+def rate_limited():
+    response = httpx2.Response(429, request=REQUEST)
+    return anthropic.RateLimitError("rate limited", response=response, body=None)
+
+
+def timed_out():
+    return anthropic.APITimeoutError(REQUEST)</pre>
+<p><code>pytest.raises(AnalysisError)</code> passes only if the block raises that exception, and <code>caught.value</code> is the exception object. Save as <code>test_analyser.py</code>:</p>
+<pre class="cmd">import pytest
+
+from analyser import AnalysisError, analyse
+from fakes import FakeClient, rate_limited, reply, timed_out
+
+GOOD = '{"category": "billing", "urgency": 3, "summary": "Charged twice."}'
+BAD = '{"category": "billing", "urgency": 9, "summary": "Charged twice."}'
+
+
+def failure_of(fake):
+    with pytest.raises(AnalysisError) as caught:
+        analyse("Subject: Charged twice", client=fake)
+    return caught.value
+
+
+def test_a_good_reply_takes_one_call():
+    fake = FakeClient(reply(GOOD))
+    assert analyse("Subject: Charged twice", client=fake).urgency == 3
+    assert len(fake.requests) == 1
+
+
+def test_an_invalid_reply_is_repaired_once():
+    fake = FakeClient(reply(BAD), reply(GOOD))
+    assert analyse("Subject: Charged twice", client=fake).urgency == 3
+    second = fake.requests[1]["messages"]
+    assert [m["role"] for m in second] == ["user", "assistant", "user"]
+    assert "urgency" in second[2]["content"]
+
+
+def test_two_invalid_replies_give_up():
+    fake = FakeClient(reply(BAD), reply(BAD))
+    failure = failure_of(fake)
+    assert (failure.kind, failure.attempts) == ("invalid", 2)
+    assert len(fake.requests) == 2
+
+
+def test_a_cut_off_reply_gets_a_bigger_limit():
+    fake = FakeClient(reply('{"category"', "max_tokens"), reply(GOOD))
+    analyse("Subject: Charged twice", client=fake)
+    assert [r["max_tokens"] for r in fake.requests] == [4000, 8000]
+    assert len(fake.requests[1]["messages"]) == 1
+
+
+def test_a_rate_limit_that_reaches_us_is_named():
+    assert failure_of(FakeClient(rate_limited())).kind == "rate_limited"
+
+
+def test_a_timeout_is_not_reported_as_no_connection():
+    assert failure_of(FakeClient(timed_out())).kind == "timeout"</pre>
+<p>A fake client skips the library, so it cannot show that the library's retries work. For that, keep the real client and fake only the <strong>network</strong>. <code>httpx2</code> is the HTTP library underneath the SDK (installed with it), and <code>MockTransport</code> calls your function instead of sending anything. Save as <code>test_retries.py</code>:</p>
+<pre class="cmd">import anthropic
+import httpx2
+import pytest
+
+from analyser import AnalysisError, analyse
+
+GOOD = {
+    "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
+    "content": [{"type": "text", "text": '{"category": "bug", "urgency": 2, "summary": "x"}'}],
+    "stop_reason": "end_turn", "usage": {"input_tokens": 1, "output_tokens": 1},
+}
+
+
+def too_many():
+    return httpx2.Response(429, headers={"retry-after-ms": "10"}, json={})
+
+
+def real_client_fake_network(*answers):
+    answers = list(answers)
+    seen = []  # the retry number the SDK wrote on each request
+
+    def handler(request):
+        seen.append(request.headers["x-stainless-retry-count"])
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    client = anthropic.Anthropic(
+        api_key="not-a-real-key",
+        max_retries=2,
+        http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(handler)),
+    )
+    return client, seen
+
+
+def test_slow_then_rate_limited_then_fine():
+    client, seen = real_client_fake_network(
+        httpx2.ReadTimeout("too slow"), too_many(), httpx2.Response(200, json=GOOD)
+    )
+    assert analyse("Subject: Crash", client=client).category == "bug"
+    assert seen == ["0", "1", "2"]
+
+
+def test_rate_limited_every_time():
+    client, seen = real_client_fake_network(too_many(), too_many(), too_many())
+    with pytest.raises(AnalysisError) as caught:
+        analyse("Subject: Crash", client=client)
+    assert caught.value.kind == "rate_limited"
+    assert len(seen) == 3</pre>
+<p><code>retry-after-ms</code> asks for a wait of 10 milliseconds, so the test is quick. Install pytest once, then run:</p>
+<pre class="cmd">uv add --dev pytest
+uv run pytest -q
+<span class="exp"># ........                                                                 [100%]
+# 8 passed</span></pre>
+
+<h2>9 · Your turn: faded task</h2>
+<ol>
+<li><strong>Completed example:</strong> sections 7 and 8. Type them and run the tests.</li>
+<li><strong>Half-completed:</strong> write two more tests in <code>test_yours.py</code>. Fill the gaps.</li>
+<li><strong>Your own:</strong> <a href="../guide.html#q6">step 6</a> does this for your analyser.</li>
+</ol>
+<pre class="cmd">from fakes import FakeClient, reply
+from test_analyser import GOOD, failure_of
+
+
+def test_a_refusal_is_not_retried():
+    fake = FakeClient(reply("I can't help with that.", ____), reply(GOOD))  # gap 1
+    failure = failure_of(fake)
+    assert failure.kind == "refused"
+    assert len(fake.requests) == ____                                       # gap 2
+
+
+def test_always_cut_off_stops_at_the_cap():
+    fake = FakeClient(____, ____)                                           # gap 3
+    failure = failure_of(fake)
+    assert (failure.kind, failure.attempts) == ("cut_off", 2)
+    assert [r["max_tokens"] for r in fake.requests] == [____, ____]         # gap 4</pre>
+<details class="rung"><summary>Solution</summary><div>
+<p>Gap 1: <code>"refusal"</code>. Gap 2: <code>1</code>. Gap 3: <code>reply("{", "max_tokens")</code> twice. Gap 4: <code>4000, 8000</code>. With these, <code>uv run pytest -q</code> reports <code>10 passed</code>.</p>
+</div></details>
+
+<h2>10 · What goes wrong, and what it means</h2>
+<p>I produced each of these on purpose. Words such as <code>Rate limited</code> and <code>invalid x-api-key</code> are my stub's and can differ live.</p>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td><code>AssertionError: assert 'no_connection' == 'timeout'</code></td><td>The <code>APIConnectionError</code> line is above the <code>APITimeoutError</code> line and catches both. Put the narrower one first.</td></tr>
+<tr><td><code>IndexError: pop from empty list</code> from <code>fakes.py</code></td><td>Your code made more calls than the test gave replies for. Either the cap is wrong or the list is short.</td></tr>
+<tr><td><code>TypeError: "Could not resolve authentication method. ..."</code> in a test</td><td>You forgot <code>client=fake</code>, so the real client was used. With a key set, this test would have spent money.</td></tr>
+<tr><td><code>anthropic.RateLimitError: 429 Rate limited (request_id: req_stub_003, ..., type: rate_limit_error)</code></td><td>Still 429 after all the library's tries (the stub counted 3 requests). In <code>analyse</code> this becomes <code>rate_limited</code>. Send fewer tickets at once, or wait.</td></tr>
+<tr><td>9 requests where you expected 3</td><td>Retries are stacked (section 2). Remove your network loop.</td></tr>
+<tr><td>The program seems to hang, with no output</td><td>It may be waiting as a <code>retry-after</code> header asked. Run with <code>ANTHROPIC_LOG=info</code> to see retries.</td></tr>
+<tr><td><code>ValueError: Streaming is required for operations that may take longer than 10 minutes. ...</code></td><td>With the default timeout, the library refuses a very large <code>max_tokens</code> (I used 32000) before sending. Keep the limit modest; <code>MAX_TOKENS_LIMIT</code> is 16000.</td></tr>
+<tr><td><code>anthropic.AuthenticationError: 401 invalid x-api-key ...</code> and the run stops</td><td>Intended. One request was sent and none retried. Fix the key.</td></tr>
+</table>
+
+<h2>11 · Recall, with no notes</h2>
+<div class="q" data-answer="2"><p>1. A call returns 401. What should your program do?</p>
+<label>Retry with longer waits</label>
+<label>Retry one more time</label>
+<label>Stop and fix credentials</label>
+<label>Send a repair message</label>
+<div class="why">The key is wrong, so every retry and every other ticket fails the same way. Only a person can fix it.</div></div>
+
+<div class="q" data-answer="0"><p>2. The SDK has <code>max_retries=2</code>. Your loop calls it 3 times and every request gets a 529. How many requests are sent?</p>
+<label>Nine requests in total</label>
+<label>Three requests in total</label>
+<label>Five requests in total</label>
+<label>Six requests in total</label>
+<div class="why">Each of your 3 calls becomes 1 try plus 2 retries, so 3 × 3 = 9. Give each kind of failure one owner.</div></div>
+
+<div class="q" data-answer="3"><p>3. A reply has <code>stop_reason</code> <code>max_tokens</code>. What is the right next step?</p>
+<label>Send the validation error</label>
+<label>Report a refusal immediately</label>
+<label>Parse the partial JSON</label>
+<label>Retry with bigger limit</label>
+<div class="why">The reply ran out of room. A complaint does not add room; a larger <code>max_tokens</code> does, within a capped number of attempts.</div></div>
+
+<div class="q" data-answer="1"><p>4. Why add jitter to backoff?</p>
+<label>To make waits longer</label>
+<label>To spread retries apart</label>
+<label>To count retries correctly</label>
+<label>To avoid paying twice</label>
+<div class="why">Programs that failed together would otherwise return together. A random part in each pause spreads them out.</div></div>
+
+<div class="q" data-answer="2"><p>5. (Chapter 3) A repaired reply passes validation. What do you now know?</p>
+<label>The category is correct</label>
+<label>No tokens were billed</label>
+<label>It fits the schema</label>
+<label>The model cannot fail</label>
+<div class="why">Repair makes a reply valid, not correct. Only your labels can say whether the category is right.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>The official <a href="https://platform.claude.com/docs/en/api/errors">errors</a> and <a href="https://platform.claude.com/docs/en/api/rate-limits">rate limits</a> pages.</p>
+<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which chapters get a second look.</p>
+<nav class="foot"><a href="p03-structured-output-and-validation.html">← Chapter P3: structured output and validation</a><a href="../guide.html#q6">Project 1 guide, step 6</a><a href="p05-prompt-versions-and-call-logging.html">Chapter P5: prompt versions and call logging →</a></nav>
+</main><script src="../../../assets/pyrunner.js"></script><script src="../../../assets/quiz.js"></script></body></html>

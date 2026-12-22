@@ -1,0 +1,219 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter 8: Docker and PostgreSQL</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0 · Chapter 8 · Before step 7</div>
+<h1>Running a database in Docker</h1>
+<p class="lede">So far your data lived in a Python list and vanished when the server stopped. A <strong>database</strong> keeps data on disk, so it survives restarts, and lets many programs use it safely. You will run PostgreSQL, a popular database, inside Docker, which means you install nothing on your computer except Docker itself. This chapter teaches Docker's commands, PostgreSQL's basics and the <code>psql</code> tool, with a complete example in a different project (a notes API). Type it, then do <a href="../guide.html#s7">step 7</a>.</p>
+
+<div class="box win"><strong>Your win:</strong> you can start, stop, inspect and delete a PostgreSQL container; explain why your data survives deleting it; open <code>psql</code>; read a connection URL; and diagnose the five errors a beginner hits. About 60 minutes.</div>
+
+<div class="box"><strong>Checked 19 Dec 2026.</strong> Every command and output here was run on Linux with Docker 29.9.2 and the <code>postgres:18</code> image (PostgreSQL 18.7). I ran them with scratch names (<code>scratch-d-notes-db</code>, <code>scratch_d_pgdata</code>) and show the names you will type (<code>notes-db</code>, <code>notes_pgdata</code>); a machine that runs other containers also lists them in <code>docker ps</code>, and I trimmed those rows. I could <strong>not</strong> stop the real Docker daemon, so the "daemon not running" message in section 9 was reproduced by pointing Docker at a dead socket file; the text is the real one, the cause is simulated. On macOS or Windows (Docker Desktop) the commands are identical, but the daemon message names a different socket.</div>
+
+<h2>1 · What a container is</h2>
+<p>A <strong>container</strong> is an ordinary program running on your computer, wrapped so that it sees its own private files, its own network and its own list of processes. It thinks it is alone on a fresh machine. A <strong>virtual machine</strong> (VM) is different: it pretends to be a whole computer and runs a complete second operating system on top of yours, which is heavy and slow to start. A container shares the operating system's core (the <em>kernel</em>) with your computer and only isolates what the program can see, so it starts in about a second and wastes little memory. <a href="https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/">[Docker: what is a container]</a></p>
+<p>Two words you must keep apart:</p>
+<ul>
+<li>An <strong>image</strong> is a frozen, read-only package: the program plus everything it needs. <code>postgres:18</code> is an image; the part after the colon is its <strong>tag</strong> (here, the major version). Docker downloads an image the first time you use it.</li>
+<li>A <strong>container</strong> is a running (or stopped) instance made from an image. You can make many containers from one image, as you can run one program many times.</li>
+</ul>
+<p>Docker is made of two parts: the <strong>daemon</strong>, a background service that does the work, and the <code>docker</code> command, which asks the daemon to do things. If the daemon is not running, every <code>docker</code> command fails (section 9).</p>
+
+<h2>2 · What PostgreSQL is</h2>
+<p><strong>PostgreSQL</strong> (say "post-gres") is a <strong>server</strong>: a program that waits for other programs to connect and ask questions. One PostgreSQL server holds several <strong>databases</strong>; each database holds <strong>tables</strong>; a table is a grid of rows and named columns (<a href="c09-sql-and-psycopg.html">chapter 9</a> is all about tables). Programs that connect to it are <strong>clients</strong>; your FastAPI app will be one, and <code>psql</code> (section 6) is another.</p>
+<p>A server listens on a numbered <strong>port</strong>, like a flat number in a building. PostgreSQL's default is <strong>5432</strong>. A client says "connect to this machine, port 5432".</p>
+
+<h2>3 · The Docker commands you need</h2>
+<p>The command that creates a container is <code>docker run</code>. Each flag (an option starting with a dash) is below. Read them once; you will meet them again in the example.</p>
+<table>
+<tr><th>Flag</th><th>Meaning</th></tr>
+<tr><td><code>-d</code></td><td>"Detached": run in the background and give the terminal back. Without it the container takes over your terminal.</td></tr>
+<tr><td><code>--name notes-db</code></td><td>Gives the container a name you choose. Without it Docker invents one such as <code>quirky_hamilton</code>. Names are unique.</td></tr>
+<tr><td><code>-e NAME=value</code></td><td>Sets an <strong>environment variable</strong> inside the container: a named setting a program reads when it starts. The PostgreSQL image reads these. Repeat <code>-e</code> for more.</td></tr>
+<tr><td><code>-p 5432:5432</code></td><td>"Publish": connect <em>host</em> port (left, on your computer) to <em>container</em> port (right). It means "traffic to my computer's port 5432 goes to port 5432 inside". If you wrote <code>-p 5433:5432</code>, you would connect to 5433 and the container would still listen on 5432.</td></tr>
+<tr><td><code>-v notes_pgdata:/var/lib/postgresql</code></td><td>Attach a <strong>volume</strong> (section 5): storage that lives outside the container. Left is the volume's name, right is the folder inside the container where it appears.</td></tr>
+</table>
+<p>The last word of the command, <code>postgres:18</code>, is the image. Then the commands that manage containers:</p>
+<table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>docker ps</code></td><td>Lists <em>running</em> containers.</td></tr>
+<tr><td><code>docker ps -a</code></td><td>Lists <em>all</em> containers, including stopped ones (<code>-a</code> is "all").</td></tr>
+<tr><td><code>docker logs notes-db</code></td><td>Prints what the program inside has written. Your first stop when something is wrong.</td></tr>
+<tr><td><code>docker stop notes-db</code></td><td>Asks the program to shut down. The container still exists.</td></tr>
+<tr><td><code>docker start notes-db</code></td><td>Starts a stopped container again, with the same settings it was created with.</td></tr>
+<tr><td><code>docker rm notes-db</code></td><td>Deletes a <em>stopped</em> container. (<code>docker rm -f</code> stops and deletes in one go.)</td></tr>
+<tr><td><code>docker exec notes-db command</code></td><td>Runs a command <em>inside</em> a running container. <code>-i</code> keeps your keyboard connected, <code>-t</code> gives it a proper terminal; type <code>-it</code> for an interactive session such as <code>psql</code>.</td></tr>
+</table>
+<p>Source for the flags: <a href="https://docs.docker.com/reference/cli/docker/container/run/">[docker run reference]</a>; also <code>docker run --help</code> on your machine.</p>
+
+<h2>4 · The PostgreSQL image's settings</h2>
+<p>The <code>postgres</code> image reads environment variables the first time it starts with an empty data folder. <a href="https://hub.docker.com/_/postgres">[image docs]</a></p>
+<table>
+<tr><th>Variable</th><th>Meaning</th></tr>
+<tr><td><code>POSTGRES_PASSWORD</code></td><td><strong>Required.</strong> The password of the administrator account, named <code>postgres</code> by default.</td></tr>
+<tr><td><code>POSTGRES_DB</code></td><td>Optional. Name of a database to create at first start. If you leave it out, you only get a database called <code>postgres</code>.</td></tr>
+</table>
+<p>The course uses the password <code>devpass</code>. That is acceptable <strong>only</strong> because the database is on your own computer, holds no real data and is reachable by nobody else. Never reuse it, or any simple password, on a server others can reach; real passwords live in environment variables or a secrets service and never in git.</p>
+
+<h2>5 · Volumes: why data survives</h2>
+<p>A container's own file system is thrown away when you delete the container. A <strong>volume</strong> is a folder managed by Docker that lives <em>outside</em> any container. Mount it into a container and what the program writes there is kept. Delete the container, make a new one, mount the same volume, and the files are back. <a href="https://docs.docker.com/engine/storage/volumes/">[Docker: volumes]</a> A <em>named</em> volume, like <code>notes_pgdata</code>, is created for you the first time you use the name.</p>
+<p><strong>A PostgreSQL 18 change.</strong> Older tutorials mount the volume at <code>/var/lib/postgresql/data</code>. In version 18 the image changed: its data folder is now <code>/var/lib/postgresql/18/docker</code>, and you mount the volume one level up, at <code>/var/lib/postgresql</code>. <a href="https://hub.docker.com/_/postgres">[image docs, "PGDATA"]</a> If you follow an old tutorial the container refuses to start (section 9). I checked it on the real image:</p>
+<pre class="cmd">docker exec notes-db sh -c 'psql -U postgres -tc "SHOW data_directory"'
+<span class="exp"># /var/lib/postgresql/18/docker</span>
+docker inspect notes-db --format '{{json .Mounts}}'
+<span class="exp"># [{"Type":"volume","Name":"notes_pgdata", ... "Destination":"/var/lib/postgresql", ...}]</span></pre>
+
+<h2>6 · A complete worked example: a notes database</h2>
+<p>Type these lines. Lines starting with <code>#</code> are output or my comments. First start the container, with every flag from section 3:</p>
+<pre class="cmd">docker run -d --name notes-db -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=notes -p 5432:5432 -v notes_pgdata:/var/lib/postgresql postgres:18
+<span class="exp"># (first time: downloads the image, then prints a long container id like 5e5bfc8a14a9...)</span>
+docker ps
+<span class="exp"># CONTAINER ID   IMAGE         COMMAND                  CREATED         STATUS         PORTS                                       NAMES
+# 5e5bfc8a14a9   postgres:18   "docker-entrypoint.s…"   6 seconds ago   Up 6 seconds   0.0.0.0:5432-&gt;5432/tcp, [::]:5432-&gt;5432/tcp   notes-db</span></pre>
+<p><code>0.0.0.0:5432-&gt;5432/tcp</code> is the <code>-p</code> mapping. Wait a few seconds, then read the logs. A healthy database prints this at the end:</p>
+<pre class="cmd">docker logs notes-db
+<span class="exp"># ... PostgreSQL init process complete; ready for start up.
+# ... LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu ...
+# ... LOG:  listening on IPv4 address "0.0.0.0", port 5432
+# ... LOG:  database system is ready to accept connections</span></pre>
+<p><code>pg_isready</code> is a small tool that asks a PostgreSQL server "are you accepting connections?". It exits quietly with a yes or no, which scripts can use:</p>
+<pre class="cmd">docker exec notes-db pg_isready -U postgres
+<span class="exp"># /var/run/postgresql:5432 - accepting connections</span></pre>
+<p>Now open <code>psql</code>, the text client that ships inside the image. <code>-U postgres</code> is the user, <code>-d notes</code> the database to open:</p>
+<pre class="cmd">docker exec -it notes-db psql -U postgres -d notes
+<span class="exp"># psql (18.7 (Debian 18.7-1.pgdg13+5))
+# Type "help" for help.
+#
+# notes=#</span></pre>
+<p>The prompt <code>notes=#</code> says "connected to database <em>notes</em>, as an administrator". Commands starting with a backslash are <strong>meta-commands</strong>: they belong to <code>psql</code>, not to SQL. You need four:</p>
+<table>
+<tr><th>Type</th><th>What it does</th></tr>
+<tr><td><code>\l</code></td><td>Lists the databases on this server.</td></tr>
+<tr><td><code>\dt</code></td><td>Lists the tables in the current database.</td></tr>
+<tr><td><code>\d notes</code></td><td>Describes one table: its columns and rules. (Use any table name.)</td></tr>
+<tr><td><code>\q</code></td><td>Quits <code>psql</code> and returns you to your shell.</td></tr>
+</table>
+<p>Source: <a href="https://www.postgresql.org/docs/18/app-psql.html">[psql manual]</a>. Try two of them (<code>\l</code> prints a wide table; I show only its first column):</p>
+<pre class="cmd">notes=# \l
+<span class="exp"># notes | postgres | template0 | template1     (names only; four databases)</span>
+notes=# \dt
+<span class="exp"># Did not find any tables.</span>
+notes=# \q</pre>
+<p>"No tables" is right: you have a database but have not made a table yet. Now create a second database from the shell, without opening <code>psql</code>. <code>createdb</code> is another tool inside the image: <a href="https://www.postgresql.org/docs/18/app-createdb.html">[createdb]</a>.</p>
+<pre class="cmd">docker exec notes-db createdb -U postgres notes_test
+docker exec notes-db psql -U postgres -Atc "SELECT datname FROM pg_database ORDER BY 1"
+<span class="exp"># notes
+# notes_test
+# postgres
+# template0
+# template1</span></pre>
+<p>(<code>-c</code> runs one command and exits; <code>-A -t</code> print plain rows without borders. You do not need to memorise these.) Finally stop and restart, and watch the state change:</p>
+<pre class="cmd">docker stop notes-db
+<span class="exp"># notes-db</span>
+docker ps -a
+<span class="exp"># ... postgres:18  ...  Exited (0) Less than a second ago   notes-db</span>
+docker start notes-db
+docker exec notes-db pg_isready -U postgres
+<span class="exp"># /var/run/postgresql:5432 - accepting connections</span></pre>
+<p><code>Exited (0)</code> means it stopped cleanly. Note that <code>docker ps</code> without <code>-a</code> would not have shown it at all.</p>
+
+<h3>The proof that data survives</h3>
+<p>Put a row in a table, delete the container, create a new one on the same volume, and look. (The <code>INSERT</code> and <code>SELECT</code> commands are explained in chapter 9; today only watch whether the row comes back.)</p>
+<pre class="cmd">docker exec notes-db psql -U postgres -d notes -c "CREATE TABLE demo(id int, label text); INSERT INTO demo VALUES (1,'survives');"
+<span class="exp"># INSERT 0 1</span>
+docker rm notes-db
+<span class="exp"># Error response from daemon: cannot remove container "notes-db": container is running: stop the container before removing or force remove</span>
+docker rm -f notes-db
+docker volume ls
+<span class="exp"># DRIVER    VOLUME NAME
+# local     notes_pgdata</span>
+docker run -d --name notes-db -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=notes -p 5432:5432 -v notes_pgdata:/var/lib/postgresql postgres:18
+docker exec notes-db psql -U postgres -d notes -c "SELECT * FROM demo;"
+<span class="exp">#  id |  label
+# ----+----------
+#   1 | survives
+# (1 row)</span>
+docker logs notes-db 2&gt;&amp;1 | head -3
+<span class="exp"># PostgreSQL Database directory appears to contain a database; Skipping initialization</span></pre>
+<p>The new container found the old data and skipped setup. The volume is only removed when you say so: <code>docker volume rm notes_pgdata</code> (after removing containers using it). That command <strong>deletes your data permanently</strong>.</p>
+
+<h2>7 · The connection URL</h2>
+<p>Your Python code will not use <code>docker exec</code>. It connects over the network with one string, a <strong>connection URL</strong>, whose parts are in fixed places:</p>
+<pre class="cmd">postgresql://postgres:devpass@localhost:5432/notes
+<span class="exp"># postgresql   the protocol (what language to speak)
+# postgres     the user
+# devpass      the password          (user:password, then @)
+# localhost    the host: this computer ("localhost" means "me")
+# 5432         the port: the LEFT number of your -p flag
+# notes        the database to open</span></pre>
+<p>The format is documented here: <a href="https://www.postgresql.org/docs/18/libpq-connect.html#LIBPQ-CONNSTRING-URIS">[connection URIs]</a>. Your app will read it from an environment variable named <code>DATABASE_URL</code> rather than hard-coding it, so a different machine can use a different database without a code change. Because the URL contains the password, never commit a real one to git.</p>
+
+<h2>8 · Your turn: faded task</h2>
+<ol>
+<li><strong>Completed example:</strong> section 6. Type it.</li>
+<li><strong>Half-completed (a second database).</strong> With <code>notes-db</code> running, create a database called <code>notes_extra</code> and prove it exists. Fill the gaps:
+<pre class="cmd">docker exec notes-db ______ -U postgres notes_extra
+docker exec -it notes-db psql -U postgres -d notes
+notes=# ____          <span class="exp"># list the databases; is notes_extra there?</span>
+notes=# ____          <span class="exp"># leave psql</span></pre>
+<details><summary>Solution</summary>
+<pre class="cmd">docker exec notes-db createdb -U postgres notes_extra
+docker exec -it notes-db psql -U postgres -d notes
+notes=# \l
+notes=# \q</pre>
+<p>Running <code>createdb notes_extra</code> a second time gives <code>createdb: error: database creation failed: ERROR:  database "notes_extra" already exists</code>, which is a message about your state, not a fault.</p></details></li>
+<li><strong>Your own:</strong> <a href="../guide.html#s7">step 7</a>. Its check must pass: container running, <code>pg_isready</code> says accepting connections, and the data survives a remove and re-run.</li>
+</ol>
+
+<h2>9 · What goes wrong, and what it means</h2>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td><code>docker: Error response from daemon: failed to set up container networking: ... Bind for 0.0.0.0:5432 failed: port is already allocated</code></td><td>Something else already uses host port 5432: another container or a PostgreSQL installed on your computer. Stop that, or publish a different host port, for example <code>-p 5433:5432</code>, and then use 5433 in your URL. <strong>Trap:</strong> Docker still creates the container before failing, so it sits in <code>docker ps -a</code> as <code>Created</code> and blocks your name next time; run <code>docker rm notes-db</code>.</td></tr>
+<tr><td><code>docker: Error response from daemon: Conflict. The container name "/notes-db" is already in use by container "4aaa9dda...". You have to remove (or rename) that container to be able to reuse that name.</code></td><td>A container with that name exists, running or stopped (<code>docker ps -a</code> shows it). To reuse it, <code>docker start notes-db</code>. To start fresh, <code>docker rm -f notes-db</code> and run again. Your volume keeps the data either way.</td></tr>
+<tr><td>The container vanishes from <code>docker ps</code>; <code>docker ps -a</code> shows <code>Exited (1)</code>. <code>docker logs</code> says <code>Error: Database is uninitialized and superuser password is not specified. You must specify POSTGRES_PASSWORD to a non-empty value for the superuser.</code></td><td>You left out <code>-e POSTGRES_PASSWORD=...</code>. Remove the container (<code>docker rm notes-db</code>) and run it again with the variable. Lesson: when a container exits at once, run <code>docker logs</code> before anything else.</td></tr>
+<tr><td>Container exits with logs starting <code>Error: in 18+, these Docker images are configured to store database data in a format which is compatible with "pg_ctlcluster"... there appears to be PostgreSQL data in: /var/lib/postgresql/data (unused mount/volume)</code></td><td>You mounted the volume at the old path <code>/var/lib/postgresql/data</code>. Mount at <code>/var/lib/postgresql</code> (section 5). Remove the bad container first.</td></tr>
+<tr><td><code>connection failed: connection to server at "127.0.0.1", port 5439 failed: Connection refused. Is the server running on that host and accepting TCP/IP connections?</code> (from Python or <code>psql</code>)</td><td>Nothing is listening at that host and port. Is the container running (<code>docker ps</code>)? Did it finish starting (<code>docker logs</code>)? Does the port in your URL equal the <em>left</em> number of <code>-p</code>?</td></tr>
+<tr><td><code>Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?</code></td><td>The daemon is off. Start Docker (open Docker Desktop; on Linux <code>sudo systemctl start docker</code>) and retry. (Exact text and socket path differ per system; see my note at the top.)</td></tr>
+<tr><td><code>FATAL: password authentication failed for user "postgres"</code> or <code>database "nodb" does not exist</code></td><td>Wrong password in the URL, or a database name that was never created. The password is fixed at first start; changing <code>-e POSTGRES_PASSWORD</code> later does nothing while the volume exists.</td></tr>
+</table>
+<p class="side">Log anything that stops you for more than a few minutes in <code>walls.md</code>: what you saw, what you tried, minutes lost, how you got past it.</p>
+
+<h2>10 · Recall, with no notes</h2>
+<div class="q" data-answer="0"><p>1. Data lives in a named volume. You run <code>docker rm -f notes-db</code>. Which of these still exists?</p>
+<label>The stored table rows</label>
+<label>The container's own logs</label>
+<label>The port mapping 5432</label>
+<label>The reserved name notes-db</label>
+<div class="why">The volume lives outside the container, so the rows remain. Logs, port mapping and name belonged to the container and went with it.</div></div>
+
+<div class="q" data-answer="1"><p>2. You start a container with <code>-p 5433:5432</code>. Where does your Python code connect?</p>
+<label>Port 5432 on localhost</label>
+<label>Port 5433 on localhost</label>
+<label>Both ports at once</label>
+<label>Neither one, it fails</label>
+<div class="why">The left number is the port on your computer; the right one is inside the container. Clients on your computer use the left one.</div></div>
+
+<div class="q" data-answer="2"><p>3. A new container shows <code>Exited (1)</code> seconds after <code>docker run</code>. What do you do first?</p>
+<label>Reinstall Docker and try again</label>
+<label>Delete the volume then retry</label>
+<label>Read the container's logs first</label>
+<label>Change the published port number</label>
+<div class="why">The program inside explains why it stopped in its logs (for example a missing password). Run <code>docker logs notes-db</code> before changing anything.</div></div>
+
+<div class="q" data-answer="3"><p>4. (Chapter 1) Why is <code>.venv</code> not committed to git?</p>
+<label>Git refuses folders with dots</label>
+<label>It stores your git commits</label>
+<label>Libraries are copyrighted code files</label>
+<label>It is rebuilt from uv.lock</label>
+<div class="why">The environment can be recreated from <code>pyproject.toml</code> and <code>uv.lock</code>, so committing thousands of library files adds nothing. Git can store dotted folders; <code>.gitignore</code> just lists it.</div></div>
+
+<div class="q" data-answer="1"><p>5. In <code>postgresql://postgres:devpass@localhost:5432/notes</code>, what is <code>notes</code>?</p>
+<label>The username for login</label>
+<label>The database to open</label>
+<label>The password for login</label>
+<label>The container's own name</label>
+<div class="why">The last part after the port is the database name. The user comes first, then the password after the colon. The container's name never appears in a URL.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>The <a href="https://docs.docker.com/reference/cli/docker/container/run/"><code>docker run</code> reference</a> lists every flag; the <a href="https://www.postgresql.org/docs/18/app-psql.html">psql manual</a> lists every meta-command. Neither is required.</p>
+<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which chapters get a second look.</p>
+<nav class="foot"><a href="c07-testing-with-pytest.html">← Chapter 7: testing with pytest</a><a href="../guide.html#s7">Guide step 7</a><a href="c09-sql-and-psycopg.html">Chapter 9: SQL and psycopg →</a></nav>
+</main><script src="../../../assets/quiz.js"></script></body></html>

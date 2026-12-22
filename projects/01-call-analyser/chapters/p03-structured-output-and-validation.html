@@ -1,0 +1,247 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter P3: structured output and validation</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 1 · Chapter 3 · Before steps 4 and 5</div>
+<h1>Structured output and validation</h1>
+<p class="lede">A program cannot act on a paragraph. It needs fields it can read: a category to route on, a number to sort by. This chapter teaches how to make the model return exactly those fields as JSON, how to check the result in code, and why a result that passes the check can still be wrong. The example is a support-ticket analyser, not your project. Sections 1 to 3 serve <a href="../guide.html#q4">step 4</a> (the schema); sections 4 to the end serve <a href="../guide.html#q5">step 5</a> (the analyser). It builds on <a href="p01-calling-an-llm-api.html">chapter 1</a>; the data you analyse comes from <a href="p02-synthetic-data-and-labels.html">chapter 2</a>.</p>
+
+<div class="box win"><strong>Your win:</strong> you can write a Pydantic model for a result, read its JSON schema, call the model so it fills that schema, and handle the three failures (cut off, refused, does not validate) without crashing. About 50 minutes of reading, then your build.</div>
+
+<div class="box"><strong>Checked 19 Dec 2026.</strong> Python 3.12.16, <code>anthropic</code> 2.23.0, <code>pydantic</code> 2.14.4, uv 0.13.10. The Pydantic parts (schema output, validation errors) and the SDK's own schema transformation ran for real. <strong>I had no API key and could not call the live API.</strong> Every model call below ran against a local stub server that returns a response shaped like the documented Messages API response, so each such output is <em>from a local stub shaped like the documented response; the live call needs your key</em>. The stub returned the answers I told it to (including broken ones, on purpose); a real model will word things differently. The schema limits in section 4 are from the official docs [<a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules">source</a>]; the stub does not check schemas, so I could not reproduce the live 400 for an unsupported keyword.</div>
+
+<h2>1 · Why free text is not enough</h2>
+<p>Ask a model to summarise a ticket and you may get "Sure! Here's a summary: the customer was charged twice." Ask again and the wording changes. Your code wants to write <code>if category == "billing"</code>, and there is no <code>category</code> in a sentence. You could ask politely for JSON, but then a reply wrapped in extra words, a missing field or a misspelt value breaks the next line of your program. The fix has two halves: tell the model the exact shape (this chapter, sections 2 to 4), and check what arrives before using it (sections 5 and 6).</p>
+
+<h2>2 · JSON and schemas</h2>
+<p><strong>JSON</strong> is text with a strict format: an <em>object</em> in curly braces holds <em>keys</em> (always in double quotes) and <em>values</em>; values are strings, numbers, <code>true</code>/<code>false</code>, <code>null</code>, lists in square brackets, or more objects. Example: <code>{"category": "billing", "urgency": 3, "summary": "Charged twice."}</code>. Python reads it with <code>json.loads(text)</code>, which gives a dict, and raises an error if the text is not exactly valid JSON.</p>
+<p>A <strong>schema</strong> (here, a <strong>JSON Schema</strong>) is a description of which JSON is allowed: which keys exist, which are required, and each value's type and allowed choices. It is itself written in JSON. You will not write schemas by hand; Pydantic writes them from Python classes.</p>
+
+<h2>3 · A Pydantic model, and the schema it produces</h2>
+<p><strong>Pydantic</strong> is a library where you declare a class whose fields have types; it then checks data against those types. You met it in project 0. Here is the result for one ticket, in a file <code>analyser.py</code> (the whole file is in section 7):</p>
+<pre class="cmd">from typing import Literal
+from pydantic import BaseModel, Field
+
+class TicketResult(BaseModel):
+    category: Literal["billing", "bug", "account_access", "feature_request", "other"]
+    urgency: int = Field(ge=1, le=5, description="1 can wait, 5 is an outage")
+    summary: str = Field(description="One sentence")</pre>
+<p class="side">The label set here (five categories, urgency from 1 to 5) is this chapter's own, kept small for the stub runs. The sample dataset in <a href="p02-synthetic-data-and-labels.html">chapter P2</a> used a different set (including <code>how_to</code>, urgency low, medium or high) for its own purposes. In your project the schema must match <em>your</em> labelling guideline from step 3, not either of these.</p>
+<ul>
+<li><code>Literal[...]</code> means "exactly one of these strings". This is how you make a <strong>closed choice</strong>: any other value is an error.</li>
+<li><code>int = Field(ge=1, le=5)</code> is a <strong>bounded number</strong>: an integer, greater or equal 1 and less or equal 5. <code>Field</code> adds extra rules and a <code>description</code>, which the model reads as an instruction.</li>
+<li>Every field here is required. Fewer optional fields also keeps the schema simple (the API caps optional fields at 24 in total).</li>
+</ul>
+<p>The schema Pydantic generates, from running <code>TicketResult.model_json_schema()</code>:</p>
+<pre class="cmd">{"properties": {
+   "category": {"enum": ["billing", "bug", "account_access", "feature_request", "other"],
+                "title": "Category", "type": "string"},
+   "urgency": {"description": "1 can wait, 5 is an outage", "maximum": 5, "minimum": 1,
+               "title": "Urgency", "type": "integer"},
+   "summary": {"description": "One sentence", "title": "Summary", "type": "string"}},
+ "required": ["category", "urgency", "summary"], "title": "TicketResult", "type": "object"}</pre>
+<p>Read it as a contract: three required keys, <code>category</code> must be one of five strings, <code>urgency</code> an integer from 1 to 5. Pydantic also checks incoming text against the class. <code>TicketResult.model_validate_json(text)</code> parses a JSON string and validates it in one step, returning a <code>TicketResult</code> or raising <code>pydantic.ValidationError</code>. When a required field is missing the error reads (real output):</p>
+<pre class="cmd">1 validation error for TicketResult
+urgency
+  Field required [type=missing, input_value={'category': 'billing', 'summary': 'x'}, input_type=dict]</pre>
+
+<h2>4 · Getting the model to fill the schema</h2>
+<p>The API has a feature called <strong>structured outputs</strong>: you send the schema with the request, and the model's text is forced to be JSON that fits it. It works by compiling the schema into a grammar that limits what the model may write, so you do not get stray words or broken syntax [<a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs">source</a>]. The request field is <code>output_config</code> with a <code>format</code> inside. Two ways to use it from Python:</p>
+<p><strong>A. <code>messages.parse</code>, the SDK's helper.</strong> Pass the class as <code>output_format</code>; read the checked object from <code>parsed_output</code>:</p>
+<pre class="cmd">response = client.messages.parse(
+    model=MODEL, max_tokens=MAX_TOKENS, system=SYSTEM,
+    messages=[{"role": "user", "content": ticket}],
+    output_format=TicketResult,
+)
+result = response.parsed_output   # a TicketResult
+<span class="exp"># stub output: TicketResult category='billing' urgency=3 summary="Customer was charged twice ..."</span></pre>
+<p>The docs recommend this method [<a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs">source</a>]. Note the naming: the SDK's <code>output_format=</code> argument of <code>parse</code> is current. What is <em>deprecated</em> is an older request field also called <code>output_format</code> (the API now returns a 400 for it without a beta header); the SDK sends <code>output_config</code> for you.</p>
+<p><strong>B. The raw way.</strong> Call <code>messages.create</code> with <code>output_config</code> yourself, then check the text. The helper <code>anthropic.transform_schema(TicketResult)</code> gives the schema in the form the API accepts:</p>
+<pre class="cmd">FORMAT = {"type": "json_schema", "schema": anthropic.transform_schema(TicketResult)}
+
+response = client.messages.create(
+    model=MODEL, max_tokens=MAX_TOKENS, system=SYSTEM,
+    messages=[{"role": "user", "content": ticket}],
+    output_config={"format": FORMAT},
+)
+text = "".join(b.text for b in response.content if b.type == "text")
+result = TicketResult.model_validate_json(text)</pre>
+<p><strong>Which to use in the analyser?</strong> I read the installed SDK's source and ran it: <code>parse</code> validates the text <em>inside</em> the call and, when the text is not valid JSON for your class, raises <code>ValidationError</code> without giving you the response. So you can no longer see <code>stop_reason</code>, and "cut off" and "refused" look identical to "wrong value". The raw way keeps the response in your hands, so you can check <code>stop_reason</code> first. Use <code>parse</code> for a quick script; use the raw way for the analyser.</p>
+<p><strong>What the schema may not contain</strong> [<a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules">source</a>]. The API rejects with a 400: recursive schemas, <code>oneOf</code>, <code>not</code>, and number or string limits such as <code>minimum</code>, <code>maximum</code>, <code>minLength</code>, <code>maxLength</code>. Objects must say <code>additionalProperties: false</code>. A <code>dict</code> field has no listed keys, so the model can only return <code>{}</code> for it (verified below). Compiling a complex schema fails with <code>Schema is too complex for compilation.</code> The first call with a new schema is slower while the grammar compiles. Structured outputs cannot be combined with citations or a prefilled reply.</p>
+<p>Yet my <code>ge=1, le=5</code> works. Why? The SDK helper removes what the API rejects, writes it into the field's description for the model, and keeps checking it locally with Pydantic. Real output of <code>anthropic.transform_schema(TicketResult)</code> for <code>urgency</code>:</p>
+<pre class="cmd">{"type": "integer", "description": "1 can wait, 5 is an outage\n\n{maximum: 5, minimum: 1}", "title": "Urgency"}</pre>
+<p>The same happens to <code>Field(max_length=200)</code> on <code>summary</code>: the model is only <em>asked</em> to stay short; your Pydantic check is what enforces it. And a <code>dict[str, str]</code> field becomes <code>{"type": "object", "properties": {}, "additionalProperties": false}</code>: list the keys as fields instead.</p>
+<p>One more rule: for a string choice like <code>category</code>, the docs warn the model may return a value that differs only in capital letters, with no error. Your Pydantic check catches that (section 9).</p>
+
+<h2>5 · Three ways a call fails, and the check for each</h2>
+<p>A structured call can succeed (HTTP 200) and still not give you an object. Parse only when <code>stop_reason</code> is <code>end_turn</code> [<a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting">source</a>].</p>
+<table>
+<tr><th>Failure</th><th>How it shows</th><th>What your code does</th></tr>
+<tr><td>Cut off</td><td><code>stop_reason == "max_tokens"</code>; the JSON ends mid-way. Thinking tokens count toward the ceiling, so a small <code>max_tokens</code> can even leave no text block at all.</td><td>Raise <code>MAX_TOKENS</code>; report a named failure.</td></tr>
+<tr><td>Refused</td><td><code>stop_reason == "refusal"</code>; the text is a refusal message, not your JSON. You are still billed.</td><td>Report a named failure. Do not retry blindly.</td></tr>
+<tr><td>Does not validate</td><td><code>pydantic.ValidationError</code> from <code>model_validate_json</code>: a missing field, a value outside the choices or range, or capital letters that differ.</td><td>Report a named failure.</td></tr>
+</table>
+<p>Retrying, repairing and counting these failures is next week's work. This week, each must become a <strong>named failure you can count</strong>, never a crash.</p>
+
+<h2>6 · Valid is not correct</h2>
+<p><strong>Valid</strong> means the output fits the schema. <strong>Correct</strong> means the answer is right for that ticket. Structured output guarantees the first and says nothing about the second: the model can fill every field perfectly with the wrong category. Only a label you wrote yourself can tell you. Here is a runnable case: the ticket says "charged twice", the true category is <code>billing</code>, and the stub returns a well-formed wrong answer:</p>
+<pre class="cmd">GOLD = {TICKETS[0]: "billing"}
+result = analyse(TICKETS[0])
+print(result.model_dump_json())
+print("valid:  yes, it passed the schema")
+print("correct:", result.category == GOLD[TICKETS[0]])
+<span class="exp"># {"category":"bug","urgency":1,"summary":"Customer reports a problem."}
+# valid:  yes, it passed the schema
+# correct: False</span></pre>
+<p>Nothing raised. If you only check validity, you would ship this. That is why your project compares the model's answer with your labels (chapter 2), and why "no crashes" is never the same as "works".</p>
+
+<h2>7 · A complete worked example: the ticket analyser</h2>
+<p>This is the whole <code>analyser.py</code>. It sends one email, checks <code>stop_reason</code>, validates, and turns every failure into an <code>AnalysisError</code> with a readable reason.</p>
+<pre class="cmd">from typing import Literal
+
+import anthropic
+from dotenv import load_dotenv
+from pydantic import BaseModel, Field, ValidationError
+
+load_dotenv()
+
+MODEL = "claude-haiku-5-5"
+MAX_TOKENS = 4000
+
+SYSTEM = (
+    "You triage customer support emails. "
+    "category is one of: billing, bug, account_access, feature_request, other. "
+    "urgency runs from 1 (can wait) to 5 (the customer cannot use the product at all)."
+)
+
+
+class TicketResult(BaseModel):
+    category: Literal["billing", "bug", "account_access", "feature_request", "other"]
+    urgency: int = Field(ge=1, le=5, description="1 can wait, 5 is an outage")
+    summary: str = Field(description="One sentence")
+
+
+class AnalysisError(Exception):
+    pass
+
+
+client = anthropic.Anthropic()
+FORMAT = {"type": "json_schema", "schema": anthropic.transform_schema(TicketResult)}
+
+
+def analyse(ticket: str) -&gt; TicketResult:
+    response = client.messages.create(
+        model=MODEL,
+        max_tokens=MAX_TOKENS,
+        system=SYSTEM,
+        messages=[{"role": "user", "content": ticket}],
+        output_config={"format": FORMAT},
+    )
+    if response.stop_reason == "max_tokens":
+        raise AnalysisError("cut off: raise MAX_TOKENS")
+    if response.stop_reason == "refusal":
+        raise AnalysisError("the model refused")
+    text = "".join(block.text for block in response.content if block.type == "text")
+    try:
+        return TicketResult.model_validate_json(text)
+    except ValidationError as e:
+        raise AnalysisError(f"does not match the schema ({e.error_count()} error)") from e
+
+
+TICKETS = [
+    "Subject: Charged twice\nI was charged twice for my subscription this month. Please refund one payment.",
+    "Subject: Locked out\nMy password reset email never arrives and I cannot log in.",
+    "Subject: Idea\nCould you add a dark mode to the mobile app? Thanks!",
+]
+
+if __name__ == "__main__":
+    for ticket in TICKETS:
+        try:
+            print(analyse(ticket).model_dump_json())
+        except AnalysisError as e:
+            print("FAILED:", e)</pre>
+<p>Read the order: send; check <code>stop_reason</code> before touching the text; collect text blocks; validate. <code>raise ... from e</code> keeps the original error attached. Run it with <code>uv run python analyser.py</code>. I ran it against the stub five times, each time with the stub set to behave differently. All outputs are <em>from a local stub shaped like the documented response; the live call needs your key</em>:</p>
+<table>
+<tr><th>Stub behaviour</th><th>Output (one line per ticket)</th></tr>
+<tr><td>Good answer</td><td><code>{"category":"billing","urgency":3,"summary":"Customer was charged twice for this month's subscription and wants a refund."}</code>, then the same shape for the other two</td></tr>
+<tr><td>Cut off (<code>max_tokens</code>, JSON ends at <code>"summary":</code>)</td><td><code>FAILED: cut off: raise MAX_TOKENS</code></td></tr>
+<tr><td>Refusal (<code>stop_reason</code> <code>refusal</code>)</td><td><code>FAILED: the model refused</code></td></tr>
+<tr><td>Urgency 9</td><td><code>FAILED: does not match the schema (1 error)</code></td></tr>
+<tr><td><code>"Billing"</code> with a capital</td><td><code>FAILED: does not match the schema (1 error)</code></td></tr>
+</table>
+<p>The same call through <code>parse</code> (part A of section 4) printed <code>TicketResult category='billing' urgency=3 ...</code> on the good answer. On the cut-off and refusal answers, the same stub made <code>parse</code> raise <code>ValidationError</code> with <code>Invalid JSON: EOF while parsing</code> and <code>Invalid JSON: expected ident</code>, with no <code>stop_reason</code> available to tell them apart, as section 4 said.</p>
+
+<h2>8 · Your turn: faded task</h2>
+<ol>
+<li><strong>Completed example:</strong> section 7. Type it, run it, and make one failure happen by setting <code>MAX_TOKENS = 20</code> (the answer should then be cut off, or have no text at all because thinking used the ceiling; I could only simulate this).</li>
+<li><strong>Half-completed:</strong> add a field <code>needs_human: bool</code> to the result, and handle the cut-off case. Fill the three gaps. Solution below.</li>
+<li><strong>Your own:</strong> <a href="../guide.html#q4">step 4</a> and <a href="../guide.html#q5">step 5</a> do this for your own labels and conversations.</li>
+</ol>
+<pre class="cmd">class TicketResult(BaseModel):
+    category: Literal["billing", "bug", "account_access", "feature_request", "other"]
+    urgency: int = Field(ge=1, le=5, description="1 can wait, 5 is an outage")
+    summary: str = Field(description="One sentence")
+    needs_human: ____   # gap 1: a field of type bool
+
+
+def analyse(ticket: str) -&gt; TicketResult:
+    response = client.messages.create(...)   # unchanged
+    if response.stop_reason == ____:   # gap 2: the value that means cut off
+        ____   # gap 3: raise AnalysisError("cut off: raise MAX_TOKENS")
+    ...</pre>
+<p>Expected on a good stub answer: each line now ends with <code>"needs_human":false</code> or <code>true</code>. Expected on the cut-off stub: <code>FAILED: cut off: raise MAX_TOKENS</code>.</p>
+<details class="rung"><summary>Solution</summary><div>
+<p>Gap 1: <code>needs_human: bool</code>. Gap 2: <code>"max_tokens"</code>. Gap 3: <code>raise AnalysisError("cut off: raise MAX_TOKENS")</code>. <code>FORMAT</code> is built from the class when the file loads, so the new field reaches the model automatically. Stub output with the field: <code>{"category":"account_access","urgency":4,"summary":"Customer is locked out after a password reset email never arrived.","needs_human":true}</code>. If the model's JSON ever lacks the new field, validation fails with <code>Field required</code>.</p>
+</div></details>
+
+<h2>9 · What goes wrong, and what it means</h2>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td>A 400 whose message names your schema, or <code>Schema is too complex for compilation.</code> (docs; not reproduced, because my stub does not check schemas)</td><td>The schema uses an unsupported keyword (<code>oneOf</code>, recursion, a limit the SDK did not strip when you wrote a raw schema) or is too big. Use the SDK helper, remove the keyword, make fields required, flatten nesting [<a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting">source</a>].</td></tr>
+<tr><td><code>dict[str, str]</code> field: the schema shows <code>"properties": {}</code> and the model returns <code>{}</code> (real <code>transform_schema</code> output)</td><td>The model can only fill keys you list. Declare the keys as fields.</td></tr>
+<tr><td><code>response.parsed_output</code> is <code>None</code> (stub: <code>stop_reason</code> <code>max_tokens</code>, content only a thinking block)</td><td>There was no text block to parse, usually because thinking used the whole ceiling. Check <code>stop_reason</code>, then raise <code>MAX_TOKENS</code>.</td></tr>
+<tr><td><code>Invalid JSON: EOF while parsing a value at line 1 column 48 [type=json_invalid ...]</code></td><td>Truncated JSON. The cause is <code>max_tokens</code>; check <code>stop_reason</code> before parsing.</td></tr>
+<tr><td><code>category</code><br><code>Input should be 'billing', 'bug', 'account_access', 'feature_request' or 'other' [type=literal_error, input_value='Billing', ...]</code></td><td>The enum value came back with different capitals (the docs warn this can happen with no API error). Either normalise with <code>.lower()</code> before validating or count it as a failure; do not loosen the type.</td></tr>
+<tr><td><code>urgency</code><br><code>Input should be less than or equal to 5 [type=less_than_equal, input_value=9]</code></td><td>The API did not enforce your <code>le=5</code>; Pydantic did. This is the check working.</td></tr>
+<tr><td><code>1 validation error ... urgency Field required [type=missing ...]</code></td><td>The JSON lacks a field you declared. Add the field to the prompt or schema consistently.</td></tr>
+</table>
+
+<h2>10 · Recall, with no notes</h2>
+<div class="q" data-answer="1"><p>1. What does <code>category: Literal["billing", "bug"]</code> do?</p>
+<label>Sorts the values alphabetically</label>
+<label>Allows only those values</label>
+<label>Converts values to numbers</label>
+<label>Hides the field's name</label>
+<div class="why">A <code>Literal</code> is a closed choice: any other string fails validation, and the generated schema lists the allowed values for the model.</div></div>
+
+<div class="q" data-answer="0"><p>2. A result passes the schema but names the wrong category. Which words describe it?</p>
+<label>Valid but incorrect</label>
+<label>Invalid and incorrect</label>
+<label>Invalid but correct</label>
+<label>Correct but unparseable</label>
+<div class="why">Valid means it fits the schema; correct means it is the right answer. Structured output guarantees only validity, so you compare against your own labels to find the wrong ones.</div></div>
+
+<div class="q" data-answer="2"><p>3. With <code>messages.parse</code>, the reply is cut off at <code>max_tokens</code>. What reaches your code?</p>
+<label>A silent empty object</label>
+<label>Defaults filled for gaps</label>
+<label>A ValidationError from parse</label>
+<label>Automatic retry with more</label>
+<div class="why">The SDK validates the broken JSON inside <code>parse</code> and raises, and you never see the <code>stop_reason</code>. That is why the analyser uses <code>create</code> and checks <code>stop_reason</code> first.</div></div>
+
+<div class="q" data-answer="3"><p>4. Why check <code>stop_reason</code> before validating the text?</p>
+<label>Parsing is slower otherwise</label>
+<label>Pydantic requires it first</label>
+<label>It saves input tokens</label>
+<label>Truncated output can break</label>
+<div class="why">With <code>max_tokens</code> or <code>refusal</code> the text may not match your schema at all, and knowing which one happened lets you report the real cause.</div></div>
+
+<div class="q" data-answer="2"><p>5. (Chapter 1) A call used 10,000 input tokens at $0.10 per million and 1,000 output tokens at $0.50 per million. What did it cost?</p>
+<label>$0.0010</label>
+<label>$0.0005</label>
+<label>$0.0015</label>
+<label>$1.5000</label>
+<div class="why">(10,000 × 0.10 + 1,000 × 0.50) ÷ 1,000,000 = 1,500 ÷ 1,000,000 = $0.0015. $0.0010 forgets the output; $0.0005 forgets the input.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>The official <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs">structured outputs</a> page and its <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules">schema rules</a> and <a href="https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting">troubleshooting</a> pages go further. The Pydantic documentation covers validators. Neither is required.</p>
+<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which chapters get a second look.</p>
+<nav class="foot"><a href="p02-synthetic-data-and-labels.html">← Chapter P2: synthetic data and labels</a><a href="../guide.html#q5">Project 1 guide, step 5 →</a></nav>
+</main><script src="../../../assets/quiz.js"></script></body></html>

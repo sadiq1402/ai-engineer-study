@@ -1,0 +1,176 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter 1: project folder, environment, git</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0 · Chapter 1 · Before step 1</div>
+<h1>A project folder, a private Python environment, and git</h1>
+<p class="lede">You will build a web backend over five weeks. Before any code, you need three things: a folder that is one project, a private set of Python libraries that belong only to that project, and a history of your work. This chapter teaches all three with a complete example in a different project (a notes API), so nothing here is your tracker. Read it top to bottom, type the example yourself, then do <a href="../guide.html#s1">step 1</a>.</p>
+
+<div class="box win"><strong>Your win:</strong> you can explain what a virtual environment is and why a project needs one, create a project with <code>uv</code>, add libraries to it, run code inside it, and save your work with git. About 45 minutes of reading and typing.</div>
+
+<div class="box"><strong>Checked 19 Dec 2026.</strong> Every command and output on this page was run on Linux with uv 0.13.10, git 2.56.0 and Python 3.12.16 (uv chose 3.12 for me; you may see 3.13 or 3.14, which is fine). Package versions will be newer or older on your machine; that is normal. If an output differs in a line about versions or paths, ignore it; if it differs in meaning, ask your teacher.</div>
+
+<h2>1 · The problem: libraries collide</h2>
+<p>A <strong>library</strong> (also called a <strong>package</strong>) is code someone else wrote that you reuse, such as FastAPI for web servers. Python finds libraries in a folder on your computer. If every project shared one folder, project A could need FastAPI version 0.100 while project B needs 0.168. Only one version can sit in the folder at a time, so one project would break.</p>
+<p>The fix is a <strong>virtual environment</strong>: a folder, inside the project, holding a private copy of Python's libraries for that project only. Two projects have two environments and cannot disturb each other. By convention the folder is called <code>.venv</code> (the leading dot hides it in file listings). You never edit its contents and you never commit it to git, because anyone can rebuild it from a list of what to install.</p>
+<p>That list lives in <code>pyproject.toml</code>, a plain-text settings file in the project's root folder. It names the project, the minimum Python version and the libraries you depend on. A second file, <code>uv.lock</code>, records the exact versions that were installed, so a teammate (or you, on a new laptop) gets exactly the same ones.</p>
+
+<h2>2 · Five terminal commands</h2>
+<p>The <strong>terminal</strong> is a text window where you type commands. A <strong>shell</strong> reads them. You are always "in" one folder, called the <em>current directory</em>. These five commands are all you need today:</p>
+<table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>pwd</code></td><td>Prints the folder you are in.</td></tr>
+<tr><td><code>ls</code> and <code>ls -a</code></td><td>Lists files. <code>-a</code> also shows hidden ones (names starting with a dot).</td></tr>
+<tr><td><code>mkdir name</code></td><td>Makes a folder called <em>name</em>.</td></tr>
+<tr><td><code>cd name</code></td><td>Moves into that folder. <code>cd ..</code> goes up one level.</td></tr>
+<tr><td><code>cat file</code></td><td>Prints a file's text.</td></tr>
+</table>
+<p>A <strong>flag</strong> such as <code>-a</code> changes how a command behaves. Almost every command accepts <code>--help</code>, which prints its own manual. When you are unsure, run the command with <code>--help</code> first; that habit replaces most searching.</p>
+
+<h2>3 · uv: one tool for Python, environments and libraries</h2>
+<p><code>uv</code> is a command-line tool that creates the environment, installs libraries into it and runs your code inside it. You will use four commands:</p>
+<table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>uv init --no-package name</code></td><td>Creates a new folder <em>name</em> containing a <code>pyproject.toml</code>, a <code>.python-version</code> file, a <code>.gitignore</code>, a sample <code>main.py</code> and a git repository. <code>--no-package</code> means "this is an application, not a library others will install"; it is the right choice for a web backend.</td></tr>
+<tr><td><code>uv add library</code></td><td>Installs the library into <code>.venv</code> (creating it the first time), writes it into <code>pyproject.toml</code> under <code>dependencies</code>, and updates <code>uv.lock</code>.</td></tr>
+<tr><td><code>uv add --dev library</code></td><td>The same, but under <code>dev</code>, a separate list. <strong>Dev dependencies</strong> are tools only you need while building, such as a test runner. A server in production would not install them.</td></tr>
+<tr><td><code>uv run command</code></td><td>Runs the command inside the project's environment. <code>uv run python script.py</code> runs your script with the project's libraries.</td></tr>
+</table>
+<p>The reason for <code>uv run</code>: if you type plain <code>python</code>, you get the system's Python, which does not have your project's libraries. <code>uv run</code> picks the right one for you, every time. (You can also "activate" an environment in your shell, but <code>uv run</code> avoids having to remember.)</p>
+
+<h2>4 · Git in four commands</h2>
+<p><strong>Git</strong> stores snapshots of your project. Each snapshot is a <strong>commit</strong>: a saved state plus a message you write. You can look back at any commit, compare, and undo. <code>uv init</code> already ran <code>git init</code> for you, which created a hidden <code>.git</code> folder holding the history.</p>
+<table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>git status</code></td><td>Shows files that are new or changed since the last commit.</td></tr>
+<tr><td><code>git add .</code></td><td>Marks every changed file (except those listed in <code>.gitignore</code>) to go into the next commit. The dot means "this folder".</td></tr>
+<tr><td><code>git commit -m "message"</code></td><td>Saves the marked files as a commit. The message says what changed, for example <code>feat: add health endpoint</code>.</td></tr>
+<tr><td><code>git log --oneline</code></td><td>Lists your commits, newest first, one line each.</td></tr>
+</table>
+<p>The file <code>.gitignore</code> lists things git must skip. Check that <code>.venv</code> is in it before your first <code>git add .</code>; uv writes it there for you. Committing a <code>.venv</code> would put thousands of files, which can be rebuilt, into your history.</p>
+<p>Git needs to know who you are, once per computer: <code>git config user.name "Your Name"</code> and <code>git config user.email "you@example.com"</code>. If it refuses to commit and says it does not know who you are, run those two lines.</p>
+
+<h2>5 · A complete worked example: a notes API project</h2>
+<p>Type every line yourself, in a folder where you keep experiments, not inside your tracker. Lines starting with <code>#</code> below are my comments, not output.</p>
+<pre class="cmd">mkdir ~/experiments
+cd ~/experiments
+uv init --no-package notes-api
+<span class="exp"># Initialized project `notes-api` at `/home/you/experiments/notes-api`</span>
+cd notes-api
+ls -a
+<span class="exp"># .  ..  .git  .gitignore  main.py  pyproject.toml  .python-version  README.md</span></pre>
+<p>Read what uv wrote. Print the settings file:</p>
+<pre class="cmd">cat pyproject.toml
+<span class="exp"># [project]
+# name = "notes-api"
+# version = "0.1.0"
+# description = "Add your description here"
+# readme = "README.md"
+# requires-python = ">=3.12"
+# dependencies = []</span></pre>
+<p><code>requires-python</code> is the oldest Python this project accepts. <code>dependencies = []</code> is empty because nothing is installed yet. Now add the web framework and the two dev tools:</p>
+<pre class="cmd">uv add "fastapi[standard]"
+<span class="exp"># ... a list of installed packages, ending with lines like  + uvicorn==0.58.0</span>
+uv add --dev pytest httpx
+<span class="exp"># ... + pytest==9.2.0</span>
+cat pyproject.toml</pre>
+<p>The quotes around <code>"fastapi[standard]"</code> matter: the square brackets are special to some shells. <code>[standard]</code> asks for FastAPI plus its recommended extras, including the command that runs a dev server. Now <code>pyproject.toml</code> shows the two lists:</p>
+<pre class="cmd"><span class="exp"># dependencies = [
+#     "fastapi[standard]&gt;=0.168.3",
+# ]
+#
+# [dependency-groups]
+# dev = [
+#     "httpx&gt;=0.29.0",
+#     "pytest&gt;=9.2.0",
+# ]</span></pre>
+<p><code>&gt;=0.168.3</code> means "this version or newer"; the exact version is in <code>uv.lock</code>. Next, prove the environment works. Both commands run inside <code>.venv</code>:</p>
+<pre class="cmd">uv run python --version
+<span class="exp"># Python 3.12.16</span>
+uv run python -c "import fastapi, httpx, pytest; print('ok')"
+<span class="exp"># ok</span></pre>
+<p>The second command asks Python to <em>import</em> (load) each library. If one is missing you get <code>ModuleNotFoundError</code>; silence or <code>ok</code> means all three are there. To see why <code>uv run</code> matters, ask which Python folder is in use:</p>
+<pre class="cmd">uv run python -c "import sys; print(sys.prefix)"
+<span class="exp"># /home/you/experiments/notes-api/.venv</span>
+python3 -c "import sys; print(sys.prefix)"
+<span class="exp"># /usr    (the system's Python, which knows nothing about your project)</span></pre>
+<p>Now give the project its shape: a folder for your application code, a folder for tests, and remove the sample file you will not use. The empty <code>__init__.py</code> file tells Python that <code>app</code> is a package (a folder of code you can import from); <a href="c02-python-modules-types-decorators.html">chapter 2</a> explains this properly.</p>
+<pre class="cmd">mkdir app tests
+touch app/__init__.py
+rm main.py
+git status --short
+<span class="exp"># ?? .gitignore
+# ?? .python-version
+# ?? README.md
+# ?? app/
+# ?? pyproject.toml
+# ?? uv.lock</span></pre>
+<p><code>??</code> means "git has never seen this file". Notice that <code>.venv</code> is <em>not</em> listed: <code>.gitignore</code> hides it. Save the first snapshot and look at the history:</p>
+<pre class="cmd">git add .
+git commit -m "chore: start project"
+git log --oneline
+<span class="exp"># b07b8ca chore: start project      (your hash will differ)</span>
+git status --short
+<span class="exp"># (prints nothing: nothing has changed since the commit)</span>
+git ls-files
+<span class="exp"># .gitignore  .python-version  README.md  app/__init__.py  pyproject.toml  uv.lock</span></pre>
+<p><code>git ls-files</code> shows exactly what git now tracks. Empty folders such as <code>tests</code> are not tracked until they contain a file. That is expected.</p>
+
+<h2>6 · Your turn: faded task</h2>
+<p>Your guide's <a href="../guide.html#s1">step 1</a> is the same exercise on your own project. The guidance shrinks as you go:</p>
+<ol>
+<li><strong>Completed example:</strong> the section above. Do not skip typing it.</li>
+<li><strong>Half-completed:</strong> in your tracker folder, the command to create the project is the one for you to write (look at section 3: which flag, which name). The three library installs and the <code>app</code> and <code>tests</code> folders you now know how to do.</li>
+<li><strong>Your own:</strong> the check at the end of step 1 (Python version, imports, a commit in <code>git log</code>) must pass.</li>
+</ol>
+<p>If you already did step 1, compare your folder to the example: is <code>.venv</code> ignored? Do <code>pyproject.toml</code> and <code>uv.lock</code> list the libraries? Is there a commit?</p>
+
+<h2>7 · What goes wrong, and what it means</h2>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td><code>command not found: uv</code></td><td>uv is not installed or not on your path. Ask your teacher; do not install a second Python manager.</td></tr>
+<tr><td><code>ModuleNotFoundError: No module named 'fastapi'</code></td><td>You ran plain <code>python</code>, or you are in the wrong folder. Run <code>pwd</code>, then use <code>uv run python ...</code> from the project folder.</td></tr>
+<tr><td><code>zsh: no matches found: fastapi[standard]</code></td><td>The shell treated the brackets specially. Put the name in quotes.</td></tr>
+<tr><td>git says <code>Please tell me who you are</code></td><td>Run the two <code>git config</code> lines from section 4.</td></tr>
+</table>
+<p class="side">Log anything that stops you for more than a few minutes in <code>walls.md</code>: what you saw, what you tried, minutes lost, how you got past it.</p>
+
+<h2>8 · Recall, with no notes</h2>
+<div class="q" data-answer="2"><p>1. Why does each project get its own <code>.venv</code>?</p>
+<label>It makes Python code run faster</label>
+<label>It stores your git history safely</label>
+<label>It stops library versions from clashing</label>
+<label>It lets people edit one file</label>
+<div class="why">Two projects may need different versions of one library, and a shared folder can hold only one. A private environment per project avoids the clash. It does not speed anything up and has nothing to do with git.</div></div>
+
+<div class="q" data-answer="0"><p>2. You ran <code>uv add --dev pytest</code>. Where does pytest appear in <code>pyproject.toml</code>?</p>
+<label>Under the dev dependency group</label>
+<label>Under the normal dependencies list</label>
+<label>In the lock file only</label>
+<label>In the hidden environment folder</label>
+<div class="why">The <code>--dev</code> flag files the library under <code>[dependency-groups]</code>, in the list named dev, so production installs can skip it. The lock file records exact versions in addition, not instead.</div></div>
+
+<div class="q" data-answer="3"><p>3. <code>python app.py</code> fails with "No module named 'fastapi'" but the library is installed in your project. Most likely cause?</p>
+<label>FastAPI is broken on Linux</label>
+<label>The lock file is stale</label>
+<label>Git hid the library files</label>
+<label>You ran system Python only</label>
+<div class="why">Plain <code>python</code> uses the system's libraries, not your project's <code>.venv</code>. <code>uv run python app.py</code> uses the right interpreter.</div></div>
+
+<div class="q" data-answer="1"><p>4. After <code>git add .</code> and a commit, which of these is NOT in your history?</p>
+<label>The project settings file pyproject.toml</label>
+<label>The private environment folder .venv</label>
+<label>The pinned versions file uv.lock</label>
+<label>The empty package marker file</label>
+<div class="why"><code>.gitignore</code> lists <code>.venv</code>, so git skips it; it can be rebuilt from <code>pyproject.toml</code> and <code>uv.lock</code>. The other three files are tracked.</div></div>
+
+<div class="q" data-answer="2"><p>5. What does <code>uv.lock</code> give you that <code>pyproject.toml</code> alone does not?</p>
+<label>A faster internet connection for installs</label>
+<label>A list of your git commits</label>
+<label>The same exact library versions everywhere</label>
+<label>A backup copy of your code</label>
+<div class="why"><code>pyproject.toml</code> says "this version or newer"; <code>uv.lock</code> pins what was actually installed, so a new machine gets identical versions.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>uv's own guide, <a href="https://docs.astral.sh/uv/guides/projects/">Working on projects</a>, covers everything here and more. Pro Git (free online) explains the model behind commits. Neither is required.</p>
+<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which chapters get a second look.</p>
+<nav class="foot"><a href="../guide.html">← Project 0 guide</a><a href="c02-python-modules-types-decorators.html">Chapter 2: modules, types, decorators →</a></nav>
+</main><script src="../../../assets/quiz.js"></script></body></html>

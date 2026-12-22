@@ -1,0 +1,337 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter 9: SQL and the psycopg driver</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0 · Chapter 9 · Before step 8</div>
+<h1>SQL from zero, and talking to PostgreSQL from Python</h1>
+<p class="lede">Your database is running (<a href="c08-docker-and-postgres.html">chapter 8</a>) but empty. <strong>SQL</strong> (say "sequel") is the language you use to create tables and to put data in and get it out. This chapter teaches the SQL you need, run for real in your container, and then <strong>psycopg</strong>, the Python library that sends SQL to PostgreSQL. The worked example is a notes table. Type it, then do <a href="../guide.html#s8">step 8</a>, where you design your own table.</p>
+
+<div class="box win"><strong>Your win:</strong> you can create a table with sensible types and rules, insert, read, change and delete rows, keep the schema file safe to re-run, call the database from Python without opening yourself to SQL injection, and explain what a transaction and a commit are. About 90 minutes.</div>
+
+<div class="box"><strong>Checked 19 Dec 2026.</strong> Everything was run against PostgreSQL 18.7 in the <code>postgres:18</code> image (Docker 29.9.2), with Python 3.12.16 and psycopg 3.3.10 installed by <code>uv add "psycopg[binary]"</code>. I ran with scratch container and volume names and show the names you will type (<code>notes-db</code>). Timestamps and ids in outputs are from my run; yours will differ. Behaviour claims carry links to the PostgreSQL and psycopg documentation; the injection, transaction and connection-error results are my own runs.</div>
+
+<h2>1 · Tables, rows and SQL</h2>
+<p>A <strong>table</strong> is a grid. Each <strong>column</strong> has a name and a <strong>type</strong> (what kind of value it may hold); each <strong>row</strong> is one record. The set of table definitions is the <strong>schema</strong>. A SQL statement ends with a semicolon, and keywords are not case-sensitive; by habit they are written in capitals. Text values use single quotes: <code>'milk'</code>.</p>
+<p>Open a SQL session in the container (add <code>-it</code> as in chapter 8, then type statements at the <code>notes=#</code> prompt). In the transcripts below I show each statement followed by what PostgreSQL printed.</p>
+<pre class="cmd">docker exec -it notes-db psql -U postgres -d notes</pre>
+
+<h2>2 · Creating a table</h2>
+<pre class="cmd">CREATE TABLE IF NOT EXISTS notes (
+    id         BIGSERIAL PRIMARY KEY,
+    title      TEXT NOT NULL,
+    body       TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+<span class="exp"># CREATE TABLE</span></pre>
+<p>The pattern is <code>column_name TYPE rules...</code>, comma-separated. <code>IF NOT EXISTS</code> makes the statement do nothing, instead of failing, when the table already exists; that is what lets you run the file twice (section 7). <a href="https://www.postgresql.org/docs/18/sql-createtable.html">[CREATE TABLE]</a></p>
+<h3>Types you need</h3>
+<table>
+<tr><th>Type</th><th>Holds</th><th>Note</th></tr>
+<tr><td><code>TEXT</code></td><td>Text of any length.</td><td>Use it for names, titles, bodies.</td></tr>
+<tr><td><code>INTEGER</code></td><td>Whole number, about ±2 billion.</td><td>Counts, small quantities.</td></tr>
+<tr><td><code>BIGSERIAL</code></td><td>A whole number that PostgreSQL fills in for you, 1, 2, 3...</td><td>Used for <code>id</code>. It is a big integer plus an automatic counter. <a href="https://www.postgresql.org/docs/18/datatype-numeric.html#DATATYPE-SERIAL">[serial types]</a></td></tr>
+<tr><td><code>NUMERIC(8,2)</code></td><td>An exact decimal: up to 8 digits, 2 after the point.</td><td>Use for money. Unlike ordinary floating-point numbers it does not round (below).</td></tr>
+<tr><td><code>BOOLEAN</code></td><td><code>true</code> or <code>false</code>.</td><td>psql prints them as <code>t</code> and <code>f</code>.</td></tr>
+<tr><td><code>TIMESTAMPTZ</code></td><td>A moment in time, with time zone handling.</td><td>PostgreSQL stores it as one absolute instant and shows it in the session's zone. <a href="https://www.postgresql.org/docs/18/datatype-datetime.html">[date/time types]</a></td></tr>
+</table>
+<p>Floating-point numbers cannot hold 0.1 exactly. I ran this:</p>
+<pre class="cmd">SELECT 0.1::float8 + 0.2::float8 AS float_sum, 0.1::numeric + 0.2::numeric AS numeric_sum;
+<span class="exp">#       float_sum      | numeric_sum
+# ---------------------+-------------
+#  0.30000000000000004 |         0.3</span></pre>
+<p>(<code>::type</code> converts a value to a type.) Hence <code>NUMERIC</code> for anything where cents matter.</p>
+<h3>Rules (constraints)</h3>
+<p>A <strong>constraint</strong> is a rule the database enforces on every write, whoever writes. That is its value: a bug in your Python cannot put bad data in.</p>
+<table>
+<tr><th>Rule</th><th>Meaning</th></tr>
+<tr><td><code>PRIMARY KEY</code></td><td>This column identifies each row: unique and never empty. Every table gets one.</td></tr>
+<tr><td><code>NOT NULL</code></td><td>The value may not be missing. <strong>NULL</strong> is SQL's "no value".</td></tr>
+<tr><td><code>DEFAULT x</code></td><td>If an insert does not mention the column, use <code>x</code>. <code>now()</code> is the current time.</td></tr>
+<tr><td><code>UNIQUE</code></td><td>No two rows may share this value.</td></tr>
+</table>
+<p><a href="https://www.postgresql.org/docs/18/ddl-constraints.html">[constraints]</a>. To see <code>UNIQUE</code> and a type error fail on purpose I made a throwaway table (dropped afterwards):</p>
+<pre class="cmd">CREATE TABLE IF NOT EXISTS typedemo (
+  id BIGSERIAL PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  pinned BOOLEAN NOT NULL DEFAULT false,
+  views INTEGER NOT NULL DEFAULT 0,
+  price NUMERIC(8,2),
+  made TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO typedemo (name, price) VALUES ('a', 19.99);
+<span class="exp"># INSERT 0 1</span>
+INSERT INTO typedemo (name) VALUES ('a');
+<span class="exp"># ERROR:  duplicate key value violates unique constraint "typedemo_name_key"
+# DETAIL:  Key (name)=(a) already exists.</span>
+INSERT INTO typedemo (name, views) VALUES ('b', 'many');
+<span class="exp"># ERROR:  invalid input syntax for type integer: "many"</span>
+SELECT * FROM typedemo;
+<span class="exp">#  id | name | pinned | views | price |             made
+# ----+------+--------+-------+-------+-------------------------------
+#   1 | a    | f      |     0 | 19.99 | 2026-12-19 05:02:05.913885+00</span>
+DROP TABLE typedemo;</pre>
+<p>Read the first error: it names the rule broken (<code>typedemo_name_key</code>) and the offending value. Note the row that did go in: <code>pinned</code>, <code>views</code> and <code>made</code> were filled by their defaults, and <code>price</code>, which has no <code>NOT NULL</code>, could have stayed empty.</p>
+
+<h2>3 · Putting rows in: INSERT</h2>
+<pre class="cmd">INSERT INTO notes (title, body) VALUES ('Groceries', 'milk, eggs');
+<span class="exp"># INSERT 0 1</span>
+INSERT INTO notes (title, body) VALUES ('Ideas', 'learn SQL') RETURNING id, created_at;
+<span class="exp">#  id |          created_at
+# ----+-------------------------------
+#   2 | 2026-12-19 05:02:05.802144+00</span>
+INSERT INTO notes (title, body) VALUES ('Zebra', 'last one'), ('Apple', 'first one') RETURNING id, title;
+<span class="exp">#  id | title
+# ----+-------
+#   3 | Zebra
+#   4 | Apple</span></pre>
+<p>The form: <code>INSERT INTO table (columns) VALUES (values)</code>. You never mention <code>id</code> or <code>created_at</code>; their defaults fill them. <code>RETURNING</code> makes the insert print the columns you ask for, so you learn the new id without a second query. Several rows can be given at once, comma-separated. <a href="https://www.postgresql.org/docs/18/sql-insert.html">[INSERT]</a> A broken rule rejects the whole statement:</p>
+<pre class="cmd">INSERT INTO notes (title) VALUES ('no body');
+<span class="exp"># ERROR:  null value in column "body" of relation "notes" violates not-null constraint
+# DETAIL:  Failing row contains (5, no body, null, 2026-12-19 05:02:05.806307+00).</span></pre>
+<p>That statement stored nothing, but it used up id 5. Ids only go up and can have gaps; never rely on them being consecutive.</p>
+
+<h2>4 · Reading rows: SELECT</h2>
+<pre class="cmd">SELECT * FROM notes;
+<span class="exp">#  id |   title   |    body    |          created_at
+# ----+-----------+------------+-------------------------------
+#   1 | Groceries | milk, eggs | 2026-12-19 05:02:05.79435+00
+#   2 | Ideas     | learn SQL  | 2026-12-19 05:02:05.802144+00
+#   3 | Zebra     | last one   | 2026-12-19 05:02:05.804144+00
+#   4 | Apple     | first one  | 2026-12-19 05:02:05.804144+00</span></pre>
+<p><code>*</code> means "all columns". Name columns instead when you can. Now filter and sort:</p>
+<table>
+<tr><th>Part</th><th>Meaning</th></tr>
+<tr><td><code>WHERE condition</code></td><td>Keep only rows where the condition is true: <code>=</code>, <code>&gt;</code>, <code>LIKE 'A%'</code> (starts with A; <code>%</code> matches anything). Combine with <code>AND</code> / <code>OR</code>.</td></tr>
+<tr><td><code>ORDER BY col ASC|DESC</code></td><td>Sort. Without it, PostgreSQL promises <strong>no order at all</strong>.</td></tr>
+<tr><td><code>LIMIT n</code></td><td>Return at most <em>n</em> rows.</td></tr>
+</table>
+<pre class="cmd">SELECT id, title FROM notes WHERE title = 'Ideas';
+<span class="exp">#  2 | Ideas</span>
+SELECT id, title FROM notes WHERE id &gt; 2 ORDER BY title ASC;
+<span class="exp">#  4 | Apple
+#  3 | Zebra</span>
+SELECT id, title FROM notes ORDER BY created_at DESC LIMIT 2;
+<span class="exp">#  3 | Zebra
+#  4 | Apple</span>
+SELECT title FROM notes WHERE title LIKE 'A%';
+<span class="exp">#  Apple</span></pre>
+<p>Careful: to test for "no value" write <code>price IS NULL</code>. <code>price = NULL</code> is never true, because NULL means "unknown" and unknown equals nothing. <a href="https://www.postgresql.org/docs/18/functions-comparison.html">[comparison]</a> (I ran <code>= NULL</code> and it returned 0 rows.)</p>
+
+<h2>5 · Changing and removing rows: UPDATE and DELETE</h2>
+<pre class="cmd">UPDATE notes SET body = 'learn SQL well' WHERE id = 2;
+<span class="exp"># UPDATE 1</span>
+DELETE FROM notes WHERE title = 'Zebra' RETURNING id;
+<span class="exp">#  id
+# ----
+#   3
+# DELETE 1</span></pre>
+<p>The number after the word is how many rows changed. <strong>Always write the <code>WHERE</code>.</strong> Forget it and every row changes:</p>
+<pre class="cmd">UPDATE notes SET body = 'oops';
+<span class="exp"># UPDATE 3</span>
+SELECT id, body FROM notes;
+<span class="exp">#  id | body
+# ----+------
+#   1 | oops
+#   4 | oops
+#   2 | oops</span></pre>
+<p>Two lessons in one output: all three bodies are gone, and the rows came back in order 1, 4, 2, not 1, 2, 4, because with no <code>ORDER BY</code> PostgreSQL returns rows in whatever order is convenient.</p>
+
+<h2>6 · A schema file you can re-run</h2>
+<p>Typing <code>CREATE TABLE</code> by hand does not scale. Put it in a file, <code>schema.sql</code>, in your project, and feed it to <code>psql</code>:</p>
+<pre class="cmd">cat schema.sql
+<span class="exp"># CREATE TABLE IF NOT EXISTS notes (
+#     id         BIGSERIAL PRIMARY KEY,
+#     title      TEXT NOT NULL,
+#     body       TEXT NOT NULL,
+#     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+# );</span>
+docker exec -i notes-db psql -U postgres -d notes &lt; schema.sql
+<span class="exp"># CREATE TABLE</span>
+docker exec -i notes-db psql -U postgres -d notes &lt; schema.sql
+<span class="exp"># NOTICE:  relation "notes" already exists, skipping
+# CREATE TABLE</span></pre>
+<p>The <code>&lt;</code> is shell notation for "feed this file to the command's keyboard"; that is why the flag is <code>-i</code> (keep input open) without <code>-t</code>. A <em>re-runnable</em> file is one where the second run changes nothing and fails nothing: hence <code>IF NOT EXISTS</code>. The <code>NOTICE</code> is not an error. To add a column to a table that already exists, <code>CREATE TABLE</code> does nothing, so append a line that is also re-runnable:</p>
+<pre class="cmd">ALTER TABLE notes ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT false;
+<span class="exp"># ALTER TABLE      (second run: NOTICE:  column "pinned" of relation "notes" already exists, skipping)</span></pre>
+<p><a href="https://www.postgresql.org/docs/18/sql-altertable.html">[ALTER TABLE]</a>. Rows already in the table get the default. <code>\d notes</code> now lists <code>pinned | boolean | not null | false</code>.</p>
+
+<h2>7 · The psycopg driver</h2>
+<p>A <strong>driver</strong> is a library that speaks a database's network language for you. psycopg is the standard PostgreSQL driver for Python. Install it in your project (the quotes matter, as in chapter 1; <code>[binary]</code> bundles the pieces it needs so you install nothing else):</p>
+<pre class="cmd">uv add "psycopg[binary]"
+<span class="exp"># + psycopg==3.3.10
+# + psycopg-binary==3.3.10</span></pre>
+<table>
+<tr><th>Code</th><th>Meaning</th></tr>
+<tr><td><code>psycopg.connect(url)</code></td><td>Opens a <strong>connection</strong> to the database named in the URL (chapter 8, section 7).</td></tr>
+<tr><td><code>conn.execute(sql, params)</code></td><td>Runs one statement; returns a <strong>cursor</strong>, an object holding the result. <code>params</code> is a tuple of values.</td></tr>
+<tr><td><code>%s</code></td><td>A <strong>placeholder</strong> in the SQL for one value from <code>params</code>, in order.</td></tr>
+<tr><td><code>.fetchone()</code></td><td>The first row, or <code>None</code> when there are no rows.</td></tr>
+<tr><td><code>.fetchall()</code></td><td>A list of all rows (empty list if none).</td></tr>
+<tr><td><code>row_factory=dict_row</code></td><td>Make rows dictionaries keyed by column name instead of tuples.</td></tr>
+</table>
+<p><a href="https://www.psycopg.org/psycopg3/docs/basic/usage.html">[usage]</a> · <a href="https://www.psycopg.org/psycopg3/docs/advanced/rows.html">[row factories]</a>. A complete script, <code>notes_demo.py</code>:</p>
+<pre class="cmd">import psycopg
+from psycopg.rows import dict_row
+
+URL = "postgresql://postgres:devpass@localhost:5432/notes"
+
+with psycopg.connect(URL, row_factory=dict_row) as conn:
+    row = conn.execute(
+        "INSERT INTO notes (title, body) VALUES (%s, %s) RETURNING id, created_at",
+        ("Groceries", "milk, eggs"),
+    ).fetchone()
+    print("inserted:", row)
+    conn.execute("INSERT INTO notes (title, body) VALUES (%s, %s)", ("Ideas", "learn SQL"))
+
+with psycopg.connect(URL, row_factory=dict_row) as conn:
+    notes = conn.execute("SELECT id, title, body FROM notes ORDER BY id").fetchall()
+    for n in notes:
+        print(n)
+    one = conn.execute("SELECT id, title FROM notes WHERE id = %s", (999,)).fetchone()
+    print("missing:", one)
+
+with psycopg.connect(URL) as conn:
+    t = conn.execute("SELECT id, title, created_at FROM notes WHERE id = %s", (1,)).fetchone()
+    print(t, type(t).__name__, type(t[2]).__name__)
+    print(conn.execute("SELECT NULL::text").fetchone())</pre>
+<pre class="cmd">uv run python notes_demo.py
+<span class="exp"># inserted: {'id': 1, 'created_at': datetime.datetime(2026, 12, 19, 5, 2, 15, 319833, tzinfo=zoneinfo.ZoneInfo(key='Etc/UTC'))}
+# {'id': 1, 'title': 'Groceries', 'body': 'milk, eggs'}
+# {'id': 2, 'title': 'Ideas', 'body': 'learn SQL'}
+# missing: None
+# (1, 'Groceries', datetime.datetime(2026, 12, 19, 5, 2, 15, 319833, tzinfo=zoneinfo.ZoneInfo(key='Etc/UTC'))) tuple datetime
+# (None,)</span></pre>
+<p>Read it as a chain of facts. The parameters are a <strong>tuple</strong>, so one value is written <code>("x",)</code> with a trailing comma. <code>RETURNING</code> plus <code>fetchone()</code> gives you the new row. Plain rows are tuples, positional; with <code>dict_row</code> they are dictionaries. A missing row is <code>None</code>, so code must handle it. A <code>NULL</code> in the database arrives as <code>None</code>, and a <code>TIMESTAMPTZ</code> arrives as a Python <code>datetime</code> that knows its time zone. <a href="https://www.psycopg.org/psycopg3/docs/basic/adapt.html">[type adaptation]</a></p>
+
+<h2>8 · Why <code>%s</code>: SQL injection</h2>
+<p>You could build SQL by pasting a value into the string with an f-string. Do not. The reason is demonstrable. I made a table <code>users_demo</code> and wrote two lookups:</p>
+<pre class="cmd">def find_unsafe(conn, name):
+    sql = f"SELECT name, secret FROM users_demo WHERE name = '{name}'"
+    return conn.execute(sql).fetchall()
+
+def find_safe(conn, name):
+    return conn.execute("SELECT name, secret FROM users_demo WHERE name = %s", (name,)).fetchall()
+
+evil = "x' OR '1'='1"
+<span class="exp"># unsafe normal: [('ann', 'ann-secret')]
+# SQL sent: SELECT name, secret FROM users_demo WHERE name = 'x' OR '1'='1'
+# unsafe evil:   [('ann', 'ann-secret'), ('bob', 'bob-secret')]
+# safe evil:     []</span></pre>
+<p>The attacker's text closed the quote and added a condition that is always true, so every row came back. The f-string made the data <em>become part of the SQL</em>. Worse, a value can end a statement and start another:</p>
+<pre class="cmd">attack = "x'; DROP TABLE users_demo; --"
+conn.execute("SELECT * FROM users_demo WHERE name = %s", (attack,))
+print("after safe query, table:", exists(conn))
+conn.execute(f"SELECT * FROM users_demo WHERE name = '{attack}'")
+print("after unsafe query, table:", exists(conn))
+<span class="exp"># after safe query, table: users_demo
+# after unsafe query, table: None</span></pre>
+<p>The table was dropped. (<code>exists</code> asks <code>SELECT to_regclass('users_demo')</code>, which gives the table's name or <code>None</code>.) With <code>%s</code>, psycopg sends the SQL and the values <em>separately</em>; the database never parses a value as SQL, so the same attack is just a name that matches nothing. This is called <strong>SQL injection</strong>. <a href="https://www.psycopg.org/psycopg3/docs/basic/params.html">[psycopg: passing parameters]</a> The rule has no exceptions: values go through <code>%s</code>, never through f-strings or <code>+</code>. (Table and column names cannot be placeholders; you write those yourself, never from user input.)</p>
+
+<h2>9 · Transactions and commit</h2>
+<p>A <strong>transaction</strong> is a group of statements that succeed or fail together. A <strong>commit</strong> makes the group permanent and visible to everyone; a <strong>rollback</strong> throws it away. By default psycopg starts a transaction on your first statement and does <em>not</em> commit for you. <a href="https://www.psycopg.org/psycopg3/docs/basic/transactions.html">[transactions]</a> Using <code>with psycopg.connect(...) as conn:</code> commits when the block ends cleanly and rolls back if an exception leaves it; it also closes the connection (I checked: <code>conn.closed</code> is <code>True</code> and a later <code>execute</code> raises <code>OperationalError: the connection is closed</code>). I verified each case by reading the table from a fresh connection:</p>
+<pre class="cmd">start: ['Groceries', 'Ideas']
+<span class="exp"># with block, clean exit, inserted "clean"        -&gt; ['Groceries', 'Ideas', 'clean']
+# with block, raise RuntimeError after "doomed"   -&gt; ['Groceries', 'Ideas', 'clean']          (rolled back)
+# connect() without with, insert, close(), no commit -&gt; ['Groceries', 'Ideas', 'clean']       (lost)
+# connect() without with, insert, conn.commit()   -&gt; [..., 'manual']
+# second connection, before the first commits     -&gt; [..., 'manual']                          (pending row invisible)
+# second connection, after the first commits      -&gt; [..., 'manual', 'pending']</span></pre>
+<p>(Each line is one experiment, summarised from the script's printed lines.) The takeaway: use the <code>with</code> form, and your writes are saved exactly when the block succeeds. A database error also raises an exception, so the block rolls back. For example, inserting without a body raises <code>psycopg.errors.NotNullViolation: null value in column "body" of relation "notes" violates not-null constraint</code>; psycopg has one such class per rule, and they all inherit from <code>psycopg.Error</code>.</p>
+<p>Connection failures raise <code>psycopg.OperationalError</code>. I provoked three:</p>
+<pre class="cmd"><span class="exp"># port 5439 (nothing listening):  connection failed: ... port 5439 failed: Connection refused
+# wrong password:                 ... FATAL:  password authentication failed for user "postgres"
+# unknown database "nodb":        ... FATAL:  database "nodb" does not exist</span></pre>
+
+<h2>10 · Your turn: faded task</h2>
+<ol>
+<li><strong>Completed example:</strong> sections 2 to 9. Type the notes table and run <code>notes_demo.py</code>.</li>
+<li><strong>Half-completed.</strong> Add a <code>pinned</code> flag (default false) to notes, and write a function that finds notes whose title <em>contains</em> some text, ignoring capital letters. <code>ILIKE</code> is <code>LIKE</code> without case sensitivity. Fill the gaps:
+<pre class="cmd">-- schema.sql: add a line that is safe to run twice
+ALTER TABLE notes ______ ______ IF NOT EXISTS pinned ______ NOT NULL DEFAULT false;
+
+def find_by_title(conn, text):
+    return conn.execute(
+        "SELECT id, title, pinned FROM notes WHERE title ______ %s ORDER BY id",
+        (______,),
+    ).fetchall()</pre>
+<details><summary>Solution</summary>
+<pre class="cmd">ALTER TABLE notes ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT false;
+
+def find_by_title(conn, text):
+    return conn.execute(
+        "SELECT id, title, pinned FROM notes WHERE title ILIKE %s ORDER BY id",
+        (f"%{text}%",),
+    ).fetchall()</pre>
+<p>The <code>%</code> wildcards go inside the <em>value</em> you pass, not into the SQL, so the query stays parameterised. I ran it after <code>UPDATE notes SET pinned = true WHERE title = 'Ideas'</code>:</p>
+<pre class="cmd">print(find_by_title(conn, "id"))
+print(find_by_title(conn, "zzz"))
+<span class="exp"># [{'id': 2, 'title': 'Ideas', 'pinned': True}]
+# []</span></pre></details></li>
+<li><strong>Your own:</strong> <a href="../guide.html#s8">step 8</a>. First read the primer below, then try the step.</li>
+</ol>
+
+<h2>11 · Primer: choosing columns and constraints</h2>
+<p>Table design is a judgment, not a recipe, so this is a set of questions to ask, not an answer. For each thing your table must remember, ask:</p>
+<ul>
+<li><strong>What is it?</strong> Text goes in <code>TEXT</code>; a whole count in <code>INTEGER</code>; an amount of money in <code>NUMERIC</code>, never a float; a yes/no in <code>BOOLEAN</code>; a moment in <code>TIMESTAMPTZ</code>.</li>
+<li><strong>May it be missing?</strong> If a row makes no sense without it, <code>NOT NULL</code>. Allow NULL only when "unknown" is a real state, and remember your Python then receives <code>None</code>.</li>
+<li><strong>Is there a sensible default?</strong> Timestamps of creation: <code>DEFAULT now()</code>. Flags: <code>DEFAULT false</code>.</li>
+<li><strong>Must it be unique?</strong> Only if duplicates would be wrong, not merely unlikely.</li>
+<li><strong>What identifies a row?</strong> Almost always a <code>BIGSERIAL PRIMARY KEY</code> called <code>id</code>.</li>
+<li><strong>What rule would you regret not enforcing?</strong> The database is the last line of defence; rules there protect you from your own bugs.</li>
+</ul>
+<p><strong>Try first.</strong> Before reading further, open <a href="../guide.html#s8">step 8</a> and write your own <code>schema.sql</code> from the project's description, then run it twice. Only afterwards compare it with the worked table above, asking for each column of mine: did you choose that type, that <code>NOT NULL</code>, that default, and why or why not? A difference is not a mistake; an unexplained difference is the thing to think about.</p>
+
+<h2>12 · What goes wrong, and what it means</h2>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td><code>ERROR:  relation "notes" does not exist</code></td><td>You queried before creating the table, or you are in the wrong database. Apply <code>schema.sql</code>; check with <code>\dt</code>.</td></tr>
+<tr><td><code>ERROR:  null value in column "body" ... violates not-null constraint</code></td><td>An insert left out a <code>NOT NULL</code> column that has no default. Supply a value.</td></tr>
+<tr><td><code>ERROR:  duplicate key value violates unique constraint "..."</code></td><td>A value already exists in a <code>UNIQUE</code> or primary-key column. The <code>DETAIL</code> line names it.</td></tr>
+<tr><td><code>ERROR:  invalid input syntax for type integer: "many"</code></td><td>A value does not fit the column's type.</td></tr>
+<tr><td><code>NOTICE:  relation "notes" already exists, skipping</code></td><td>Not an error: <code>IF NOT EXISTS</code> did its job.</td></tr>
+<tr><td>Your insert ran, but the row is missing later</td><td>You never committed. Use <code>with psycopg.connect(...) as conn:</code> or call <code>conn.commit()</code>.</td></tr>
+<tr><td><code>connection failed: ... Connection refused</code></td><td>The container is not running, or the port in <code>DATABASE_URL</code> is wrong. See <a href="c08-docker-and-postgres.html">chapter 8</a>, section 9.</td></tr>
+<tr><td><code>psycopg.OperationalError: the connection is closed</code></td><td>You used <code>conn</code> after its <code>with</code> block ended. Do the work inside the block.</td></tr>
+</table>
+<p class="side">Log anything that stops you for more than a few minutes in <code>walls.md</code>: what you saw, what you tried, minutes lost, how you got past it.</p>
+
+<h2>13 · Recall, with no notes</h2>
+<div class="q" data-answer="2"><p>1. Why must values go through <code>%s</code> placeholders instead of an f-string?</p>
+<label>It makes queries run faster</label>
+<label>It lets you skip commit</label>
+<label>Input stays data, never SQL</label>
+<label>Python requires it for strings</label>
+<div class="why">With placeholders the SQL and the values travel separately, so a value like <code>x' OR '1'='1</code> cannot change the query. Speed and commits are unrelated.</div></div>
+
+<div class="q" data-answer="0"><p>2. Inside <code>with psycopg.connect(url) as conn:</code> you insert a row, then an exception escapes the block. What happens to the row?</p>
+<label>It is rolled back</label>
+<label>It is committed anyway</label>
+<label>It waits for commit</label>
+<label>It is saved twice</label>
+<div class="why">A clean exit commits; an exception rolls the transaction back, so the insert is discarded.</div></div>
+
+<div class="q" data-answer="3"><p>3. <code>conn.execute("SELECT ... WHERE id = %s", (999,)).fetchone()</code> matches no row. What do you get?</p>
+<label>An empty tuple</label>
+<label>An empty list</label>
+<label>Raises an error</label>
+<label>The value None</label>
+<div class="why"><code>fetchone()</code> returns <code>None</code> when there is no row. (<code>fetchall()</code> would return an empty list.) Your code must check for it.</div></div>
+
+<div class="q" data-answer="1"><p>4. Why does <code>schema.sql</code> say <code>CREATE TABLE IF NOT EXISTS</code>?</p>
+<label>To make the table faster</label>
+<label>Running it twice is harmless</label>
+<label>PostgreSQL needs it for ids</label>
+<label>It copies old table rows</label>
+<div class="why">Without it the second run fails because the table exists. With it, PostgreSQL prints a notice and moves on, so the file is safe to re-run.</div></div>
+
+<div class="q" data-answer="2"><p>5. (Chapter 8) Python says <code>Connection refused</code> on port 5432 while you believe the database is up. What do you check first?</p>
+<label>Whether Python has enough memory</label>
+<label>Whether uv.lock was ever committed</label>
+<label>Whether the container is running</label>
+<label>Whether the table has rows</label>
+<div class="why">Refused means nothing is listening there. <code>docker ps</code> shows whether the container is up, and <code>docker logs</code> whether PostgreSQL finished starting.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>The <a href="https://www.postgresql.org/docs/18/tutorial-sql.html">PostgreSQL tutorial</a> and the <a href="https://www.psycopg.org/psycopg3/docs/basic/index.html">psycopg basic usage</a> pages go further. Neither is required.</p>
+<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which chapters get a second look.</p>
+<nav class="foot"><a href="c08-docker-and-postgres.html">← Chapter 8: Docker and PostgreSQL</a><a href="../guide.html#s8">Guide step 8</a><a href="c10-database-in-fastapi.html">Chapter 10: the database in FastAPI →</a></nav>
+</main><script src="../../../assets/quiz.js"></script></body></html>

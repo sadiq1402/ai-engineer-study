@@ -1,0 +1,294 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter 2: modules, packages, type hints, decorators</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0 · Chapter 2 · Before step 3</div>
+<h1>Modules, type hints and decorators</h1>
+<p class="lede">Every FastAPI program you will read or write rests on three Python ideas: code split across files that import each other, annotations that say what type a value should be, and the <code>@</code> line above a function. If any of them is vague, the first endpoint looks like magic. This chapter makes each one plain, with small runnable experiments in a notes project. Read it before <a href="../guide.html#s3">step 3</a>, and before <a href="c04-fastapi-first-endpoint.html">chapter 4</a>.</p>
+
+<div class="box win"><strong>Your win:</strong> you can split code into a package and import from it, say why a script works from one folder and fails from another, read a type hint, and write a decorator that registers a function in a dictionary. About 60 minutes.</div>
+
+<div class="box"><strong>Checked 19 Dec 2026.</strong> Every listing and output below was run on Linux with Python 3.14.8 (plain system <code>python3</code>), and the FastAPI and Pydantic parts with uv 0.13.10, FastAPI 0.168.3, Pydantic 2.14.4 and mypy 2.5.0. Your Python may be 3.12 or newer; the behaviour shown is the same. Paths in outputs are from my machine; yours will differ. I did not run anything on Windows or macOS.</div>
+
+<p>This chapter assumes you can write a function, use a dictionary, and write a small class. If not, the optional lessons <a href="../../../python/lessons/0008-functions.html">Python 0008 (functions)</a> and <a href="../../../python/lessons/0010-classes-and-dataclasses.html">0010 (classes)</a> cover them. Nothing else is assumed.</p>
+
+<h2>1 · A module is a file</h2>
+<p>A <strong>module</strong> is one <code>.py</code> file. Its <em>name</em> is the filename without <code>.py</code>. A file <code>titles.py</code> is the module <code>titles</code>. You use it from another file with <code>import</code>. Three forms cover almost everything:</p>
+<table>
+<tr><th>Form</th><th>What it does</th></tr>
+<tr><td><code>import app.titles</code></td><td>Loads the module. You write the full name each time: <code>app.titles.make_title(...)</code>.</td></tr>
+<tr><td><code>from app.titles import make_title</code></td><td>Loads the module and gives you one name from it, usable bare: <code>make_title(...)</code>.</td></tr>
+<tr><td><code>import x as y</code> or <code>from x import a as b</code></td><td>Same, but you choose a shorter local name. <code>from app.titles import make_title as mt</code> lets you write <code>mt(...)</code>.</td></tr>
+</table>
+<p>A <strong>package</strong> is a folder of modules. Put a file named <code>__init__.py</code> in the folder (it may be empty) and Python treats the folder as a package. The dots in <code>app.titles</code> mean "module <code>titles</code> inside package <code>app</code>". Python runs a module's top-level code the <em>first</em> time it is imported, then remembers it.</p>
+<p class="side">In recent Python, a folder without <code>__init__.py</code> can still be imported (I checked: <code>import plain.a</code> worked). Tools such as pytest and editors behave better with the file present, and chapter 1 already had you create it. Keep doing so.</p>
+
+<h2>2 · A complete worked example: a notes package</h2>
+<p>Make this layout in a scratch folder (not your project). The file contents are shown after the tree.</p>
+<pre class="cmd">n/
+  run_notes.py
+  app/
+    __init__.py      (empty)
+    titles.py
+    where.py</pre>
+<p><code>app/titles.py</code> holds one function: the first line of a note body, cut to 20 characters, to use as a title.</p>
+<pre>def make_title(body):
+    return body.strip().split("\n")[0][:20]</pre>
+<p><code>app/where.py</code> prints one fact we will need in section 3:</p>
+<pre>import sys
+print("first sys.path entry:", repr(sys.path[0]))</pre>
+<p><code>run_notes.py</code> uses all three import forms:</p>
+<pre>import sys
+print("first sys.path entry:", repr(sys.path[0]))
+import app.titles
+print(app.titles.make_title("Buy milk\nand eggs"))
+from app.titles import make_title as mt
+print(mt("  Call Sam  "))
+from app import titles
+print(titles.make_title("x"))</pre>
+<pre class="cmd">cd n
+python3 run_notes.py
+<span class="exp"># first sys.path entry: '/tmp/.../n'
+# Buy milk
+# Call Sam
+# x</span></pre>
+<p><code>from app import titles</code> is the third pattern: import a <em>module</em> out of a package. All three work and you will see all three in other people's code.</p>
+
+<h2>3 · How Python finds a module, and why your folder matters</h2>
+<p>When you write <code>import app.titles</code>, Python looks for a module called <code>app</code> in a list of folders, in order, and uses the first match. That list is <code>sys.path</code>, a normal Python list of strings. Its first entry is decided by <em>how you started Python</em>, and that is the source of the most common beginner import error.</p>
+<table>
+<tr><th>You run</th><th>First entry of <code>sys.path</code></th></tr>
+<tr><td><code>python script.py</code></td><td>The folder that contains <code>script.py</code>, wherever you are standing.</td></tr>
+<tr><td><code>python -m package.module</code></td><td>The folder you are <em>currently in</em> (the current directory).</td></tr>
+<tr><td><code>python -c "..."</code> or the interactive prompt</td><td>An empty string, meaning the current directory.</td></tr>
+</table>
+<p>The <code>-m</code> flag means "run this module by its package name". Now prove both rows. <code>app/where.py</code> is the same file in both runs:</p>
+<pre class="cmd">python3 app/where.py
+<span class="exp"># first sys.path entry: '/tmp/.../n/app'</span>
+python3 -m app.where
+<span class="exp"># first sys.path entry: '/tmp/.../n'</span></pre>
+<p>Run as a script, the first entry is the <code>app</code> folder itself. Run with <code>-m</code>, it is <code>n</code>, the folder I stood in. This difference decides whether <code>import app...</code> can succeed, because Python needs the folder that <em>contains</em> <code>app</code> on the list. Add a file <code>app/uses_sibling.py</code>:</p>
+<pre>from app.titles import make_title
+print(make_title("Plan trip"))</pre>
+<pre class="cmd">python3 app/uses_sibling.py
+<span class="exp"># Traceback (most recent call last):
+#   File ".../n/app/uses_sibling.py", line 1, in &lt;module&gt;
+#     from app.titles import make_title
+# ModuleNotFoundError: No module named 'app'</span>
+python3 -m app.uses_sibling
+<span class="exp"># Plan trip</span></pre>
+<p>The first run put <code>n/app</code> on the list, where there is no module named <code>app</code>. The second put <code>n</code> there, which works. Now the folder rule: <code>-m</code> uses where <em>you stand</em>. Stand inside <code>app</code> and it fails:</p>
+<pre class="cmd">cd app
+python3 -m app.where
+<span class="exp"># /usr/bin/python3: Error while finding module specification for 'app.where' (ModuleNotFoundError: No module named 'app')</span>
+cd ..</pre>
+<p>But <code>python run_notes.py</code> works from any folder, because its first entry is the script's own folder, not yours. I checked this by running it from <code>/tmp</code>. The practical rule: <strong>stand in the project's root folder (the one holding <code>app/</code> and <code>pyproject.toml</code>) and run things from there.</strong> Later chapters rely on it: <code>uv run fastapi dev app/main.py</code> and <code>uv run pytest</code> both start from the project root, and the <code>pythonpath = ["."]</code> line in <code>pyproject.toml</code> tells pytest to put that root on the list.</p>
+<p>One more trap. Python checks the first folder first, so a file of yours named like a library hides the library. I made a file <code>random.py</code> next to my script, and <code>import random</code> loaded mine: <code>random.__file__</code> printed my file's path. Never name a module after a standard or installed library (<code>random.py</code>, <code>json.py</code>, <code>fastapi.py</code>).</p>
+<p>You will also see <code>from .titles import make_title</code> with a leading dot: a <em>relative</em> import, "from the module next to me". It works with <code>-m</code> and fails with a plain script run (<code>ImportError: attempted relative import with no known parent package</code>). Prefer the full form <code>from app.titles import ...</code> in this project; it works the same way everywhere.</p>
+<p>Finally, <code>__name__</code>: every module has it. When a file is run directly it is <code>"__main__"</code>; when imported, it is the module's dotted name (I printed <code>app.nm</code>). That is why you will see <code>if __name__ == "__main__":</code> guarding code that should run only when the file is started directly.</p>
+
+<h2>4 · Type hints</h2>
+<p>A <strong>type hint</strong> (or <strong>annotation</strong>) says what type a value is meant to be. After a parameter, write <code>: type</code>; after the parentheses, write <code>-&gt; type</code> for what the function returns:</p>
+<pre>def word_count(body: str) -&gt; int:
+    return len(body.split())</pre>
+<p><strong>Python itself does not enforce hints.</strong> Run this and see:</p>
+<pre>def double(n: int) -&gt; int:
+    return n * 2
+
+print(double(4))
+print(double("ab"))</pre>
+<pre class="cmd"><span class="exp"># 8
+# abab</span></pre>
+<p>A string went into an <code>int</code> slot and Python happily repeated it. The hints are stored on the function and otherwise ignored:</p>
+<pre class="cmd">print(word_count.__annotations__)
+<span class="exp"># {'body': &lt;class 'str'&gt;, 'return': &lt;class 'int'&gt;}</span></pre>
+<p>So who reads them? <strong>Other programs.</strong> A <em>type checker</em> such as mypy reads the file without running it. On the file above it printed:</p>
+<pre class="cmd">uvx mypy h3.py
+<span class="exp"># h3.py:5: error: Argument 1 to "double" has incompatible type "str"; expected "int"  [arg-type]
+# Found 1 error in 1 file (checked 1 source file)</span></pre>
+<p>And libraries read them <em>while running</em>, using exactly that <code>__annotations__</code> dictionary. This is how FastAPI and Pydantic work. Pydantic is a library that checks and converts data according to the hints on a class. I ran this with Pydantic 2.14.4:</p>
+<pre>from pydantic import BaseModel
+
+class Note(BaseModel):
+    title: str
+    pages: int
+
+print(Note(title="a", pages="3"))
+try:
+    Note(title="a", pages="many")
+except Exception as e:
+    print(e)</pre>
+<pre class="cmd"><span class="exp"># title='a' pages=3
+# 1 validation error for Note
+# pages
+#   Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='many', input_type=str]</span></pre>
+<p>Here the hints <em>do</em> something: <code>"3"</code> became the integer 3, and <code>"many"</code> was rejected with a clear message. The hint did not change Python; Pydantic read it and acted. Remember this: <strong>a hint is information; a library decides what to do with it.</strong></p>
+<p>The forms you need:</p>
+<table>
+<tr><th>Hint</th><th>Meaning</th></tr>
+<tr><td><code>str</code>, <code>int</code>, <code>float</code>, <code>bool</code></td><td>A plain value of that type.</td></tr>
+<tr><td><code>list[str]</code></td><td>A list whose items are all strings.</td></tr>
+<tr><td><code>dict[str, int]</code></td><td>A dictionary with string keys and integer values.</td></tr>
+<tr><td><code>str | None</code></td><td>Either a string or <code>None</code> (read the bar as "or"). This marks a value that may be absent.</td></tr>
+</table>
+<pre>def first_tag(tags: list[str]) -&gt; str | None:
+    return tags[0] if tags else None
+
+counts: dict[str, int] = {"work": 2}
+print(first_tag(["a"]), first_tag([]))
+print(first_tag.__annotations__)</pre>
+<pre class="cmd"><span class="exp"># a None
+# {'tags': list[str], 'return': str | None}</span></pre>
+<p>A variable can carry a hint too (<code>counts: dict[str, int] = ...</code>). A hint after a function's parameter may also be followed by a default: <code>def f(limit: int = 10)</code>.</p>
+
+<h2>5 · Decorators from first principles</h2>
+<p>Functions in Python are values, like numbers. You can store one in a variable, pass it to another function, and return it from a function. A <strong>decorator</strong> uses exactly that: <em>a function that takes a function and returns a function</em>. Nothing more.</p>
+<p>Build the smallest useful one. <code>shout</code> takes a function and returns a new function that calls the original and makes its result upper-case:</p>
+<pre>def shout(func):
+    def wrapper(*args):
+        print("calling", func.__name__)
+        return func(*args).upper()
+    return wrapper
+
+def greet(name):
+    return "hello " + name
+
+greet = shout(greet)
+print(greet("sam"))</pre>
+<pre class="cmd"><span class="exp"># calling greet
+# HELLO SAM</span></pre>
+<p>Read the line <code>greet = shout(greet)</code> slowly: pass the old <code>greet</code> in, get a wrapped one back, and store it under the same name. (<code>*args</code> means "accept any positional arguments and pass them on".) Python offers shorthand for exactly this line. Put <code>@shout</code> directly above the <code>def</code>:</p>
+<pre>@shout
+def bye(name):
+    return "bye " + name
+
+print(bye("sam"))</pre>
+<pre class="cmd"><span class="exp"># calling bye
+# BYE SAM</span></pre>
+<p><code>@shout</code> above <code>def bye</code> means <code>bye = shout(bye)</code> right after the definition. That is all <code>@</code> is.</p>
+<p>Now the pattern that matters for this course. A decorator that takes an <em>argument</em>, like <code>@route("/hello")</code>, is one more layer: a function that takes the argument and returns the real decorator. And this decorator does not wrap anything; it <strong>registers</strong> the function in a dictionary and returns it unchanged:</p>
+<pre>routes = {}
+
+def route(path):
+    def register(func):
+        routes[path] = func
+        return func
+    return register
+
+@route("/hello")
+def hello():
+    return {"message": "hello"}
+
+@route("/notes")
+def list_notes():
+    return {"notes": []}
+
+print(routes)
+print(routes["/hello"]())</pre>
+<pre class="cmd"><span class="exp"># {'/hello': &lt;function hello at 0x7fe8dc19f480&gt;, '/notes': &lt;function list_notes at 0x7fe8dc19f530&gt;}
+# {'message': 'hello'}</span></pre>
+<p>Trace <code>@route("/hello")</code>: first Python calls <code>route("/hello")</code>, which returns <code>register</code>. Then it calls <code>register(hello)</code>, which stores <code>hello</code> in <code>routes["/hello"]</code>. After the file has run, <code>routes</code> is a phone book from paths to functions. A tiny "server" is then a lookup:</p>
+<pre>def handle(path):
+    func = routes.get(path)
+    if func is None:
+        return {"error": "not found"}
+    return func()
+
+print(handle("/notes"))
+print(handle("/nope"))</pre>
+<pre class="cmd"><span class="exp"># {'notes': []}
+# {'error': 'not found'}</span></pre>
+<p><strong>This is what FastAPI's <code>@app.get("/hello")</code> does.</strong> It records "when a GET request for <code>/hello</code> arrives, call this function" in the app's own table. I confirmed it with FastAPI 0.168.3:</p>
+<pre>from fastapi import FastAPI
+app = FastAPI()
+
+@app.get("/hello")
+def hello():
+    return {"message": "hello"}
+
+print([(r.path, r.methods) for r in app.routes if r.path == "/hello"])
+print(app.routes[-1].endpoint is hello)</pre>
+<pre class="cmd"><span class="exp"># [('/hello', {'GET'})]
+# True</span></pre>
+<p>The registered <code>endpoint</code> is your very function, unchanged. Real FastAPI also reads your hints to build the response and to check incoming data, which is chapters 4 and 5. One more word you will see: <code>async def</code> defines an <em>asynchronous</em> function; <a href="c04-fastapi-first-endpoint.html">chapter 4</a> says which kind to use, so ignore it for now.</p>
+
+<h2>6 · Your turn: faded task</h2>
+<ol>
+<li><strong>Completed example:</strong> the notes package and the <code>route</code> registry above. Type both into a scratch folder and run them from two folders to see the error and the fix.</li>
+<li><strong>Half-completed:</strong> a registry for HTTP methods. Fill the three gaps so the output matches. The solution is hidden below.</li>
+<li><strong>Your own:</strong> <a href="../guide.html#s3">step 3</a>, where FastAPI does the registering for you.</li>
+</ol>
+<div class="py box" data-py><textarea>routes = {}
+
+def route(method, path):
+    def register(func):
+        routes[(___, ___)] = func
+        return func
+    return register
+
+@route("GET", "/notes")
+def list_notes():
+    return {"notes": []}
+
+@route("POST", "/notes")
+def add_note():
+    return {"created": True}
+
+print(sorted(routes))
+print(routes[("POST", "/notes")]())
+# gap 3: write a line that prints how many routes are registered
+___</textarea></div>
+<p>Expected output: <code>[('GET', '/notes'), ('POST', '/notes')]</code>, then <code>{'created': True}</code>, then <code>2</code>.</p>
+<details class="rung"><summary>Solution</summary><div>
+<p>The key is the pair: <code>routes[(method, path)] = func</code>. The last line is <code>print(len(routes))</code>. A tuple works as a dictionary key; a list would not.</p>
+</div></details>
+
+<h2>7 · What goes wrong, and what it means</h2>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td><code>ModuleNotFoundError: No module named 'app'</code></td><td>The folder containing <code>app/</code> is not on <code>sys.path</code>. Stand in the project root and use <code>python -m ...</code> or <code>uv run</code>; do not run a file inside <code>app/</code> as a script.</td></tr>
+<tr><td><code>ModuleNotFoundError: No module named 'nothing_here'</code></td><td>No such module anywhere on the path: a typo, or a library not installed in this environment (chapter 1).</td></tr>
+<tr><td><code>ImportError: cannot import name 'nope' from 'app.titles' (.../app/titles.py)</code></td><td>The module was found, but it has no name <code>nope</code>. Check spelling inside that file.</td></tr>
+<tr><td><code>ImportError: attempted relative import with no known parent package</code></td><td>You used <code>from .x import y</code> in a file started as a plain script. Use the full form, or run with <code>-m</code>.</td></tr>
+<tr><td><code>AttributeError: 'int' object has no attribute 'split'</code></td><td>You passed a number to <code>word_count(body: str)</code>. Python did not stop you at the call, only when the body used the value. Hints do not protect you.</td></tr>
+<tr><td>Your own <code>random.py</code> is loaded instead of the library</td><td>A file of yours shadows the library. Rename it.</td></tr>
+</table>
+
+<h2>8 · Recall, with no notes</h2>
+<div class="q" data-answer="1"><p>1. You run <code>python app/tool.py</code> from the project root and it fails with ModuleNotFoundError for <code>app</code>. Why?</p>
+<label>The app folder is empty</label>
+<label>Python started inside app/ instead</label>
+<label>The file needs type hints</label>
+<label>Python cannot import any packages</label>
+<div class="why">Run as a script, the first <code>sys.path</code> entry is the script's own folder (<code>app/</code>), which does not contain a module named <code>app</code>. <code>python -m app.tool</code> from the root puts the root first.</div></div>
+
+<div class="q" data-answer="3"><p>2. A function says <code>def f(n: int)</code> and you call <code>f("x")</code>. What does plain Python do about the hint?</p>
+<label>Raises an error at call</label>
+<label>Converts the text to zero</label>
+<label>Refuses to start the file</label>
+<label>Nothing; it only stores it</label>
+<div class="why">Annotations are stored in <code>__annotations__</code> and not enforced. Checkers like mypy and libraries like Pydantic and FastAPI read them and act.</div></div>
+
+<div class="q" data-answer="0"><p>3. What does <code>@route("/hello")</code> above <code>def hello()</code> do in the registry example?</p>
+<label>Registers the function at path</label>
+<label>Runs the function immediately now</label>
+<label>Renames the function to route</label>
+<label>Deletes the function right afterwards</label>
+<div class="why">It calls <code>route("/hello")</code> to get <code>register</code>, then <code>register(hello)</code>, which stores <code>hello</code> in <code>routes["/hello"]</code> and returns it unchanged.</div></div>
+
+<div class="q" data-answer="2"><p>4. Which hint means "a string, or nothing at all"?</p>
+<label>list[str] or empty</label>
+<label>dict[str, None] always</label>
+<label>str | None</label>
+<label>str and None</label>
+<div class="why">The bar reads as "or". <code>str | None</code> allows a string or <code>None</code>, which is how you mark a value that may be missing.</div></div>
+
+<div class="q" data-answer="1"><p>5. Looking back at chapter 1: why must you stand in the project folder and use <code>uv run</code> for these experiments?</p>
+<label>uv deletes files outside folders</label>
+<label>It uses the project's environment</label>
+<label>Git refuses to run elsewhere</label>
+<label>The lock file follows you</label>
+<div class="why"><code>uv run</code> finds the project's <code>.venv</code>, so the libraries you added (FastAPI, Pydantic) are importable; the current folder also decides where <code>sys.path</code> starts for <code>-m</code>.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>The Python tutorial chapter <a href="https://docs.python.org/3/tutorial/modules.html">Modules</a> and the <a href="https://docs.python.org/3/library/sys.html#sys.path">sys.path documentation</a> describe the search order in full.</p>
+<nav class="foot"><a href="c01-environment-and-git.html">← Chapter 1: environment and git</a><a href="c03-http-json-and-design.html">Chapter 3: HTTP, JSON, design →</a></nav>
+</main><script src="../../../assets/quiz.js"></script><script src="../../../assets/pyrunner.js"></script></body></html>

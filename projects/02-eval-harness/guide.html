@@ -1,0 +1,81 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project 2 guide: eval harness</title><link rel="stylesheet" href="../../assets/course.css"><link rel="stylesheet" href="../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 2 · Eval harness · Guide · Weeks 3–8 · Steps 1–2 so far</div>
+<h1>Find out whether the assistant is any good, and prove it</h1>
+<p class="lede">Project 1 turned a conversation into data. This project answers the harder question: did the assistant do its job, and will you notice when a change makes it worse? You build it over weeks 3 to 8, publish it before week 9, and get asked about it in interviews. Every step has a chapter first, with a worked example in a different domain (a shop's chat assistant that looks up orders).</p>
+<p class="progress" data-progress="project-2-guide"></p>
+
+<div class="box win"><strong>Your win from steps 1 and 2:</strong> five pass or fail criteria that came from reading your own conversations, a golden set with the expected behaviour written by you, and one command that says which failures your checks catch, miss and wrongly flag.</div>
+
+<h2>The ticket</h2>
+<p>Your fictional insurer's claim-status assistant is about to get a new prompt. Before anyone ships it, the team wants to know what it gets wrong today and to have that measured automatically. You have synthetic conversations with failures planted on purpose, which lets you check the checker.</p>
+<p><strong>Done bar for the whole project</strong> (weeks 3 to 8): a golden set of 50 to 100 conversations; checks in code for handoffs, tool and argument correctness, turn latency and cost; an LLM judge calibrated on your own labels; tracing; a CI run that blocks a deliberately weakened prompt; a public repository with a write-up. <strong>Done bar for steps 1 and 2:</strong> <code>eval-plan.md</code>, at least 30 golden cases and four checks.</p>
+
+<div class="box rules"><strong>How each step works</strong>
+<ul>
+<li>Read the chapter, type its worked example, do its faded task, then build your own step. Step 1 is a judgment step: the reading of traces is yours, and nobody can do it for you.</li>
+<li>Hints are collapsed: a hint, a design sketch, a pointer into the chapter. No full solutions.</li>
+<li>Synthetic data only. This repository becomes public, so no employer data, code or transcripts, ever, and no API key in git.</li>
+<li>Log walls in <code>walls.md</code>. Commit after each step.</li>
+</ul></div>
+<p><strong>Where to work.</strong> The same <code>call-analyser</code> folder and git history as Project 1: the analyser and the harness are one codebase. Add a folder <code>evals/</code> for this project's files.</p>
+
+<h2>Steps</h2>
+<ul class="plan" data-plan="project-2-guide">
+<li><input type="checkbox" data-k="h1"><span><a href="#h1">Step 1</a> · Read your traces, group the failures, write criteria and an eval plan</span><span class="t">chapter 60 + build 90 min</span></li>
+<li><input type="checkbox" data-k="h2"><span><a href="#h2">Step 2</a> · A golden set and checks written in code</span><span class="t">chapter 60 + build 150 min</span></li>
+</ul>
+<p class="side">The later steps (the LLM judge, calibration, tracing, the CI gate) are added week by week.</p>
+
+<section class="step" id="h1">
+<div class="num">Step 1</div>
+<h2>Read your traces, group the failures, write criteria and an eval plan</h2>
+<div class="read"><strong>Read first:</strong> <a href="chapters/e01-why-evals-and-error-analysis.html">Chapter E1: why evals, and error analysis</a>, then do its faded task.</div>
+<dl>
+<dt>Outcome</dt><dd>At least 30 synthetic conversations (run your Project 1 generator for more grid cells; this costs money, so check your spend limit). A file <code>evals/notes.jsonl</code> with one note per conversation, written while <code>planted_failure</code> is hidden from you, and grouped with counts. In <code>eval-plan.md</code>: five pass or fail criteria from your biggest or most harmful groups, and for each the method (code, LLM judge or human) and whether it needs an expected value. Leave your held-out conversations unread.</dd>
+<dt>How you know it worked</dt><dd>Someone else could apply each criterion to a conversation and reach the same verdict. Then reveal <code>planted_failure</code> and write down which planted failures your notes missed. Bring the groups and criteria to your teacher.</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>Chapter E1, section 5: one note per conversation in plain words about what went wrong, before you invent any category. Groups come from the notes afterwards. Section 7 shows what turns a group into a criterion that can fail.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>A small script that prints one conversation at a time without the answer field. Your notes file: id, note, group. A count per group. Then the plan table from section 8, one row per criterion.</p>
+</div></details>
+<details class="rung"><summary>Rung 3 · pointer</summary><div>
+<p>Chapter E1, section 6 runs the whole method on the shop assistant, including the script that shows a trace. Your field names and your tools differ.</p>
+</div></details>
+</section>
+
+<section class="step" id="h2">
+<div class="num">Step 2</div>
+<h2>A golden set and checks written in code</h2>
+<div class="read"><strong>Read first:</strong> <a href="chapters/e02-checks-and-the-golden-set.html">Chapter E2: checks and the golden set</a>, then do its faded task.</div>
+<dl>
+<dt>Outcome</dt><dd><code>evals/expected.jsonl</code> with the expected tool, arguments and handoff for at least 30 conversations, written by you. <code>evals/checks.py</code> with four checks (right tool, right arguments, handoff, slowest assistant turn), each returning pass or fail with a reason. <code>evals/run.py</code> that runs them all and compares the result with the planted failures. <code>evals/test_checks.py</code> that proves each check can both pass and fail. A cost check is a fifth, only if your records carry token counts.</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">uv run python evals/run.py data/conversations.jsonl evals/expected.jsonl
+<span class="exp"># a row per conversation, totals per check, then caught, missed and false alarm counts</span>
+uv run pytest evals
+<span class="exp"># every check has a passing test and a failing one</span></pre>
+For every miss and false alarm, write one line: is the check wrong, the expected value wrong, or is this something code cannot check? The last group is the judge's job in the next steps.</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>Chapter E2, sections 2 and 3: write the expected values from what the caller asked, not from what the assistant did, or the checks can only agree with it. A check is a function of one conversation and its expected values.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>One function per check with the same shape of inputs and outputs, a list of those functions, and a runner that loads both files, joins them by id and loops. The comparison with planted failures is a separate piece that only counts. Say which planted failures each check is meant to find.</p>
+</div></details>
+<details class="rung"><summary>Rung 3 · pointer</summary><div>
+<p>Chapter E2, sections 4 to 6 are the runner, the reading of its output and the tests, for the shop assistant.</p>
+</div></details>
+</section>
+
+<h2>End of week 3</h2>
+<ol>
+<li>Say aloud, for two minutes with no notes: <em>how did you decide what to measure, and why is reading conversations first better than picking metrics?</em> After step 2, add: <em>what do your code checks miss, and why?</em></li>
+<li>Give your teacher <code>eval-plan.md</code>, your notes file, the run output and <code>walls.md</code>.</li>
+</ol>
+<div class="box"><strong>What I checked.</strong> The listings in chapters E1 and E2 were run on 22 Dec 2026; no model was called. Each chapter states what could not be verified.</div>
+<p class="side">If anything here is unclear, ask your teacher in the terminal.</p>
+<p><a href="../../weeks/week-03.html">Week 3 plan</a> · <a href="../01-call-analyser/guide.html">Project 1 guide</a> · <a href="../../reference/evals.html">Evals cheat sheet</a> · <a href="../../start.html">Dashboard</a></p>
+</main><script src="../../assets/checklist.js"></script></body></html>

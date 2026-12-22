@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Week 3 Plan</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">AI Engineer plan · Week 3 · Tue 29 Dec 2026 – Mon 4 Jan 2027</div>
+<h1>Week 3: finish the call analyser, and start measuring</h1>
+<p class="lede">Project 1 ends this week: a schema, an analyser that survives bad replies, and two prompt versions compared on the same cases (steps 4 to 7 of the <a href="../projects/01-call-analyser/guide.html">Project 1 guide</a>). Project 2, the eval harness, starts: you read your own conversations for failures and write pass or fail criteria (step 1 of the <a href="../projects/02-eval-harness/guide.html">Project 2 guide</a>). Project 0 gets its real tables (step 11 of the <a href="../projects/00-expense-tracker/guide.html">Project 0 guide</a>). Each step still has its chapter first; no outside reading is needed.</p>
+<p class="progress" data-progress="week-03"></p>
+
+<div class="box"><strong>Before you start.</strong> Weeks 1 and 2 are done, so you can begin as soon as you like, including before 29 Dec. Send your teacher <code>walls.md</code>, <code>schema.sql</code>, <code>spec.md</code> and <code>labelling.md</code> from those weeks: they decide which topics get a second-pass chapter, and they are what your week 3 steps build on.</div>
+
+<h2>Sessions</h2>
+<ul class="plan" data-plan="week-03">
+<li><input type="checkbox" data-k="r1"><span>Recall block, no notes: the recall questions of chapters <a href="../projects/00-expense-tracker/chapters/c05-request-bodies-and-pydantic.html">5</a>, <a href="../projects/00-expense-tracker/chapters/c09-sql-and-psycopg.html">9</a> and <a href="../projects/01-call-analyser/chapters/p01-calling-an-llm-api.html">P1</a>. Re-read the section for any you miss</span><span class="t">20 min</span></li>
+<li><input type="checkbox" data-k="q4"><span><a href="../projects/01-call-analyser/chapters/p03-structured-output-and-validation.html">Chapter P3</a>, sections 1 to 3, then <a href="../projects/01-call-analyser/guide.html#q4">Project 1 step 4</a>: the output schema</span><span class="t">95 min</span></li>
+<li><input type="checkbox" data-k="q5"><span>Chapter P3, the rest, then <a href="../projects/01-call-analyser/guide.html#q5">step 5</a>: the analyser with failures handled</span><span class="t">130 min</span></li>
+<li><input type="checkbox" data-k="d1"><span>DSA pattern 03 <a href="../dsa/lessons/0003-sliding-window.html">Sliding window</a>, then Best Time to Buy and Sell Stock</span><span class="t">65 min</span></li>
+<li><input type="checkbox" data-k="q6"><span><a href="../projects/01-call-analyser/chapters/p04-retries-timeouts-and-repair.html">Chapter P4</a>, then <a href="../projects/01-call-analyser/guide.html#q6">step 6</a>: retries, timeouts and one repair</span><span class="t">135 min</span></li>
+<li><input type="checkbox" data-k="s11"><span><a href="../projects/00-expense-tracker/chapters/c12-tables-keys-and-migrations.html">Chapter 12</a>, then <a href="../projects/00-expense-tracker/guide.html#s11">Project 0 step 11</a>: four tables and your first migration</span><span class="t">150 min</span></li>
+<li><input type="checkbox" data-k="q7"><span><a href="../projects/01-call-analyser/chapters/p05-prompt-versions-and-call-logging.html">Chapter P5</a>, then <a href="../projects/01-call-analyser/guide.html#q7">step 7</a>: two prompt versions compared, every call logged</span><span class="t">125 min</span></li>
+<li><input type="checkbox" data-k="d2"><span>Sliding window: Longest Substring Without Repeating Characters, then Longest Repeating Character Replacement</span><span class="t">70 min</span></li>
+<li><input type="checkbox" data-k="h1"><span><a href="../projects/02-eval-harness/chapters/e01-why-evals-and-error-analysis.html">Chapter E1</a>, then <a href="../projects/02-eval-harness/guide.html#h1">Project 2 step 1</a>: error analysis, five criteria, a one-page eval plan</span><span class="t">150 min</span></li>
+<li><input type="checkbox" data-k="g1"><span><a href="../design/lessons/0001-design-framework.html">Design 0001 Design framework</a>, including the ten-minute answer aloud</span><span class="t">40 min</span></li>
+<li><input type="checkbox" data-k="w"><span>End of week: say aloud for two minutes, with no notes, how you know an analyser reply is valid and how you know it is correct; give your teacher <code>walls.md</code>, your compare-run output, <code>eval-plan.md</code> and your migration files</span><span class="t">30 min</span></li>
+<li><strong>Only if the core is done. Otherwise these open week 4:</strong></li>
+<li><input type="checkbox" data-k="h2"><span><a href="../projects/02-eval-harness/chapters/e02-checks-and-the-golden-set.html">Chapter E2</a>, then <a href="../projects/02-eval-harness/guide.html#h2">Project 2 step 2</a>: golden set and code checks</span><span class="t">210 min</span></li>
+<li><input type="checkbox" data-k="s12"><span><a href="../projects/00-expense-tracker/chapters/c13-parsing-raw-text.html">Chapter 13</a>, then <a href="../projects/00-expense-tracker/guide.html#s12">Project 0 step 12</a>: parse a raw message</span><span class="t">140 min</span></li>
+<li><input type="checkbox" data-k="g2"><span><a href="../design/lessons/0002-classic-system-design.html">Design 0002 Classic system design</a>, sitting 1 of 4: sections 1 and 2</span><span class="t">60 min</span></li>
+<li><input type="checkbox" data-k="o1"><span><a href="../llmops/lessons/0001-what-llmops-adds.html">LLMOps 0001 What LLMOps adds</a></span><span class="t">25 min</span></li>
+<li><input type="checkbox" data-k="d3"><span>Sliding window stretch: Permutation in String</span><span class="t">35 min</span></li>
+</ul>
+<p class="side">Core is about 17 hours, one over your 16. The items below the line are about 8 hours more and are not expected, so the counter will not reach the total. If you fall behind inside the core, drop in this order: the second DSA block, then Design 0001. Project 1 steps, the recall block and the walls log stay: Project 1 closes this week, and Project 2 reads its output.</p>
+
+<h2>Rules that apply all week</h2>
+<ul>
+<li>Synthetic data only. Never paste employer data, code or real transcripts into a prompt, a file or git. Keep your API key out of git, and keep a spend limit on it.</li>
+<li>Write every project line yourself. DSA stays in a plain editor with a 25-minute cap per attempt, logged in <a href="../dsa/log.md">dsa/log.md</a>, with re-solves a day and a week later.</li>
+<li>Commit after every step. Keep <code>walls.md</code> up to date as you go.</li>
+</ul>
+
+<h2>Where this week sits</h2>
+<p>Week 3 of 22. Project 2 runs to week 8 and must be public by week 9 (from 9 Feb). Project 0 runs to week 5: after this week it still needs the ingest step with duplicate handling, categories, listing and summaries, Docker Compose and the README. There are no chapters for walls yet, because none have been reported.</p>
+<h2>Courses</h2>
+<p><a href="../index.html">LLM Foundations</a> · <a href="../python/index.html">Python, deeply</a> · <a href="../dsa/index.html">DSA in Python</a> · <a href="../design/index.html">System design</a> · <a href="../reference/evals.html">Evals cheat sheet</a> · <a href="../syllabus.md">Full syllabus</a></p>
+<p><a href="week-02.html">Week 2 plan</a> · <a href="../start.html">Dashboard</a></p>
+</main><script src="../assets/checklist.js"></script></body></html>

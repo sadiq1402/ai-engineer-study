@@ -15,3 +15,5 @@ details.rung>div{padding:0 .9rem .8rem}
 details.rung p:first-child{margin-top:.2rem}
 details.wall>summary{color:var(--bad)}
 .box.rules li{margin:.25rem 0}
+.read{border-left:3px solid var(--accent);padding:.35rem .9rem;margin:.7rem 0;background:var(--card)}
+.read a{font-weight:600}

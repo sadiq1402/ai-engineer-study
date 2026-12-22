@@ -1,0 +1,347 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter 13: parsing raw text</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0 · Chapter 13 · Serves step 12</div>
+<h1>Turning a line of text into a typed record</h1>
+<p class="lede">Your API stores raw text, and nothing in it can be sorted or added up. <strong>Parsing</strong> means reading text by rules and producing values with proper types: a date as a date, a number as a number. This chapter teaches the string methods, then regular expressions from zero, then a parser with table tests. The example parses forwarded note lines in the notes project. Then do <a href="../guide.html#s12">step 12</a>.</p>
+
+<div class="box win"><strong>Your win:</strong> you can write and read a regular expression with named groups, convert the captured pieces into dates and exact numbers, try several formats in order, treat "I cannot read this" as a normal answer, and test it all from one table. About 90 minutes.</div>
+
+<div class="box"><strong>Checked 22 Dec 2026.</strong> The files, tests and failures were run on Linux with uv 0.13.10, Python 3.12.16 and pytest 9.2.0. Each runnable box's code was also run with that Python on the command line; The page renders in headless Chromium with its seven boxes, but I did not click Run in a browser (the boxes use a browser build of Python and need internet the first time). Python 3.13 and later word some error messages differently. I did not test on macOS or Windows.</div>
+
+<h2>1 · The job, and why the parser stands alone</h2>
+<p>Notes arrive as lines typed or forwarded by different people:</p>
+<pre class="cmd">[KX-4821] 22/12/2026 Book the dentist
+[KX-4822] 05/01/2027 Renew library card (1.5h)
+Fwd: Water the plants | ref QP-0007 | due 3 Jan 2027
+Lunch on Friday?</pre>
+<p>Each of the first three holds a reference code, a due date, a title, and sometimes an estimate in hours. The last one holds none of that.</p>
+<p>The parser will be a <strong>pure function</strong>: its result depends only on its argument, and it changes nothing outside itself. No database, no web request, no clock, no printing. Give it the same line and you get the same record, so testing it needs no server and no setup: call it and compare.</p>
+
+<h2>2 · String methods first</h2>
+<p>A string has <strong>methods</strong>, functions called with a dot. Run this, then change the line and run again:</p>
+<div class="py box" data-py><textarea>line = "  [KX-4821] 22/12/2026 Book the dentist \n"
+clean = line.strip()
+print(repr(clean))
+print(clean.lower())
+print(clean.startswith("["), "dentist" in clean)
+print(clean.split())
+print(clean.split(maxsplit=2))
+print(" ".join("Call    Sam".split()))</textarea></div>
+<table>
+<tr><th>Code</th><th>Result</th></tr>
+<tr><td><code>s.strip()</code></td><td>A copy without spaces and newlines at both ends.</td></tr>
+<tr><td><code>s.lower()</code>, <code>s.startswith(x)</code>, <code>x in s</code></td><td>Lower-case copy; does it begin with <code>x</code>; does it contain <code>x</code>.</td></tr>
+<tr><td><code>s.split()</code></td><td>A list of the pieces between runs of whitespace.</td></tr>
+<tr><td><code>s.split(maxsplit=2)</code></td><td>Cut at most twice; the rest stays whole.</td></tr>
+<tr><td><code>" ".join(pieces)</code></td><td>Glue the pieces with one space. With <code>split()</code> it squeezes repeated spaces.</td></tr>
+<tr><td><code>s.replace(old, new)</code></td><td>A copy with every <code>old</code> swapped for <code>new</code>.</td></tr>
+</table>
+<p>Prefer these when they are enough; they are easy to read. They stop being enough when you must check a <em>shape</em>. Predict what the second line gives:</p>
+<div class="py box" data-py data-predict><textarea>for line in [
+    "[KX-4821] 22/12/2026 Book the dentist",
+    "[KX-4821]22/12/2026 Book the dentist",
+    "Lunch with Sam on Friday",
+]:
+    print(line.split(maxsplit=2))</textarea></div>
+<p>One missing space shifts every piece, and an unrelated sentence splits just as happily. <code>split</code> never says "this is not my format".</p>
+
+<h2>3 · Regular expressions from zero</h2>
+<p>A <strong>regular expression</strong> (regex) is a small pattern language that describes the shape of text. Python's module for it is <code>re</code>. Two functions matter here <a href="https://docs.python.org/3.12/library/re.html">[re docs]</a>:</p>
+<table>
+<tr><th>Call</th><th>Succeeds when</th></tr>
+<tr><td><code>re.search(pattern, s)</code></td><td>the pattern is found <em>anywhere</em> inside <code>s</code>.</td></tr>
+<tr><td><code>re.fullmatch(pattern, s)</code></td><td>the <em>whole</em> of <code>s</code> fits the pattern.</td></tr>
+</table>
+<p>Both return a <strong>match object</strong> on success and <code>None</code> on failure. Write patterns as <strong>raw strings</strong>, <code>r"..."</code>. In a normal string Python itself treats the backslash specially (<code>"\b"</code> becomes one invisible character); in a raw string it stays a backslash for <code>re</code> to read.</p>
+<div class="py box" data-py><textarea>import re
+
+pattern = r"KX-\d{4}"
+print(re.search(pattern, "see KX-4821 today"))
+print(re.fullmatch(pattern, "see KX-4821 today"))
+print(re.fullmatch(pattern, "KX-4821"))
+print(re.search(pattern, "see KX-48 today"))</textarea></div>
+<p>For reading a whole record, use <code>fullmatch</code>: leftover text then means "not my format" and is not silently ignored.</p>
+<h3>The pieces</h3>
+<table>
+<tr><th>Write</th><th>Matches</th></tr>
+<tr><td><code>K</code>, <code>-</code>, <code>ref</code></td><td>Itself, exactly.</td></tr>
+<tr><td><code>\d</code> · <code>\s</code> · <code>.</code></td><td>One digit · one whitespace character · any one character except a newline.</td></tr>
+<tr><td><code>[A-Z]</code></td><td>One character from this set (here a capital letter). <code>[A-Za-z]</code> is any letter a to z.</td></tr>
+<tr><td><code>[^|]</code></td><td>One character that is <em>not</em> <code>|</code>. A leading <code>^</code> inside brackets means "not".</td></tr>
+<tr><td><code>+</code> · <code>*</code> · <code>?</code></td><td>The piece before it: one or more · zero or more · zero or one.</td></tr>
+<tr><td><code>{4}</code> · <code>{1,2}</code></td><td>Exactly four · one or two.</td></tr>
+<tr><td><code>\[</code> <code>\]</code> <code>\(</code> <code>\)</code> <code>\|</code> <code>\.</code></td><td>The literal character. Without the backslash it has a special meaning.</td></tr>
+<tr><td><code>(?P&lt;ref&gt;...)</code></td><td>A <strong>named group</strong>: match what is inside and remember it as <code>ref</code>.</td></tr>
+<tr><td><code>(?:...)?</code></td><td>Group pieces without remembering them; the <code>?</code> makes the whole group optional.</td></tr>
+</table>
+<p>Read <code>[A-Z]{2}-\d{4}</code> aloud: two capitals, a hyphen, four digits. With named groups you take the parts out by name:</p>
+<div class="py box" data-py><textarea>import re
+
+pattern = r"\[(?P&lt;ref&gt;[A-Z]{2}-\d{4})\] (?P&lt;title&gt;.+)"
+match = re.fullmatch(pattern, "[KX-4821] Book the dentist")
+print(match["ref"])
+print(match.groupdict())
+print(re.fullmatch(pattern, "Lunch on Friday?"))</textarea></div>
+<p><code>match["ref"]</code> is the text of that group, and <code>match.groupdict()</code> gives all named groups as a dictionary. Every captured value is a <em>string</em>. Always test for <code>None</code> before using a match.</p>
+<h3>Greedy and lazy</h3>
+<p><code>+</code> is <strong>greedy</strong>: it takes as much as it can while the whole pattern still succeeds. <code>+?</code> is <strong>lazy</strong>: it takes as little as it can. The difference shows when what follows is optional:</p>
+<div class="py box" data-py><textarea>import re
+
+line = "Renew library card (1.5h)"
+greedy = r"(?P&lt;title&gt;.+)(?: \((?P&lt;hours&gt;[\d.]+)h\))?"
+lazy = r"(?P&lt;title&gt;.+?)(?: \((?P&lt;hours&gt;[\d.]+)h\))?"
+print(re.fullmatch(greedy, line).groupdict())
+print(re.fullmatch(lazy, line).groupdict())</textarea></div>
+<p>The greedy title swallows <code>(1.5h)</code>, the optional group matches nothing, and no error appears. A group that took no part has the value <code>None</code>.</p>
+
+<h2>4 · From strings to real types</h2>
+<p><strong><code>Decimal</code></strong> (from <code>decimal</code>) is Python's exact decimal number, what psycopg returns for <code>NUMERIC</code> (<a href="c12-tables-keys-and-migrations.html">chapter 12</a>). Build it from a <em>string</em>. It rejects thousands separators, so remove commas first.</p>
+<p><strong><code>datetime.strptime(s, format)</code></strong> reads a date string using a format you describe, and raises <code>ValueError</code> if the string does not fit or the date does not exist <a href="https://docs.python.org/3.12/library/datetime.html#strftime-and-strptime-behavior">[format codes]</a>. <code>.date()</code> keeps the day and drops the time.</p>
+<table>
+<tr><th>Code</th><th>Means</th><th>Example</th></tr>
+<tr><td><code>%d</code></td><td>day of month</td><td><code>22</code>, <code>3</code></td></tr>
+<tr><td><code>%m</code></td><td>month as a number</td><td><code>12</code></td></tr>
+<tr><td><code>%b</code></td><td>short month name (English by default)</td><td><code>Jan</code></td></tr>
+<tr><td><code>%Y</code> · <code>%y</code></td><td>four-digit · two-digit year</td><td><code>2027</code> · <code>27</code></td></tr>
+</table>
+<div class="py box" data-py><textarea>from datetime import datetime
+from decimal import Decimal
+
+print(0.1 + 0.2)
+print(Decimal("0.1") + Decimal("0.2"))
+print(Decimal("1,250.50".replace(",", "")))
+
+due = datetime.strptime("22/12/2026", "%d/%m/%Y").date()
+print(repr(due))
+print(datetime.strptime("3 Jan 2027", "%d %b %Y").date())
+try:
+    datetime.strptime("31/02/2027", "%d/%m/%Y")
+except ValueError as err:
+    print("ValueError:", err)</textarea></div>
+
+<h2>5 · A record type for the result</h2>
+<p>A dictionary would work, but a misspelled key fails late. A <strong>dataclass</strong> is a class where you list the fields with their types and Python writes the constructor, the printed form and <code>==</code> for you <a href="https://docs.python.org/3.12/library/dataclasses.html">[dataclasses]</a>. <code>@dataclass</code> is a decorator (<a href="c02-python-modules-types-decorators.html">chapter 2</a>). <code>frozen=True</code> makes the record read-only. Before you run it, guess what the last line does:</p>
+<div class="py box" data-py><textarea>from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Tag:
+    name: str
+    uses: int
+
+
+first = Tag("food", 2)
+second = Tag("food", 2)
+print(first)
+print(first == second)
+first.uses = 3</textarea></div>
+<p>Two records with equal fields are equal, which makes tests one line long. A dataclass does not check the types you pass in; your parser is responsible for converting first. (A Pydantic model from <a href="c05-request-bodies-and-pydantic.html">chapter 5</a> would also work, and does check.)</p>
+
+<h2>6 · Worked example: the note-line parser</h2>
+<p>A new module in the notes project, <code>app/parsing.py</code>. It imports nothing from FastAPI or psycopg.</p>
+<pre class="cmd">import re
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+
+
+@dataclass(frozen=True)
+class Note:
+    ref: str
+    due: date
+    title: str
+    hours: Decimal | None
+
+
+BRACKET = re.compile(
+    r"\[(?P&lt;ref&gt;[A-Z]{2}-\d{4})\] "
+    r"(?P&lt;due&gt;\d{2}/\d{2}/\d{4}) "
+    r"(?P&lt;title&gt;.+?)"
+    r"(?: \((?P&lt;hours&gt;\d+(?:\.\d+)?)h\))?"
+)
+FORWARD = re.compile(
+    r"Fwd: (?P&lt;title&gt;[^|]+) \| "
+    r"ref (?P&lt;ref&gt;[A-Z]{2}-\d{4}) \| "
+    r"due (?P&lt;due&gt;\d{1,2} [A-Za-z]{3} \d{4})"
+)
+
+# tried in this order; each pattern comes with its own date format
+PATTERNS = [
+    (BRACKET, "%d/%m/%Y"),
+    (FORWARD, "%d %b %Y"),
+]
+
+
+def parse_line(line: str) -> Note | None:
+    cleaned = " ".join(line.split())
+    for pattern, date_format in PATTERNS:
+        match = pattern.fullmatch(cleaned)
+        if match is None:
+            continue
+        try:
+            due = datetime.strptime(match["due"], date_format).date()
+        except ValueError:
+            return None
+        hours = match.groupdict().get("hours")
+        return Note(
+            ref=match["ref"],
+            due=due,
+            title=match["title"],
+            hours=Decimal(hours) if hours else None,
+        )
+    return None</pre>
+<table>
+<tr><th>Line</th><th>Why</th></tr>
+<tr><td><code>re.compile(...)</code></td><td>Builds a pattern object once, with its own <code>.fullmatch</code>. Strings written next to each other are joined, so a long pattern can sit on several lines.</td></tr>
+<tr><td><code>PATTERNS</code></td><td>A list of (pattern, date format) pairs; the <code>for</code> line unpacks each pair into two names. A new format is a new pair, not a new branch.</td></tr>
+<tr><td><code>continue</code></td><td>Wrong shape: try the next pattern. The first that fits wins, so put strict patterns before loose ones.</td></tr>
+<tr><td><code>return None</code> after <code>ValueError</code></td><td>Right shape, impossible date such as 31 February: unreadable.</td></tr>
+<tr><td><code>.get("hours")</code></td><td>Gives <code>None</code> both when the group did not take part and when the pattern has no such group (<code>FORWARD</code>).</td></tr>
+<tr><td><code>A if hours else None</code></td><td>One-line choice: <code>A</code> when <code>hours</code> has text, otherwise <code>None</code>.</td></tr>
+</table>
+<p><strong>"Unparsed" is a normal outcome.</strong> People write lines no rule expects. So the function returns <code>None</code> instead of raising, and the return type <code>Note | None</code> says so. Whoever calls it keeps the raw line, and you can later collect the unread ones and add a pattern. Never guess a value to avoid returning <code>None</code>: a wrong date is worse than no date.</p>
+<pre class="cmd">from app.parsing import parse_line
+
+print(parse_line("[KX-4822] 05/01/2027 Renew library card (1.5h)"))
+print(parse_line("Lunch on Friday?"))
+<span class="exp"># Note(ref='KX-4822', due=datetime.date(2027, 1, 5), title='Renew library card', hours=Decimal('1.5'))
+# None</span></pre>
+
+<h2>7 · Table tests with parametrize</h2>
+<p>A parser is checked by many (input, expected) pairs. Writing one test function per pair repeats the same two lines. <code>@pytest.mark.parametrize("line, expected", CASES)</code> runs one function once per pair in <code>CASES</code>, filling the two parameters with the pair's values, and reports each run separately <a href="https://docs.pytest.org/en/stable/how-to/parametrize.html">[pytest]</a>. <code>tests/test_parsing.py</code>:</p>
+<pre class="cmd">from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from app.parsing import Note, parse_line
+
+CASES = [
+    (
+        "[KX-4821] 22/12/2026 Book the dentist",
+        Note("KX-4821", date(2026, 12, 22), "Book the dentist", None),
+    ),
+    (
+        "[KX-4822] 05/01/2027 Renew library card (1.5h)",
+        Note("KX-4822", date(2027, 1, 5), "Renew library card", Decimal("1.5")),
+    ),
+    (
+        "  [KX-4823]   05/01/2027  Call Sam \n",
+        Note("KX-4823", date(2027, 1, 5), "Call Sam", None),
+    ),
+    (
+        "Fwd: Water the plants | ref QP-0007 | due 3 Jan 2027",
+        Note("QP-0007", date(2027, 1, 3), "Water the plants", None),
+    ),
+    ("Lunch on Friday?", None),
+    ("[KX-4824] 31/02/2027 Impossible day", None),
+    ("[KX-48] 05/01/2027 Code too short", None),
+    ("", None),
+]
+
+
+@pytest.mark.parametrize("line, expected", CASES)
+def test_parse_line(line, expected):
+    assert parse_line(line) == expected</pre>
+<pre class="cmd">uv run pytest tests/test_parsing.py -v
+<span class="exp"># tests/test_parsing.py::test_parse_line[[KX-4821] 22/12/2026 Book the dentist-expected0] PASSED [ 12%]
+# ...
+# tests/test_parsing.py::test_parse_line[Lunch on Friday?-None] PASSED     [ 62%]
+# ...
+# ============================== 8 passed in 0.23s ===============================</span></pre>
+<p>The half of the table that expects <code>None</code> matters as much as the other: it proves the parser refuses what it should. A failure names the row. I changed one expected title to check:</p>
+<pre class="cmd"><span class="exp"># E         Differing attributes:
+# E         ['title']
+# E           title: 'Water the plants' != 'Water plants'...
+# FAILED tests/test_parsing.py::test_parse_line[Fwd: Water the plants | ref QP-0007 | due 3 Jan 2027-expected3]
+# 1 failed, 7 passed in 0.27s</span></pre>
+
+<h2>8 · Your turn: faded task</h2>
+<ol>
+<li><strong>Completed example:</strong> sections 6 and 7. Type both files and run the tests.</li>
+<li><strong>Half-completed: a third format.</strong> Lines like <code>note KX-4830 on 2026-12-28: Water the plants</code> must parse. First add that case to <code>CASES</code> and watch it fail. Then fill the gaps (<code>______</code>):
+<pre class="cmd">REMINDER = re.compile(
+    r"note (?P&lt;ref&gt;______) on (?P&lt;due&gt;______): (?P&lt;title&gt;______)"
+)
+
+PATTERNS = [
+    (BRACKET, "%d/%m/%Y"),
+    (FORWARD, "%d %b %Y"),
+    (REMINDER, "______"),
+]</pre>
+<details><summary>Solution</summary>
+<pre class="cmd">REMINDER = re.compile(
+    r"note (?P&lt;ref&gt;[A-Z]{2}-\d{4}) on (?P&lt;due&gt;\d{4}-\d{2}-\d{2}): (?P&lt;title&gt;.+)"
+)
+
+PATTERNS = [
+    (BRACKET, "%d/%m/%Y"),
+    (FORWARD, "%d %b %Y"),
+    (REMINDER, "%Y-%m-%d"),
+]</pre>
+<p>The case to add, and my run:</p>
+<pre class="cmd">    (
+        "note KX-4830 on 2026-12-28: Water the plants",
+        Note("KX-4830", date(2026, 12, 28), "Water the plants", None),
+    ),
+<span class="exp"># 9 passed in 0.23s</span></pre></details></li>
+<li><strong>Your own:</strong> <a href="../guide.html#s12">step 12</a>: a pure <code>parse_message(text)</code> for your own message formats, with a table of tests. Invent messages with the same <em>shape</em> as the real alerts: same order, punctuation and date style, with made-up names, numbers and codes. <strong>Never commit a real one.</strong> Decide your record's fields yourself, use <code>Decimal</code> for amounts, and include several lines that must give <code>None</code>. Saving results and ignoring duplicates come in week 4.</li>
+</ol>
+
+<h2>9 · What goes wrong, and what it means</h2>
+<table>
+<tr><th>You see</th><th>Meaning and fix</th></tr>
+<tr><td><code>TypeError: 'NoneType' object is not subscriptable</code></td><td>You wrote <code>match["ref"]</code> and the pattern did not match. Check <code>if match is None</code> first.</td></tr>
+<tr><td>A line that looks right gives <code>None</code></td><td>Often an unescaped <code>|</code> ("or"), <code>(</code> or <code>[</code>. Cut the pattern down to its first piece, test, and add pieces one at a time.</td></tr>
+<tr><td>The title contains <code>(1.5h)</code> and <code>hours</code> is <code>None</code></td><td>Greedy <code>.+</code> before an optional group. Use <code>.+?</code>.</td></tr>
+<tr><td><code>re.error: missing ), unterminated subpattern at position 0</code></td><td>A group was never closed.</td></tr>
+<tr><td><code>SyntaxWarning: invalid escape sequence '\d'</code></td><td>The <code>r</code> before the quote is missing.</td></tr>
+<tr><td><code>ValueError: time data '2026-12-22' does not match format '%d/%m/%Y'</code></td><td>The format does not describe this string. Each pattern needs its own.</td></tr>
+<tr><td><code>ValueError: day is out of range for month</code></td><td>The date does not exist.</td></tr>
+<tr><td><code>decimal.InvalidOperation: [&lt;class 'decimal.ConversionSyntax'&gt;]</code></td><td><code>Decimal</code> got text such as <code>"1,250"</code>. Remove the comma first.</td></tr>
+<tr><td><code>dataclasses.FrozenInstanceError: cannot assign to field 'uses'</code></td><td>A frozen record cannot be changed. Build a new one.</td></tr>
+<tr><td><code>function uses no argument 'wanted'</code></td><td>The names inside <code>parametrize("...")</code> differ from the test function's parameters.</td></tr>
+<tr><td>Parser tests end in <code>psycopg.OperationalError</code></td><td>The <code>autouse</code> database fixtures in <code>tests/conftest.py</code> apply to <em>every</em> test, pure ones too. Start the database: <code>docker start notes-db</code>.</td></tr>
+</table>
+<p class="side">Log anything that stops you for more than a few minutes in <code>walls.md</code>.</p>
+
+<h2>10 · Recall, with no notes</h2>
+<div class="q" data-answer="1"><p>1. Why does the parser use <code>fullmatch</code> and not <code>search</code>?</p>
+<label>It runs much faster</label>
+<label>Leftover text means rejection</label>
+<label>It allows named groups</label>
+<label>It returns real dates</label>
+<div class="why"><code>search</code> is satisfied by a fitting fragment anywhere. <code>fullmatch</code> requires the whole line to fit. Both support named groups and both capture only strings.</div></div>
+
+<div class="q" data-answer="3"><p>2. A line fits no pattern. What should <code>parse_line</code> do?</p>
+<label>Raise a new error</label>
+<label>Fill in today's date</label>
+<label>Return an empty string</label>
+<label>Return the value None</label>
+<div class="why">Unread lines are expected. <code>None</code> says so in the return type, and the caller keeps the raw line. A guessed value would be wrong data.</div></div>
+
+<div class="q" data-answer="0"><p>3. Which makes a good test of a pure function?</p>
+<label>Call it and compare</label>
+<label>Start the server first</label>
+<label>Empty the database first</label>
+<label>Read the printed output</label>
+<div class="why">Its result depends only on its argument, so no setup is needed: one input, one expected value, one <code>assert</code>.</div></div>
+
+<div class="q" data-answer="2"><p>4. What does <code>(?:...)?</code> mean in a pattern?</p>
+<label>A required named group</label>
+<label>A group repeated twice</label>
+<label>An optional unnamed group</label>
+<label>A literal question mark</label>
+<div class="why"><code>(?:</code> groups without capturing, and the <code>?</code> after the closing parenthesis allows zero or one of them. A literal question mark is written <code>\?</code>.</div></div>
+
+<div class="q" data-answer="1"><p>5. (Chapter 12.) Which column type should hold a parsed <code>Decimal</code> amount?</p>
+<label>A floating-point type column</label>
+<label>A NUMERIC type column</label>
+<label>A plain TEXT column</label>
+<label>A whole BIGINT column</label>
+<div class="why"><code>NUMERIC</code> is exact, like <code>Decimal</code>, and psycopg converts between them. Floating-point loses exactness, text cannot be added up, and <code>BIGINT</code> has no decimals.</div></div>
+
+<h2>Go deeper (optional, not needed for the step)</h2>
+<p>Python's <a href="https://docs.python.org/3.12/howto/regex.html">regular expression how-to</a> covers more of the pattern language.</p>
+<nav class="foot"><a href="c12-tables-keys-and-migrations.html">← Chapter 12: tables, keys and migrations</a><a href="../guide.html#s12">Step 12</a><a href="../guide.html">Project 0 guide →</a></nav>
+</main><script src="../../../assets/quiz.js"></script><script src="../../../assets/pyrunner.js"></script></body></html>

@@ -40,8 +40,10 @@
 <li><input type="checkbox" data-k="s10"><span><a href="#s10">Step 10</a> · Tests against a separate test database</span><span class="t">chapter 40 + build 60 min</span></li>
 <li><input type="checkbox" data-k="s11"><span><a href="#s11">Step 11</a> · Four related tables, created by a migration</span><span class="t">chapter 60 + build 90 min</span></li>
 <li><input type="checkbox" data-k="s12"><span><a href="#s12">Step 12</a> · Turn a raw message into a transaction</span><span class="t">chapter 50 + build 90 min</span></li>
+<li><input type="checkbox" data-k="s13"><span><a href="#s13">Step 13</a> · Ingest endpoint with idempotent duplicate handling</span><span class="t">chapter 50 + build 90 min</span></li>
+<li><input type="checkbox" data-k="s14"><span><a href="#s14">Step 14</a> · Rule-based categories, filtered list and monthly summary</span><span class="t">chapter 45 + build 90 min</span></li>
 </ul>
-<p class="side">The times are for a smooth run. A wall can double a step; the week plans leave slack for that. Steps 1 to 6 are week 1; steps 7 to 10 are week 2; steps 11 and 12 are week 3.</p>
+<p class="side">The times are for a smooth run. A wall can double a step; the week plans leave slack for that. Steps 1 to 6 are week 1; steps 7 to 10 are week 2; steps 11 and 12 are week 3; steps 13 and 14 are week 4.</p>
 
 <section class="step" id="s1">
 <div class="num">Step 1</div>
@@ -336,6 +338,50 @@ The container must be running because your <code>conftest.py</code> fixtures app
 </div></details>
 <details class="rung"><summary>Rung 3 · pointer</summary><div>
 <p>Chapter 13, section 6 is the parser for note lines and section 7 the table tests. Your formats, fields and record are your own.</p>
+</div></details>
+</section>
+
+<section class="step" id="s13">
+<div class="num">Step 13</div>
+<h2>Ingest endpoint with idempotent duplicate handling</h2>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c14-ingest-and-duplicates.html">Chapter 14: ingest and duplicate handling</a> (step through the SVG diagram and draw the Copy Card from memory), then do its faded task.</div>
+<dl>
+<dt>Outcome</dt><dd><code>POST /ingest</code> parses a raw bank alert using <code>parse_message</code> (step 12), inserts both the raw message and the parsed transaction inside one database transaction, uses PostgreSQL's <code>ON CONFLICT (ref_no) DO NOTHING RETURNING</code> to handle duplicates atomically, returns <code>201</code> on first insert (<code>duplicate: false</code>) and <code>200</code> with the existing ID on repeat (<code>duplicate: true</code>). Unparseable text returns <code>422</code>.</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">uv run pytest tests/test_ingest.py
+<span class="exp"># passing tests for: new message (201), exact repeat (200, same id, 1 row in DB), unparseable text (422)</span></pre>
+Then send the same curl payload twice against the running server and confirm <code>SELECT count(*) FROM transactions;</code> equals <code>1</code>.</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>Chapter 14, sections 1 and 2: never check existence with <code>SELECT</code> before inserting — use <code>ON CONFLICT</code> so the database constraint is atomic.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>Parse first (return 422 if <code>None</code>). Open <code>with conn.transaction():</code>. Insert with <code>ON CONFLICT (...) DO NOTHING RETURNING id</code>. If <code>None</code>, fetch the existing row and return <code>200</code> with <code>duplicate: true</code>; else insert the child row and return <code>201</code>.</p>
+</div></details>
+<details class="rung"><summary>Rung 3 · pointer</summary><div>
+<p>Chapter 14, section 3 is the complete notes-API version (<code>POST /ingest</code> on <code>raw_clips</code> and <code>notes</code>).</p>
+</div></details>
+</section>
+
+<section class="step" id="s14">
+<div class="num">Step 14</div>
+<h2>Rule-based categories, filtered list and monthly summary</h2>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c15-categories-listing-and-summaries.html">Chapter 15: categories, listing and summaries</a> (with SVG stepper and Copy Card), then do its faded task.</div>
+<dl>
+<dt>Outcome</dt><dd>A pure <code>pick_category(merchant_or_text)</code> helper wired into ingest (no LLM yet), <code>GET /transactions</code> accepting optional <code>?category=</code> and <code>?month=YYYY-MM</code> filters using parameterised SQL only, and <code>GET /summary?month=YYYY-MM</code> returning per-category totals computed by PostgreSQL (<code>LEFT JOIN</code> + <code>COALESCE</code> + <code>GROUP BY</code> + <code>SUM</code>).</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">uv run pytest tests/test_summary.py
+<span class="exp"># passing tests for: rule matches, uncategorised fallback, filtered list, summary includes uncategorised total</span></pre>
+Verify that a transaction with no matching rule still shows up in the summary total under <code>uncategorised</code>.</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>Chapter 15, section 1: use <code>LEFT JOIN</code> so uncategorised rows never vanish from totals, and pass user filter values via <code>params</code> with <code>%s</code> placeholders.</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p>Pure keyword rules list → <code>clauses</code> and <code>params</code> lists for optional query params → one <code>GROUP BY 1</code> summary query using <code>COALESCE</code> and <code>SUM</code>.</p>
+</div></details>
+<details class="rung"><summary>Rung 3 · pointer</summary><div>
+<p>Chapter 15, sections 2 and 3 show the complete notes-API tagger, filtered listing and summary route.</p>
 </div></details>
 </section>
 

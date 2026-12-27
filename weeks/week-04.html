@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Week 4 Plan</title><link rel="stylesheet" href="../assets/course.css"><link rel="stylesheet" href="../assets/visuals.css"></head><body><main>
+<div class="kicker">AI Engineer plan · Week 4 · Tue 5 Jan – Mon 11 Jan 2027</div>
+<h1>Week 4: idempotent ingest, categories, stack, and your first calibrated LLM judge</h1>
+<p class="lede">Project 0 gets its real core flow: atomic ingest with duplicate handling and rule-based categories plus monthly summaries (steps 13 and 14 of the <a href="../projects/00-expense-tracker/guide.html">Project 0 guide</a>). Project 2 adds a calibrated binary LLM judge on NVIDIA Build's free API (step 3 of the <a href="../projects/02-eval-harness/guide.html">Project 2 guide</a>). DSA moves to Stack. Every new chapter now includes one interactive flow diagram and a printable Copy Card to sketch from memory in your notebook.</p>
+<p class="progress" data-progress="week-04"></p>
+
+<div class="box"><strong>Before you start.</strong> No <code>walls.md</code> or project folders have been reviewed yet on this machine, so Week 4 has no debrief chapters yet. Send your teacher <code>walls.md</code>, your Project 0/1/2 folders, and your <code>eval-plan.md</code> whenever you're ready so Week 5 can target any real walls you hit. Finish any carryover from Week 3 first (<code>h2</code>, <code>s12</code>).</div>
+
+<h2>Sessions</h2>
+<ul class="plan" data-plan="week-04">
+<li><input type="checkbox" data-k="r1"><span>Recall block, no notes: draw the Copy Card sketches or answer recall questions for chapters <a href="../projects/00-expense-tracker/chapters/c12-tables-keys-and-migrations.html">12</a>, <a href="../projects/00-expense-tracker/chapters/c13-parsing-raw-text.html">13</a>, <a href="../projects/01-call-analyser/chapters/p04-retries-timeouts-and-repair.html">P4</a> and <a href="../projects/02-eval-harness/chapters/e02-checks-and-the-golden-set.html">E2</a></span><span class="t">25 min</span></li>
+<li><input type="checkbox" data-k="s13"><span><a href="../projects/00-expense-tracker/chapters/c14-ingest-and-duplicates.html">Chapter 14</a> (with SVG stepper + Copy Card), then <a href="../projects/00-expense-tracker/guide.html#s13">Project 0 step 13</a>: idempotent ingest and duplicate handling</span><span class="t">140 min</span></li>
+<li><input type="checkbox" data-k="d1"><span>DSA pattern 04 <a href="../dsa/lessons/0004-stack.html">Stack</a>, then Valid Parentheses and Min Stack</span><span class="t">70 min</span></li>
+<li><input type="checkbox" data-k="s14"><span><a href="../projects/00-expense-tracker/chapters/c15-categories-listing-and-summaries.html">Chapter 15</a> (with SVG stepper + Copy Card), then <a href="../projects/00-expense-tracker/guide.html#s14">Project 0 step 14</a>: categories, filtered list and SQL summaries</span><span class="t">135 min</span></li>
+<li><input type="checkbox" data-k="h3"><span><a href="../projects/02-eval-harness/chapters/e03-llm-as-a-judge.html">Chapter E3</a> (with SVG stepper + Copy Card), then <a href="../projects/02-eval-harness/guide.html#h3">Project 2 step 3</a>: binary LLM judge calibrated with TPR &amp; TNR</span><span class="t">180 min</span></li>
+<li><input type="checkbox" data-k="d2"><span>Stack: Evaluate Reverse Polish Notation, then Daily Temperatures (monotonic stack)</span><span class="t">75 min</span></li>
+<li><input type="checkbox" data-k="g2"><span><a href="../design/lessons/0002-classic-system-design.html">Design 0002 Classic system design</a>, sitting 2 of 4: sections 3 and 4</span><span class="t">60 min</span></li>
+<li><input type="checkbox" data-k="w"><span>End of week: close tabs and sketch the three Copy Cards (<code>c14</code>, <code>c15</code>, <code>E3</code>) from memory in your copy, check in a second pen color, then explain aloud for 2 min each. Log walls in <code>walls.md</code></span><span class="t">35 min</span></li>
+<li><strong>Only if the core is done. Otherwise these open week 5:</strong></li>
+<li><input type="checkbox" data-k="e3"><span><a href="../evals/lessons/0003-offline-vs-online.html">Evals 0003 Offline vs online</a></span><span class="t">35 min</span></li>
+<li><input type="checkbox" data-k="o2"><span><a href="../llmops/lessons/0002-production-ready-apps.html">LLMOps 0002 Production-ready apps</a></span><span class="t">30 min</span></li>
+<li><input type="checkbox" data-k="d3"><span>Stack stretch: Car Fleet</span><span class="t">40 min</span></li>
+</ul>
+<p class="side">Core is about 12 hours of new work plus ~4 hours buffer for any Week 3 carryover (<code>h2</code>, <code>s12</code>), fitting your 16 h/week budget while still working full-time (last day 22 Jan). If behind inside the core, drop the second DSA block or Design sitting 2 first — keep <code>s13</code>, <code>h3</code>, and the Copy Card recall.</p>
+
+<h2>Rules that apply all week</h2>
+<ul>
+<li>Synthetic data only. NVIDIA Build free trial endpoints may record inputs/outputs to improve services — never send real customer or employer data, and keep <code>NVIDIA_API_KEY</code> out of git.</li>
+<li>Write every project line yourself. DSA stays in a plain editor (25 min cap per attempt), logged in <a href="../dsa/log.md">dsa/log.md</a>, with 1-day and 1-week re-solves.</li>
+<li><strong>Active notebook rule:</strong> read the chapter, click through the SVG stepper, then <em>close the tab</em> before sketching the Copy Card in your copy. Check and fix gaps in a second pen color.</li>
+<li>Commit after every step. Keep <code>walls.md</code> up to date as you go.</li>
+</ul>
+
+<h2>Where this week sits</h2>
+<p>Week 4 of 22 (3 weeks until your last working day on 22 Jan; 5 weeks until applications wave 1 on 9 Feb). Project 0 finishes in Week 5 (Docker Compose + README). Project 2 continues through Week 8 (tracing, CI gate, public write-up). Project 3 (agent core) opens in Week 5.</p>
+<h2>Courses</h2>
+<p><a href="../index.html">LLM Foundations</a> · <a href="../python/index.html">Python, deeply</a> · <a href="../dsa/index.html">DSA in Python</a> · <a href="../design/index.html">System design</a> · <a href="../reference/evals.html">Evals cheat sheet</a> · <a href="../syllabus.md">Full syllabus</a></p>
+<p><a href="week-03.html">← Week 3 plan</a> · <a href="../start.html">Dashboard</a></p>
+</main><script src="../assets/checklist.js"></script></body></html>

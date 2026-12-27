@@ -1,0 +1,197 @@
+/* Reusable visual components: Mayer-aligned SVG flow stepper + printable Copy Card */
+.flow-stepper {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 1rem 1.1rem;
+  margin: 1.4rem 0;
+}
+.flow-stepper .fs-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: .75rem;
+}
+.flow-stepper .fs-title {
+  font: 600 .78rem/1.2 "JetBrains Mono", monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.flow-stepper .fs-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+}
+.flow-stepper .fs-controls button {
+  font: 600 .75rem/1 "JetBrains Mono", monospace;
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: .35rem .6rem;
+  cursor: pointer;
+  margin: 0;
+}
+.flow-stepper .fs-controls button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+.flow-stepper svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+.flow-stepper [data-step] {
+  transition: opacity .2s ease;
+}
+.flow-stepper [data-step].is-dim {
+  opacity: .24;
+}
+.flow-stepper [data-step].is-active .node-box {
+  stroke: var(--accent);
+  stroke-width: 2.2;
+}
+.flow-stepper .node-box {
+  fill: var(--bg);
+  stroke: var(--fg);
+  stroke-width: 1.2;
+}
+.flow-stepper .node-box.ok {
+  stroke: var(--ok);
+}
+.flow-stepper .node-box.bad {
+  stroke: var(--bad);
+}
+.flow-stepper .node-lbl {
+  font: 600 12px "JetBrains Mono", monospace;
+  fill: var(--fg);
+  text-anchor: middle;
+}
+.flow-stepper .node-sub {
+  font: 400 10.5px "Source Serif 4", Georgia, serif;
+  fill: var(--muted);
+  text-anchor: middle;
+}
+.flow-stepper .edge {
+  stroke: var(--fg);
+  stroke-width: 1.3;
+  fill: none;
+}
+.flow-stepper .edge.ok {
+  stroke: var(--ok);
+}
+.flow-stepper .edge.bad {
+  stroke: var(--bad);
+}
+.flow-stepper .edge.dash {
+  stroke-dasharray: 4 3;
+}
+.flow-stepper .edge-lbl {
+  font: 600 10px "JetBrains Mono", monospace;
+  fill: var(--muted);
+  text-anchor: middle;
+}
+.flow-stepper .fs-caption {
+  margin-top: .75rem;
+  padding: .6rem .85rem;
+  background: var(--bg);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 4px 4px 0;
+  font-size: .92rem;
+  line-height: 1.5;
+}
+.flow-stepper .fs-caption strong {
+  color: var(--accent);
+}
+.flow-stepper .fs-caption [data-step-caption] {
+  display: none;
+}
+.flow-stepper .fs-caption [data-step-caption].is-active {
+  display: block;
+}
+
+/* Printable half-page Copy Card for pen-and-paper recall */
+.copy-card {
+  border: 2px dashed var(--rule);
+  border-radius: 6px;
+  background: var(--bg);
+  padding: 1.1rem 1.25rem;
+  margin: 2rem 0 1.4rem;
+  page-break-inside: avoid;
+}
+.copy-card .cc-kicker {
+  font: 600 .74rem/1 "JetBrains Mono", monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: .45rem;
+}
+.copy-card h3 {
+  font: 600 1.05rem/1.25 "Source Serif 4", Georgia, serif;
+  margin: 0 0 .6rem;
+}
+.copy-card pre.sketch {
+  font: 12px/1.45 "JetBrains Mono", monospace;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: .65rem .8rem;
+  overflow-x: auto;
+  margin: .4rem 0 .8rem;
+}
+.copy-card .cc-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .8rem 1.2rem;
+  font-size: .9rem;
+}
+.copy-card .cc-grid h4 {
+  font: 600 .72rem/1 "JetBrains Mono", monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 .35rem;
+}
+.copy-card .cc-grid ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.copy-card .cc-grid li {
+  margin: .2rem 0;
+}
+.copy-card .cc-trap {
+  border-left: 3px solid var(--bad);
+  padding-left: .7rem;
+}
+.copy-card .cc-say {
+  margin-top: .8rem;
+  padding-top: .65rem;
+  border-top: 1px solid var(--rule);
+  font-size: .88rem;
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .copy-card .cc-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  .flow-stepper .fs-controls {
+    display: none;
+  }
+  .flow-stepper [data-step].is-dim {
+    opacity: 1;
+  }
+  .flow-stepper .fs-caption [data-step-caption] {
+    display: block;
+    margin-top: .25rem;
+  }
+  .copy-card {
+    border-color: #333;
+  }
+}

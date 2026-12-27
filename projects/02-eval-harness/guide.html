@@ -24,8 +24,9 @@
 <ul class="plan" data-plan="project-2-guide">
 <li><input type="checkbox" data-k="h1"><span><a href="#h1">Step 1</a> · Read your traces, group the failures, write criteria and an eval plan</span><span class="t">chapter 60 + build 90 min</span></li>
 <li><input type="checkbox" data-k="h2"><span><a href="#h2">Step 2</a> · A golden set and checks written in code</span><span class="t">chapter 60 + build 150 min</span></li>
+<li><input type="checkbox" data-k="h3"><span><a href="#h3">Step 3</a> · Build and calibrate a binary LLM judge</span><span class="t">chapter 60 + build 120 min</span></li>
 </ul>
-<p class="side">The later steps (the LLM judge, calibration, tracing, the CI gate) are added week by week.</p>
+<p class="side">The later steps (tracing, the CI gate, public write-up) are added week by week.</p>
 
 <section class="step" id="h1">
 <div class="num">Step 1</div>
@@ -70,12 +71,41 @@ For every miss and false alarm, write one line: is the check wrong, the expected
 </div></details>
 </section>
 
+<section class="step" id="h3">
+<div class="num">Step 3</div>
+<h2>Build and calibrate a binary LLM judge</h2>
+<div class="read"><strong>Read first:</strong> <a href="chapters/e03-llm-as-a-judge.html">Chapter E3: building and calibrating an LLM judge</a> (self-contained: SVG loop, confusion matrix, TPR/TNR, Copy Card), then do its faded task.</div>
+<dl>
+<dt>Outcome</dt><dd>Pick one semantic failure mode from your <code>eval-plan.md</code>. Label traces as binary <code>pass</code>/<code>fail</code> with a 1–2 sentence critique each, split into <code>train</code> (10–20%), <code>dev</code> (40–45%) and <code>test</code> (40–45%). Write <code>evals/judge.py</code> using NVIDIA Build's free API (<code>openai</code> 3.76.1, <code>nvidia/nemotron-3.5-super-vl-120b-a12b</code>) with a Pydantic schema putting <code>critique</code> before <code>label</code>, plus <code>judge_metrics()</code> reporting TP, FN, TN, FP, <strong>TPR</strong>, <strong>TNR</strong> and raw agreement. Iterate on <code>dev</code> only, then freeze the prompt and run <code>test</code> once.</dd>
+<dt>How you know it worked</dt><dd>
+<pre class="cmd">uv run pytest evals/test_judge.py
+<span class="exp"># passing tests for: binary JudgeVerdict validation, always-pass judge shows TPR=0.0, always-fail shows TNR=0.0</span>
+uv run python evals/calibrate_judge.py dev
+<span class="exp"># confusion matrix, TPR, TNR, raw agreement, and every disagreement id</span></pre>
+Record your final frozen <code>test</code> TPR/TNR and note your sample size honestly in <code>eval-plan.md</code>.</dd>
+</dl>
+<details class="rung"><summary>Rung 1 · hint</summary><div>
+<p>Chapter E3, sections 1 and 3: only <code>train</code> examples go inside the prompt. Treat <code>fail</code> as the positive class so TPR means "fraction of real failures caught".</p>
+</div></details>
+<details class="rung"><summary>Rung 2 · design sketch</summary><div>
+<p><code>JudgeVerdict(critique, label)</code> with <code>ConfigDict(extra="forbid")</code> → <code>judge_trace(trace, rubric, client=None)</code> → <code>judge_metrics(pairs)</code> returning TP/FN/TN/FP, TPR, TNR, agreement.</p>
+</div></details>
+<details class="rung"><summary>Rung 3 · pointer</summary><div>
+<p>Chapter E3, section 4 has the full shop-assistant judge module and metrics helper (uses NVIDIA Build's OpenAI-compatible endpoint with <code>NVIDIA_API_KEY</code>).</p>
+</div></details>
+</section>
+
 <h2>End of week 3</h2>
 <ol>
 <li>Say aloud, for two minutes with no notes: <em>how did you decide what to measure, and why is reading conversations first better than picking metrics?</em> After step 2, add: <em>what do your code checks miss, and why?</em></li>
 <li>Give your teacher <code>eval-plan.md</code>, your notes file, the run output and <code>walls.md</code>.</li>
 </ol>
-<div class="box"><strong>What I checked.</strong> The listings in chapters E1 and E2 were run on 22 Dec 2026; no model was called. Each chapter states what could not be verified.</div>
+<h2>End of week 4</h2>
+<ol>
+<li>Close Chapter E3 and draw the train/dev/test + TPR/TNR confusion matrix from memory. Explain why 95% raw agreement can still mean a useless judge.</li>
+<li>Give your teacher your <code>dev</code>/<code>test</code> calibration numbers, disagreements list, and <code>walls.md</code>.</li>
+</ol>
+<div class="box"><strong>What I checked.</strong> Chapters E1 and E2 were checked on 22 Dec 2026 (E2 cost example updated 27 Dec 2026); Chapter E3 was checked on 27 Dec 2026 with <code>openai</code> 3.76.1 and <code>pytest</code> 9.2.0 against a fake client (no live API call).</div>
 <p class="side">If anything here is unclear, ask your teacher in the terminal.</p>
-<p><a href="../../weeks/week-03.html">Week 3 plan</a> · <a href="../01-call-analyser/guide.html">Project 1 guide</a> · <a href="../../reference/evals.html">Evals cheat sheet</a> · <a href="../../start.html">Dashboard</a></p>
+<p><a href="../../weeks/week-03.html">Week 3 plan</a> · <a href="../../weeks/week-04.html">Week 4 plan</a> · <a href="../01-call-analyser/guide.html">Project 1 guide</a> · <a href="../../reference/evals.html">Evals cheat sheet</a> · <a href="../../start.html">Dashboard</a></p>
 </main><script src="../../assets/checklist.js"></script></body></html>

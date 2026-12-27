@@ -1,0 +1,210 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter 14: ingest and duplicate handling</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"><link rel="stylesheet" href="../../../assets/visuals.css"></head><body><main>
+<div class="kicker">Project 0 · Chapter 14 · Before step 13</div>
+<h1>Ingest safely: idempotent inserts and duplicates</h1>
+<p class="lede">The same bank alert can arrive twice: once by SMS, again when you retry a timeout, or later in a statement CSV. If your backend inserts it blindly, your spending totals double. This chapter teaches how to turn a raw message into a stored row <em>idempotently</em> — sending it once or five times leaves exactly one record in PostgreSQL — using a notes-API worked example (<code>POST /ingest</code>). Then build <a href="../guide.html#s13">Project 0 step 13</a>.</p>
+
+<div class="box win"><strong>Your win:</strong> an ingest endpoint that parses raw text, inserts both rows atomically, turns a duplicate key into a clean <code>200 OK</code> (never a <code>500</code> crash), and proves it with two consecutive requests in <code>pytest</code>. About 50 minutes reading, then your build.</div>
+
+<div class="box"><strong>Checked 27 Dec 2026.</strong> Python 3.12.16, <code>sqlite3</code> (local verification of <code>ON CONFLICT (source_key) DO NOTHING RETURNING ...</code> semantics). <code>POST /ingest</code> example follows PostgreSQL's documented <code>INSERT ... ON CONFLICT</code> behaviour [<a href="https://www.postgresql.org/docs/current/sql-insert.html">PostgreSQL docs</a>]. <strong>What could not be run here:</strong> no live PostgreSQL server was running in this sandbox, so the psycopg 3 endpoint snippet is patterned after chapters 10–12 and needs your running container to test end-to-end.</div>
+
+<h2>1 · How idempotent ingest flows (step through it)</h2>
+<p><strong>Idempotent</strong> means repeating the exact same request produces the exact same database state. Do <em>not</em> check "does this exist?" in Python and then insert — two simultaneous requests can both pass the check before either inserts (a race condition). Let PostgreSQL's <code>UNIQUE</code> constraint decide inside one statement.</p>
+
+<div class="flow-stepper" aria-label="Idempotent ingest flow diagram">
+  <div class="fs-head">
+    <span class="fs-title">Flow · POST /ingest (idempotent)</span>
+    <div class="fs-controls">
+      <button type="button" data-step-btn="1">1 Parse</button>
+      <button type="button" data-step-btn="2">2 Insert</button>
+      <button type="button" data-step-btn="3">3 New (201)</button>
+      <button type="button" data-step-btn="4">4 Duplicate (200)</button>
+      <button type="button" data-step-btn="all">All</button>
+    </div>
+  </div>
+  <svg viewBox="0 0 640 215" role="img" aria-label="Diagram: Request goes to parse, then ON CONFLICT INSERT, branching to 201 Created or 200 Duplicate">
+    <defs>
+      <marker id="arr-c14" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor"></path>
+      </marker>
+    </defs>
+    <g data-step="1">
+      <rect class="node-box" x="14" y="72" width="128" height="62" rx="6"></rect>
+      <text class="node-lbl" x="78" y="99">parse_line()</text>
+      <text class="node-sub" x="78" y="117">bad text → 422</text>
+    </g>
+    <g data-step="1 2">
+      <path class="edge" d="M 142 103 L 196 103" marker-end="url(#arr-c14)"></path>
+      <text class="edge-lbl" x="169" y="95">valid</text>
+    </g>
+    <g data-step="2">
+      <rect class="node-box" x="196" y="66" width="176" height="74" rx="6"></rect>
+      <text class="node-lbl" x="284" y="93">INSERT ... ON</text>
+      <text class="node-lbl" x="284" y="110">CONFLICT DO NOTHING</text>
+      <text class="node-sub" x="284" y="128">UNIQUE key decides</text>
+    </g>
+    <g data-step="3">
+      <path class="edge ok" d="M 372 86 L 444 46" marker-end="url(#arr-c14)"></path>
+      <text class="edge-lbl" x="394" y="42">row returned</text>
+      <rect class="node-box ok" x="444" y="14" width="180" height="62" rx="6"></rect>
+      <text class="node-lbl" x="534" y="40">201 Created</text>
+      <text class="node-sub" x="534" y="58">duplicate: false</text>
+    </g>
+    <g data-step="4">
+      <path class="edge bad" d="M 372 120 L 444 160" marker-end="url(#arr-c14)"></path>
+      <text class="edge-lbl" x="394" y="176">None (existed)</text>
+      <rect class="node-box bad" x="444" y="132" width="180" height="62" rx="6"></rect>
+      <text class="node-lbl" x="534" y="158">SELECT → 200 OK</text>
+      <text class="node-sub" x="534" y="176">duplicate: true</text>
+    </g>
+  </svg>
+  <div class="fs-caption">
+    <div data-step-caption="1"><strong>Step 1 · Parse before writing:</strong> run your pure parser from Chapter 13 first. If the raw text cannot be parsed, return <code>422</code> (or store only in the raw messages table with a clear status). No partial transaction is created.</div>
+    <div data-step-caption="2"><strong>Step 2 · Atomic uniqueness check:</strong> PostgreSQL evaluates the <code>UNIQUE</code> constraint itself inside <code>INSERT ... ON CONFLICT (source_key) DO NOTHING RETURNING ...</code>. No Python <code>SELECT</code>-then-<code>INSERT</code> race condition.</div>
+    <div data-step-caption="3"><strong>Step 3 · New row (201):</strong> <code>fetchone()</code> returns the newly inserted row. Both the raw message row and the parsed row commit together in one database transaction.</div>
+    <div data-step-caption="4"><strong>Step 4 · Duplicate (200):</strong> <code>fetchone()</code> returns <code>None</code> instead of raising <code>UniqueViolation</code>. Fetch the existing row by its unique key and return it with <code>duplicate: true</code> and HTTP <code>200</code> (or <code>409</code> if your design chose Conflict — pick one and keep it consistent).</div>
+    <div data-step-caption="all"><strong>Whole flow:</strong> pure parse → single atomic <code>ON CONFLICT</code> insert → <code>201 Created</code> when inserted, <code>200 OK</code> with the existing record when repeated. Safe to retry as many times as needed.</div>
+  </div>
+</div>
+
+<h2>2 · Why <code>ON CONFLICT</code> beats try/except</h2>
+<table>
+<tr><th>Approach</th><th>What happens on duplicate</th><th>Verdict</th></tr>
+<tr><td><code>SELECT</code> then <code>INSERT</code> in Python</td><td>Race condition under concurrent calls; second call can still crash with <code>UniqueViolation</code>.</td><td>Avoid</td></tr>
+<tr><td><code>INSERT</code> inside <code>try / except UniqueViolation</code></td><td>Works, but aborts the current PostgreSQL transaction block — needs a savepoint or rollback before querying again.</td><td>Tricky with multi-table writes</td></tr>
+<tr><td><code>INSERT ... ON CONFLICT (key) DO NOTHING RETURNING ...</code></td><td>One atomic SQL statement; keeps the transaction healthy; returns the row if new or <code>None</code> if skipped [<a href="https://www.postgresql.org/docs/current/sql-insert.html">source</a>].</td><td><strong>Preferred here</strong></td></tr>
+</table>
+
+<h2>3 · Worked example: notes API <code>POST /ingest</code></h2>
+<p>Suppose your notes app receives clipped snippets with a unique <code>source_key</code> (like a URL hash). Saving the raw message and the structured note inside <strong>one transaction</strong> ensures you never store half a write if something fails midway:</p>
+<pre class="cmd">import psycopg
+from fastapi import Depends, FastAPI
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+class RawClip(BaseModel):
+    source_key: str
+    raw_text: str
+
+@app.post("/ingest")
+def ingest(body: RawClip, conn: psycopg.Connection = Depends(get_conn)):
+    parsed = parse_clip(body.raw_text)          # pure function (chapter 13)
+    if parsed is None:
+        return JSONResponse(status_code=422, content={"detail": "Could not parse clip"})
+
+    with conn.transaction():                    # both writes succeed or neither does
+        raw_row = conn.execute(
+            "INSERT INTO raw_clips (source_key, raw_text) VALUES (%s, %s) "
+            "ON CONFLICT (source_key) DO NOTHING RETURNING id",
+            (body.source_key, body.raw_text),
+        ).fetchone()
+        if raw_row is None:
+            existing = conn.execute(
+                "SELECT id, source_key, title FROM notes WHERE source_key = %s",
+                (body.source_key,),
+            ).fetchone()
+            return JSONResponse(
+                status_code=200,
+                content={"id": existing[0], "source_key": existing[1],
+                         "title": existing[2], "duplicate": True},
+            )
+        note_row = conn.execute(
+            "INSERT INTO notes (source_key, raw_clip_id, title) VALUES (%s, %s, %s) "
+            "RETURNING id, source_key, title",
+            (body.source_key, raw_row[0], parsed.title),
+        ).fetchone()
+    return JSONResponse(
+        status_code=201,
+        content={"id": note_row[0], "source_key": note_row[1],
+                 "title": note_row[2], "duplicate": False},
+    )</pre>
+<p>Verified logic output on two identical calls (run against in-memory SQLite with the same <code>ON CONFLICT ... DO NOTHING RETURNING</code> syntax):</p>
+<pre class="cmd">first:  ({'id': 1, 'source_key': 'clip-001', 'title': 'Buy coffee', 'duplicate': False}, 201)
+second: ({'id': 1, 'source_key': 'clip-001', 'title': 'Buy coffee', 'duplicate': True}, 200)</pre>
+
+<h2>4 · Your turn: faded task</h2>
+<p>Fill the three gaps for a second endpoint that ingests bookmarks by unique <code>url_hash</code>:</p>
+<pre class="cmd">row = conn.execute(
+    "INSERT INTO bookmarks (url_hash, title) VALUES (%s, %s) "
+    "ON CONFLICT (____) DO NOTHING RETURNING id",     # gap 1: unique column
+    (body.url_hash, body.title),
+).fetchone()
+if row is ____:                                        # gap 2: duplicate case
+    existing = conn.execute(
+        "SELECT id FROM bookmarks WHERE url_hash = %s", (body.url_hash,)
+    ).fetchone()
+    return JSONResponse(status_code=____, content={"id": existing[0], "duplicate": True})  # gap 3</pre>
+<details class="rung"><summary>Solution</summary><div>
+<p>Gap 1: <code>url_hash</code>. Gap 2: <code>None</code>. Gap 3: <code>200</code> (matching the idempotent repeat contract; return <code>201</code> only when inserted).</p>
+</div></details>
+
+<section class="copy-card">
+  <div class="cc-kicker">Copy Card · Draw in your notebook from memory</div>
+  <h3>Idempotent ingest (close the tab before sketching)</h3>
+  <pre class="sketch">POST /ingest
+   │
+   ▼
+[parse()] ──(None)──▶ 422 Unprocessable
+   │ (ok)
+   ▼
+[INSERT ... ON CONFLICT (key) DO NOTHING RETURNING id]
+   ├── row returned ──▶ insert child row in same tx ──▶ 201 (duplicate: false)
+   └── None (existed) ─▶ SELECT existing row ─────────▶ 200 (duplicate: true)</pre>
+  <div class="cc-grid">
+    <div>
+      <h4>3 rules to remember</h4>
+      <ul>
+        <li>Database <code>UNIQUE</code> constraint is the single source of truth — never Python check-then-insert.</li>
+        <li>Wrap multi-table writes in <code>with conn.transaction():</code> so partial writes roll back.</li>
+        <li>Repeat requests return the existing ID with <code>200</code> (never crash with <code>500</code>).</li>
+      </ul>
+    </div>
+    <div class="cc-trap">
+      <h4>#1 interview trap</h4>
+      <p><strong>"Why not <code>SELECT</code> first, then <code>INSERT</code>?"</strong> Two concurrent requests can both see zero rows and race to insert; only the DB constraint + <code>ON CONFLICT</code> is atomic.</p>
+    </div>
+  </div>
+  <div class="cc-say"><strong>2-minute aloud check:</strong> Cover this card and explain what happens when the exact same bank SMS hits <code>POST /ingest</code> twice at the same millisecond.</div>
+</section>
+
+<h2>5 · Recall, with no notes</h2>
+<div class="q" data-answer="2"><p>1. Why does <code>SELECT</code>-then-<code>INSERT</code> fail under concurrent duplicate requests?</p>
+<label>SQL cannot read empty tables</label>
+<label>Python sorts keys too slowly</label>
+<label>Both checks pass before insert</label>
+<label>FastAPI caches every POST body</label>
+<div class="why">Two concurrent requests can both run <code>SELECT</code> and see nothing before either inserts. An atomic <code>ON CONFLICT</code> lets PostgreSQL decide safely.</div></div>
+
+<div class="q" data-answer="0"><p>2. What does <code>ON CONFLICT (key) DO NOTHING RETURNING id</code> return on a duplicate?</p>
+<label>No row so fetchone returns None</label>
+<label>An error raising HTTP status 500</label>
+<label>A brand new random UUID value</label>
+<label>Zero rows deleted from the table</label>
+<div class="why"><code>DO NOTHING</code> skips the insert cleanly without raising an error, so <code>fetchone()</code> returns <code>None</code> and you can safely query the existing record.</div></div>
+
+<div class="q" data-answer="3"><p>3. What does <code>with conn.transaction():</code> guarantee for two related inserts?</p>
+<label>Faster queries across both tables</label>
+<label>Automatic retry on network error</label>
+<label>Duplicate keys become HTTP 200</label>
+<label>Both writes commit or neither</label>
+<div class="why">A database transaction makes multiple SQL writes atomic: if the second insert fails, PostgreSQL rolls back the first one automatically.</div></div>
+
+<div class="q" data-answer="1"><p>4. What status code best describes inserting a brand-new row vs repeating an existing one?</p>
+<label>200 for new and 500 repeat</label>
+<label>201 for new and 200 repeat</label>
+<label>404 for new and 201 repeat</label>
+<label>201 for new and 422 repeat</label>
+<div class="why"><code>201 Created</code> signals a new resource; <code>200 OK</code> (with <code>duplicate: true</code>) returns the existing record safely on repeat.</div></div>
+
+<div class="q" data-answer="2"><p>5. (Chapter 13) Where should your raw-message parser live and run?</p>
+<label>Inside a SQL trigger function</label>
+<label>Inside the pytest conftest file</label>
+<label>As a pure Python function</label>
+<label>Directly inside Dockerfile build steps</label>
+<div class="why">A pure function with no DB or web dependency is trivial to unit-test against dozens of message shapes before wiring it into the endpoint.</div></div>
+
+<h2>Go deeper (optional)</h2>
+<p>PostgreSQL documentation on <a href="https://www.postgresql.org/docs/current/sql-insert.html">INSERT ... ON CONFLICT</a>.</p>
+<p class="side">Anything unclear? Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="c13-parsing-raw-text.html">← Chapter 13: parsing raw text</a><a href="../guide.html#s13">Project 0 guide, step 13 →</a><a href="c15-categories-listing-and-summaries.html">Chapter 15: categories &amp; summaries →</a></nav>
+</main><script src="../../../assets/stepper.js"></script><script src="../../../assets/quiz.js"></script></body></html>

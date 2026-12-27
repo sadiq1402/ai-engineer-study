@@ -1,0 +1,182 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter 15: categories, listing and summaries</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"><link rel="stylesheet" href="../../../assets/visuals.css"></head><body><main>
+<div class="kicker">Project 0 · Chapter 15 · Before step 14</div>
+<h1>Categories, filtered listing and SQL summaries</h1>
+<p class="lede">Storing transactions is only useful when you can group and query them: <em>how much went to food this month?</em> This chapter teaches deterministic rule-based categorisation (no LLM needed yet), safe parameterised filtering with query parameters, and SQL aggregation using <code>GROUP BY</code> and <code>SUM</code> — using the notes-API domain (keyword auto-tagging, filtered listing, tag counts). Then build <a href="../guide.html#s14">Project 0 step 14</a>.</p>
+
+<div class="box win"><strong>Your win:</strong> a pure rule-based categoriser, a filtered list endpoint that handles optional query parameters safely, and a summary endpoint aggregating totals directly in PostgreSQL. About 45 minutes reading, then your build.</div>
+
+<div class="box"><strong>Checked 27 Dec 2026.</strong> Python 3.12.16. Keyword matching function ran directly and printed the outputs shown below. SQL aggregation uses standard PostgreSQL <code>GROUP BY</code> / <code>COALESCE</code> / <code>SUM</code> syntax (no live PostgreSQL server running in this sandbox, so verify the endpoint against your running container).</div>
+
+<h2>1 · How read queries flow from HTTP to SQL (step through it)</h2>
+<div class="flow-stepper" aria-label="Rule tagging and SQL summary flow">
+  <div class="fs-head">
+    <span class="fs-title">Flow · Rules on write, GROUP BY on read</span>
+    <div class="fs-controls">
+      <button type="button" data-step-btn="1">1 Rules</button>
+      <button type="button" data-step-btn="2">2 Filter</button>
+      <button type="button" data-step-btn="3">3 Aggregate</button>
+      <button type="button" data-step-btn="all">All</button>
+    </div>
+  </div>
+  <svg viewBox="0 0 640 130" role="img" aria-label="Pipeline: rule tagger writes category column, optional WHERE filters rows, GROUP BY SUM returns summary">
+    <defs>
+      <marker id="arr-c15" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor"></path>
+      </marker>
+    </defs>
+    <g data-step="1">
+      <rect class="node-box" x="14" y="28" width="175" height="72" rx="6"></rect>
+      <text class="node-lbl" x="101" y="56">pick_category()</text>
+      <text class="node-sub" x="101" y="74">ordered keyword rules</text>
+      <text class="node-sub" x="101" y="90">fallback: uncategorised</text>
+    </g>
+    <g data-step="1 2">
+      <path class="edge" d="M 189 64 L 232 64" marker-end="url(#arr-c15)"></path>
+    </g>
+    <g data-step="2">
+      <rect class="node-box" x="232" y="28" width="175" height="72" rx="6"></rect>
+      <text class="node-lbl" x="319" y="56">WHERE clauses</text>
+      <text class="node-sub" x="319" y="74">optional ?tag= &amp; ?month=</text>
+      <text class="node-sub" x="319" y="90">bound via %s placeholders</text>
+    </g>
+    <g data-step="2 3">
+      <path class="edge" d="M 407 64 L 450 64" marker-end="url(#arr-c15)"></path>
+    </g>
+    <g data-step="3">
+      <rect class="node-box ok" x="450" y="28" width="175" height="72" rx="6"></rect>
+      <text class="node-lbl" x="537" y="56">GROUP BY + SUM</text>
+      <text class="node-sub" x="537" y="74">DB computes totals</text>
+      <text class="node-sub" x="537" y="90">exact Decimal values</text>
+    </g>
+  </svg>
+  <div class="fs-caption">
+    <div data-step-caption="1"><strong>Step 1 · Deterministic rules first:</strong> lowercase the text, scan ordered <code>(keyword, category)</code> pairs, return the first match or <code>"uncategorised"</code>. Fast, free, predictable, and easy to unit-test.</div>
+    <div data-step-caption="2"><strong>Step 2 · Safe dynamic filtering:</strong> build a list of <code>WHERE</code> conditions using fixed column names and append user values to a separate <code>params</code> list — <em>never</em> interpolate query values with f-strings.</div>
+    <div data-step-caption="3"><strong>Step 3 · Aggregate in SQL:</strong> let PostgreSQL group and sum rows with <code>GROUP BY</code> and <code>SUM()</code> (returning exact <code>Decimal</code> for <code>NUMERIC</code> columns) instead of loading every row into Python memory.</div>
+    <div data-step-caption="all"><strong>Whole pattern:</strong> classify cheaply on write, filter safely with placeholders on read, and aggregate totals in the database.</div>
+  </div>
+</div>
+
+<h2>2 · Worked example: keyword tagger</h2>
+<p>First match wins, so put more specific keywords before broader ones. Pure function, zero I/O:</p>
+<pre class="cmd">RULES = [
+    ("coffee", "food"),
+    ("cafe", "food"),
+    ("metro", "travel"),
+    ("flight", "travel"),
+    ("rent", "housing"),
+]
+
+def pick_tag(title: str) -&gt; str:
+    lowered = title.lower()
+    for keyword, tag in RULES:
+        if keyword in lowered:
+            return tag
+    return "uncategorised"</pre>
+<p>Real Python output:</p>
+<pre class="cmd">Morning Cafe receipt  -&gt; food
+Metro card top-up     -&gt; travel
+Bookshop purchase     -&gt; uncategorised</pre>
+
+<h2>3 · Worked example: optional filters and <code>GROUP BY</code> summary</h2>
+<p>In FastAPI, optional query parameters default to <code>None</code>. Append SQL fragments with <strong>fixed strings only</strong>, and push every user-supplied value into <code>params</code>:</p>
+<pre class="cmd">@app.get("/notes")
+def list_notes(tag: str | None = None, month: str | None = None, conn=Depends(get_conn)):
+    clauses, params = [], []
+    if tag is not None:
+        clauses.append("tag = %s")
+        params.append(tag)
+    if month is not None:
+        clauses.append("to_char(created_at, 'YYYY-MM') = %s")
+        params.append(month)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    sql = f"SELECT id, title, tag, created_at FROM notes {where} ORDER BY created_at DESC"
+    return conn.execute(sql, params).fetchall()
+
+@app.get("/summary")
+def summary_by_tag(conn=Depends(get_conn)):
+    rows = conn.execute(
+        "SELECT COALESCE(tag, 'uncategorised') AS tag, COUNT(*) AS count "
+        "FROM notes GROUP BY 1 ORDER BY count DESC"
+    ).fetchall()
+    return [{"tag": r[0], "count": r[1]} for r in rows]</pre>
+<p>For your expense tracker, swap <code>COUNT(*)</code> for <code>SUM(amount)</code> and <code>COUNT(*)</code>, and remember that PostgreSQL returns <code>Decimal</code> for <code>NUMERIC</code> sums — exact money arithmetic with no floating-point drift (convert to <code>str</code> or <code>float</code> only when serialising for display, or keep JSON string decimal in API responses).</p>
+
+<h2>4 · Your turn: faded task</h2>
+<p>Fill the three gaps in a monthly category summary query:</p>
+<pre class="cmd">sql = (
+    "SELECT COALESCE(c.name, 'uncategorised') AS category, ____(t.amount) AS total "  # gap 1
+    "FROM transactions t "
+    "LEFT JOIN categories c ON c.id = t.category_id "
+    "WHERE to_char(t.occurred_on, 'YYYY-MM') = ____ "                                  # gap 2
+    "____ 1 ORDER BY total DESC"                                                       # gap 3
+)</pre>
+<details class="rung"><summary>Solution</summary><div>
+<p>Gap 1: <code>SUM</code>. Gap 2: <code>%s</code>. Gap 3: <code>GROUP BY</code>. Notice <code>LEFT JOIN</code> keeps uncategorised transactions instead of silently dropping them from your monthly total!</p>
+</div></details>
+
+<section class="copy-card">
+  <div class="cc-kicker">Copy Card · Draw in your notebook from memory</div>
+  <h3>Rules + Safe Filters + SQL Summary</h3>
+  <pre class="sketch">write:  merchant text ─▶ pick_category(RULES) ─▶ category_id (or NULL)
+read:   ?category=&amp;month= ─▶ fixed clauses[] + params[] ─▶ WHERE ...
+total:  LEFT JOIN categories ─▶ GROUP BY 1 ─▶ SUM(amount) (NUMERIC/Decimal)</pre>
+  <div class="cc-grid">
+    <div>
+      <h4>3 rules to remember</h4>
+      <ul>
+        <li>Rule order matters: first matching keyword wins; unmatched falls back to <code>uncategorised</code>.</li>
+        <li>Build <code>WHERE</code> with constant fragments + <code>%s</code> placeholders (never f-string values).</li>
+        <li>Use <code>LEFT JOIN</code> + <code>COALESCE</code> so uncategorised rows never vanish from totals.</li>
+      </ul>
+    </div>
+    <div class="cc-trap">
+      <h4>#1 interview trap</h4>
+      <p><strong>Using <code>INNER JOIN</code> on categories for a spend summary:</strong> any transaction without a category disappears, so your dashboard lies about total spending.</p>
+    </div>
+  </div>
+  <div class="cc-say"><strong>2-minute aloud check:</strong> Why do we start with deterministic keyword rules before calling an LLM to categorise bank alerts?</div>
+</section>
+
+<h2>5 · Recall, with no notes</h2>
+<div class="q" data-answer="1"><p>1. Why use <code>LEFT JOIN categories</code> instead of <code>INNER JOIN</code> in a spend summary?</p>
+<label>It sorts categories alphabetically first</label>
+<label>It keeps uncategorised transactions visible</label>
+<label>It removes duplicate bank alerts</label>
+<label>It converts floats into Decimals</label>
+<div class="why"><code>INNER JOIN</code> silently drops rows whose <code>category_id</code> is <code>NULL</code>, understating total spend. <code>LEFT JOIN</code> keeps them.</div></div>
+
+<div class="q" data-answer="0"><p>2. Which way of adding optional <code>WHERE</code> filters prevents SQL injection?</p>
+<label>Constant fragments with %s placeholders</label>
+<label>Stripping spaces from user strings</label>
+<label>Using f-strings with double quotes</label>
+<label>Sorting query keys before joining</label>
+<div class="why">Values must always travel separately in <code>params</code> bound to <code>%s</code> placeholders; SQL structure uses only hardcoded string constants.</div></div>
+
+<div class="q" data-answer="3"><p>3. What does <code>COALESCE(c.name, 'uncategorised')</code> do?</p>
+<label>Deletes rows containing empty names</label>
+<label>Lowercases every matching category name</label>
+<label>Counts missing rows per month</label>
+<label>Replaces NULL with fallback text</label>
+<div class="why"><code>COALESCE</code> returns the first non-NULL value, giving uncategorised rows a readable label in summary results.</div></div>
+
+<div class="q" data-answer="2"><p>4. Why compute <code>SUM(amount)</code> inside PostgreSQL instead of looping in Python?</p>
+<label>Python cannot add decimal numbers</label>
+<label>FastAPI forbids loops inside routes</label>
+<label>Transfers fewer rows across network</label>
+<label>PostgreSQL ignores NULL values wrongly</label>
+<div class="why">The database aggregates locally and sends back just one row per category instead of transferring every transaction over the wire.</div></div>
+
+<div class="q" data-answer="1"><p>5. (Chapter 14) Sending the same ingest payload twice produces what state?</p>
+<label>Two identical rows in database</label>
+<label>One row returned with 200</label>
+<label>Zero rows left after rollback</label>
+<label>One 500 error in logs</label>
+<div class="why">Idempotent ingest guarantees repeating the same key leaves a single row and answers cleanly with <code>200 OK</code>.</div></div>
+
+<h2>Go deeper (optional)</h2>
+<p>PostgreSQL documentation on <a href="https://www.postgresql.org/docs/current/sql-insert.html">SQL syntax and queries</a> (see the Tutorial / Aggregate Functions index there).</p>
+<p class="side">Anything unclear? Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="c14-ingest-and-duplicates.html">← Chapter 14: ingest &amp; duplicates</a><a href="../guide.html#s14">Project 0 guide, step 14 →</a></nav>
+</main><script src="../../../assets/stepper.js"></script><script src="../../../assets/quiz.js"></script></body></html>

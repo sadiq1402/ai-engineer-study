@@ -1,0 +1,248 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter E3: building and calibrating an LLM judge</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"><link rel="stylesheet" href="../../../assets/visuals.css"></head><body><main>
+<div class="kicker">Project 2 · Chapter E3 · Before step 3</div>
+<h1>Build and calibrate a binary LLM judge</h1>
+<p class="lede">Code checks (<a href="e02-checks-and-the-golden-set.html">chapter E2</a>) catch exact rules — tool names, IDs, latency. They cannot tell whether an answer actually resolved a customer's question or stayed grounded in the tool output. For semantic failures you use a second model as a <strong>judge</strong> — but an uncalibrated judge is just guesswork with extra latency. This chapter teaches how to build a binary <code>pass</code>/<code>fail</code> judge on NVIDIA Build's free API (<code>openai</code> 3.76.1) and measure how well it agrees with <em>your</em> human labels using <strong>TPR</strong> and <strong>TNR</strong>. Example domain: the shop's order-lookup assistant. Then build <a href="../guide.html#h3">Project 2 step 3</a>.</p>
+
+<div class="box win"><strong>Your win:</strong> a strict binary judge prompt (with critique-before-label output), a clean train/dev/test split of your human labels, and a script printing the confusion matrix, TPR, TNR, and why raw agreement lies. About 60 minutes reading, then your build.</div>
+
+<div class="box"><strong>Checked 27 Dec 2026.</strong> Python 3.12.16, <code>openai</code> 3.76.1, <code>pydantic</code> 2.14.4, <code>pytest</code> 9.2.0. Judge module and metrics tested with <code>uv run pytest -q test_judge_demo.py</code> (2 passed in 1.04 s) using a fake client. Calibration workflow grounded in Hamel Husain's <a href="https://hamel.dev/blog/posts/llm-judge/">LLM-as-a-Judge guide</a> (modified Sep 2026). <strong>I had no <code>NVIDIA_API_KEY</code> and did not call the live API.</strong></div>
+
+<h2>1 · The Critique Shadowing loop (step through it)</h2>
+<p>Before touching ML metrics, build one clear visual model of the whole loop. Notice we keep <strong>binary <code>pass</code>/<code>fail</code> + written critique</strong> for <em>one</em> specific failure mode — never a vague 1–5 rating scale [<a href="https://hamel.dev/blog/posts/llm-judge/">Husain guide</a>].</p>
+
+<div class="flow-stepper" aria-label="LLM judge calibration loop">
+  <div class="fs-head">
+    <span class="fs-title">Flow · Calibrating one binary judge</span>
+    <div class="fs-controls">
+      <button type="button" data-step-btn="1">1 Label</button>
+      <button type="button" data-step-btn="2">2 Split</button>
+      <button type="button" data-step-btn="3">3 Iterate</button>
+      <button type="button" data-step-btn="4">4 Gate</button>
+      <button type="button" data-step-btn="all">All</button>
+    </div>
+  </div>
+  <svg viewBox="0 0 640 165" role="img" aria-label="Loop: human labels with critique split into train dev test, iterate judge on dev using TPR and TNR, run once on held-out test">
+    <defs>
+      <marker id="arr-e03" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor"></path>
+      </marker>
+    </defs>
+    <g data-step="1">
+      <rect class="node-box" x="12" y="40" width="128" height="70" rx="6"></rect>
+      <text class="node-lbl" x="76" y="68">Human labels</text>
+      <text class="node-sub" x="76" y="86">pass/fail + critique</text>
+      <text class="node-sub" x="76" y="101">(1 failure mode)</text>
+    </g>
+    <g data-step="1 2">
+      <path class="edge" d="M 140 75 L 178 75" marker-end="url(#arr-e03)"></path>
+    </g>
+    <g data-step="2">
+      <rect class="node-box" x="178" y="20" width="130" height="32" rx="4"></rect>
+      <text class="node-lbl" x="243" y="40">Train (10–20%)</text>
+      <rect class="node-box" x="178" y="59" width="130" height="32" rx="4"></rect>
+      <text class="node-lbl" x="243" y="79">Dev (40–45%)</text>
+      <rect class="node-box ok" x="178" y="98" width="130" height="32" rx="4"></rect>
+      <text class="node-lbl" x="243" y="118">Test (40–45%)</text>
+    </g>
+    <g data-step="2 3">
+      <path class="edge" d="M 308 36 L 348 56" marker-end="url(#arr-e03)"></path>
+      <path class="edge" d="M 308 75 L 348 75" marker-end="url(#arr-e03)"></path>
+    </g>
+    <g data-step="3">
+      <rect class="node-box" x="348" y="40" width="134" height="70" rx="6"></rect>
+      <text class="node-lbl" x="415" y="66">Judge prompt</text>
+      <text class="node-sub" x="415" y="84">critique → label</text>
+      <text class="node-sub" x="415" y="99">check TPR &amp; TNR</text>
+      <path class="edge dash" d="M 415 110 C 415 148, 243 148, 243 148" opacity="0"></path>
+      <path class="edge bad dash" d="M 415 40 C 415 10, 348 10, 348 40" marker-end="url(#arr-e03)"></path>
+      <text class="edge-lbl" x="382" y="13">revise on dev</text>
+    </g>
+    <g data-step="4">
+      <path class="edge ok" d="M 308 114 L 516 114 L 516 108" marker-end="url(#arr-e03)"></path>
+      <path class="edge ok" d="M 482 75 L 516 75" marker-end="url(#arr-e03)"></path>
+      <rect class="node-box ok" x="516" y="40" width="112" height="70" rx="6"></rect>
+      <text class="node-lbl" x="572" y="68">Final score</text>
+      <text class="node-sub" x="572" y="86">frozen prompt</text>
+      <text class="node-sub" x="572" y="101">run test once</text>
+    </g>
+  </svg>
+  <div class="fs-caption">
+    <div data-step-caption="1"><strong>Step 1 · Human labels first:</strong> label traces as <code>pass</code> or <code>fail</code> with a 1–2 sentence critique explaining <em>why</em>. Write critiques detailed enough that a new teammate could apply the same rule.</div>
+    <div data-step-caption="2"><strong>Step 2 · Three splits:</strong> put 10–20% in <em>Train</em> (few-shot examples inside the judge prompt), 40–45% in <em>Dev</em> (iterate prompt; never paste dev examples into the prompt), and 40–45% in <em>Test</em> (hidden until frozen).</div>
+    <div data-step-caption="3"><strong>Step 3 · Tune on Dev with TPR &amp; TNR:</strong> use a stronger model than the app itself (e.g. <code>nvidia/nemotron-3.5-super-vl-120b-a12b</code> judging <code>lightning-30b-a3b</code>). Read every disagreement and tighten the prompt — never peek at Test.</div>
+    <div data-step-caption="4"><strong>Step 4 · Freeze &amp; run Test once:</strong> report the Test set's TPR and TNR as your honest judge accuracy. Sample size note: below ~60 total labelled items, confidence intervals are wide — note that honestly in your README!</div>
+    <div data-step-caption="all"><strong>Whole loop:</strong> human critiques drive the rubric → split strictly → iterate on dev using TPR &amp; TNR → freeze and measure once on held-out test.</div>
+  </div>
+</div>
+
+<h2>2 · Confusion matrix and Train/Dev/Test (everything you need here)</h2>
+<p>You do not need to leave this page to understand how a binary judge is scored. Treat the judge like a smoke alarm where <strong>positive = <code>"fail"</code></strong> (the real bug you want the alarm to catch):</p>
+<table>
+<tr><th></th><th>Judge says <code>fail</code> (alarm rings)</th><th>Judge says <code>pass</code> (silent)</th></tr>
+<tr><td><strong>Human says <code>fail</code></strong> (real bug)</td><td style="border-left:3px solid var(--ok)"><strong>TP · True Positive</strong><br>Caught the bug.</td><td style="border-left:3px solid var(--bad)"><strong>FN · False Negative</strong><br>Missed the bug.</td></tr>
+<tr><td><strong>Human says <code>pass</code></strong> (good trace)</td><td style="border-left:3px solid var(--bad)"><strong>FP · False Positive</strong><br>False alarm on a good trace.</td><td style="border-left:3px solid var(--ok)"><strong>TN · True Negative</strong><br>Correctly stayed quiet.</td></tr>
+</table>
+<p>Three ratios summarise that table (and notice how each answers a different question):</p>
+<table>
+<tr><th>Metric</th><th>Formula</th><th>Plain-English question</th></tr>
+<tr><td><strong>TPR</strong> (Recall)</td><td><code>TP / (TP + FN)</code></td><td>Of all <em>real failures</em>, how many did the judge catch?</td></tr>
+<tr><td><strong>TNR</strong> (Specificity)</td><td><code>TN / (TN + FP)</code></td><td>Of all <em>good traces</em>, how many did the judge leave alone?</td></tr>
+<tr><td><strong>Precision</strong></td><td><code>TP / (TP + FP)</code></td><td>When the judge flags a failure, how often is it really one?</td></tr>
+</table>
+<p><strong>Why three splits?</strong> Never measure a prompt on examples it already saw or examples you tuned against:</p>
+<table>
+<tr><th>Split</th><th>Share</th><th>Purpose</th><th>Allowed in judge prompt?</th></tr>
+<tr><td><strong>Train</strong></td><td>10–20%</td><td>Pick clear <code>pass</code> and <code>fail</code> examples with critiques as few-shot examples</td><td><strong>Yes</strong></td></tr>
+<tr><td><strong>Dev</strong></td><td>40–45%</td><td>Run judge, inspect disagreements, edit rubric and repeat</td><td><strong>No</strong> (causes overfitting)</td></tr>
+<tr><td><strong>Test</strong></td><td>40–45%</td><td>Kept hidden until prompt is frozen; run <em>once</em> for your honest score</td><td><strong>No</strong> (never look until end)</td></tr>
+</table>
+
+<h2>3 · Why raw agreement lies</h2>
+<p>Suppose only 5% of traces fail (1 fail out of 20). A broken judge that lazily answers <code>"pass"</code> to everything produces this real output from our verification script:</p>
+<pre class="cmd">always-pass on 5% fail:
+{'tp': 0, 'fn': 1, 'tn': 19, 'fp': 0, 'tpr': 0.0, 'tnr': 1.0, 'agreement': 0.95}</pre>
+<p>Raw agreement looks amazing (<strong>95%</strong>) — while <strong>TPR is 0.0</strong> (it caught zero failures!). Always report TPR and TNR separately.</p>
+
+<h2>4 · Worked example: binary judge on NVIDIA Build</h2>
+<p>Notice two deliberate design choices: (1) <code>critique</code> comes <strong>before</strong> <code>label</code> in the Pydantic schema so the model writes its reasoning before committing to <code>pass</code> or <code>fail</code>; (2) we use the stronger model (<code>nvidia/nemotron-3.5-super-vl-120b-a12b</code>) as judge, still free on NVIDIA Build:</p>
+<pre class="cmd">import os
+from typing import Literal
+
+import openai
+from pydantic import BaseModel, ConfigDict, Field
+
+BASE_URL = "https://integrate.api.nvidia.com/v1"
+JUDGE_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"  # stronger model than the fast app model
+
+
+class JudgeVerdict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    critique: str = Field(description="Brief step-by-step reasoning BEFORE the label")
+    label: Literal["pass", "fail"]
+
+
+def judge_trace(trace_text: str, rubric: str, client=None) -&gt; JudgeVerdict:
+    if client is None:
+        client = openai.OpenAI(
+            base_url=BASE_URL,
+            api_key=os.environ["NVIDIA_API_KEY"],
+            timeout=30.0,
+            max_retries=2,
+        )
+    response = client.chat.completions.create(
+        model=JUDGE_MODEL,
+        max_tokens=4000,
+        messages=[
+            {"role": "system", "content": rubric},
+            {"role": "user", "content": trace_text},
+        ],
+        response_format={
+            "type": "json_schema",
+            "json_schema": {
+                "name": "JudgeVerdict",
+                "strict": True,
+                "schema": JudgeVerdict.model_json_schema(),
+            },
+        },
+    )
+    choice = response.choices[0]
+    if choice.finish_reason != "stop" or choice.message.refusal:
+        raise RuntimeError(f"judge stopped: {choice.finish_reason}")
+    return JudgeVerdict.model_validate_json(choice.message.content or "")
+
+
+def judge_metrics(pairs: list[tuple[str, str]]) -&gt; dict:
+    tp = sum(1 for h, j in pairs if h == "fail" and j == "fail")
+    fn = sum(1 for h, j in pairs if h == "fail" and j == "pass")
+    tn = sum(1 for h, j in pairs if h == "pass" and j == "pass")
+    fp = sum(1 for h, j in pairs if h == "pass" and j == "fail")
+    return {
+        "tp": tp, "fn": fn, "tn": tn, "fp": fp,
+        "tpr": round(tp / (tp + fn), 3) if (tp + fn) else None,
+        "tnr": round(tn / (tn + fp), 3) if (tn + fp) else None,
+        "agreement": round((tp + tn) / len(pairs), 3) if pairs else None,
+    }</pre>
+<p>Example dev-set result (5 real failures, 5 real passes): <code>{'tp': 4, 'fn': 1, 'tn': 4, 'fp': 1, 'tpr': 0.8, 'tnr': 0.8, 'agreement': 0.8}</code>.</p>
+
+<h2>5 · Your turn: faded task</h2>
+<p>Fill the three gaps in <code>test_judge_demo.py</code> to prove your metrics catch an always-fail judge too:</p>
+<pre class="cmd">def test_metrics_expose_always_fail_judge():
+    rows = [("fail", "fail")] * 2 + [("pass", "fail")] * 8
+    m = judge_metrics(rows)
+    assert m["tpr"] == ____       # gap 1: caught both real failures
+    assert m["tnr"] == ____       # gap 2: passed zero good traces
+    assert m["fp"] == ____        # gap 3: false-alarm count</pre>
+<details class="rung"><summary>Solution</summary><div>
+<p>Gap 1: <code>1.0</code>. Gap 2: <code>0.0</code>. Gap 3: <code>8</code>. An always-fail judge has perfect TPR while flooding you with false alarms — TNR exposes it immediately.</p>
+</div></details>
+
+<section class="copy-card">
+  <div class="cc-kicker">Copy Card · Draw in your notebook from memory</div>
+  <h3>Calibrating a Binary LLM Judge</h3>
+  <pre class="sketch">human labels (pass/fail + critique, ONE failure mode)
+   ├─ Train 10–20% ─▶ few-shot examples in prompt
+   ├─ Dev   40–45% ─▶ iterate prompt, read disagreements (TPR / TNR)
+   └─ Test  40–45% ─▶ frozen prompt, run ONCE for final score
+
+        judge: fail   judge: pass
+fail:      TP            FN        → TPR = TP / (TP + FN)
+pass:      FP            TN        → TNR = TN / (TN + FP)</pre>
+  <div class="cc-grid">
+    <div>
+      <h4>3 rules to remember</h4>
+      <ul>
+        <li>Binary <code>pass</code>/<code>fail</code> + written critique (put <code>critique</code> before <code>label</code> in the schema).</li>
+        <li>One criterion per judge; never paste dev or test cases into the prompt.</li>
+        <li>Report TPR and TNR separately — never raw agreement alone.</li>
+      </ul>
+    </div>
+    <div class="cc-trap">
+      <h4>#1 interview trap</h4>
+      <p><strong>"My judge has 95% agreement!"</strong> If only 5% of traces fail, a judge that always outputs <code>pass</code> hits 95% agreement with TPR = 0.</p>
+    </div>
+  </div>
+  <div class="cc-say"><strong>2-minute aloud check:</strong> Cover this card and explain how you would calibrate an LLM judge against human labels before trusting it in CI.</div>
+</section>
+
+<h2>6 · Recall, with no notes</h2>
+<div class="q" data-answer="2"><p>1. Why use binary <code>pass</code>/<code>fail</code> instead of a 1–5 rating scale when starting out?</p>
+<label>Models cannot output integers reliably</label>
+<label>Binary scales save API tokens</label>
+<label>Forces clear criteria and critiques</label>
+<label>Pydantic forbids bounded integer fields</label>
+<div class="why">Nobody knows the exact boundary between a 3 and a 4. A binary verdict forces you to articulate what passes, what fails, and why.</div></div>
+
+<div class="q" data-answer="0"><p>2. Only 5% of traces fail. An always-<code>pass</code> judge achieves what scores?</p>
+<label>95 percent agreement, zero TPR</label>
+<label>Zero percent agreement, zero TPR</label>
+<label>95 percent agreement, full TPR</label>
+<label>50 percent agreement, zero TNR</label>
+<div class="why">It matches all 95% of passing traces (so raw agreement looks great) but misses 100% of failures (TPR = 0.0).</div></div>
+
+<div class="q" data-answer="3"><p>3. Which split may be placed inside the judge prompt as few-shot examples?</p>
+<label>Dev examples you iterate on</label>
+<label>Test examples held out hidden</label>
+<label>Both dev and test together</label>
+<label>Only the small train split</label>
+<div class="why">Putting dev or test examples inside the prompt leaks the answers and makes your measured agreement meaningless.</div></div>
+
+<div class="q" data-answer="1"><p>4. Why place the <code>critique</code> field before <code>label</code> in <code>JudgeVerdict</code>?</p>
+<label>Alphabetical order is strictly required</label>
+<label>Model reasons before committing label</label>
+<label>It halves total prompt tokens</label>
+<label>Schemas reject strings placed last</label>
+<div class="why">Generating step-by-step reasoning first grounds the binary decision in evidence from the trace before the model picks <code>pass</code> or <code>fail</code>.</div></div>
+
+<div class="q" data-answer="2"><p>5. (Chapter E2) When should you write a code check instead of an LLM judge?</p>
+<label>When answers sound slightly warmer</label>
+<label>When human experts disagree often</label>
+<label>When objective rules decide pass</label>
+<label>When prompts exceed twenty lines</label>
+<div class="why">Use cheap, deterministic code checks whenever an objective rule decides pass or fail; reserve LLM judges for semantic criteria.</div></div>
+
+<h2>Go deeper (optional)</h2>
+<p>Hamel Husain's <a href="https://hamel.dev/blog/posts/llm-judge/">Using LLM-as-a-Judge For Evaluation</a> (primary source for this chapter) and <a href="https://mlu-explain.github.io/precision-recall/">MLU-Explain: Precision &amp; Recall</a>.</p>
+<p class="side">Anything unclear? Ask your teacher in the terminal.</p>
+<nav class="foot"><a href="e02-checks-and-the-golden-set.html">← Chapter E2: checks &amp; golden set</a><a href="../guide.html#h3">Project 2 guide, step 3 →</a></nav>
+</main><script src="../../../assets/stepper.js"></script><script src="../../../assets/quiz.js"></script></body></html>

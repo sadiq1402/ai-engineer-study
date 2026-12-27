@@ -111,7 +111,7 @@ CHECKS = {
 <tr><td><code>not called</code></td><td>An empty list counts as false, so this is <code>True</code> when nothing was called.</td></tr>
 <tr><td><code>CHECKS = {...}</code></td><td>A dictionary from a short name to the function itself (no brackets, so it is not run yet).</td></tr>
 </table>
-<p>The cost is tokens times price per million, divided by a million. For <code>claude-haiku-5-5</code>, the price is $0.10 per million input tokens and $0.50 per million output tokens, for prompts up to 100,000 tokens. [<a href="https://platform.claude.com/docs/en/about-claude/pricing">source</a>, checked 22 Dec 2026] A normal conversation here costs (1200 × 0.10 + 60 × 0.50) ÷ 1,000,000 = $0.000150.</p>
+<p>The cost is tokens times price per million, divided by a million. On NVIDIA Build's free serverless endpoint, <code>nvidia/nemotron-3.5-lightning-30b-a3b</code> costs $0.00. At its OpenRouter reference rate ($0.03 per million input tokens and $0.10 per million output tokens [<a href="https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b">source</a>, checked 27 Dec 2026]), a normal conversation here costs (1200 × 0.03 + 60 × 0.10) ÷ 1,000,000 = $0.000042.</p>
 <p>Look at <code>check_speed</code> with no assistant turn: it <em>fails</em>. A check must not pass because there was nothing to look at. <code>check_args</code> does pass when no tool is expected, only because <code>check_tool</code> already covers that case.</p>
 
 <h2>4 · The runner</h2>

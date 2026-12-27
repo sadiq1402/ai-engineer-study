@@ -194,3 +194,11 @@
 - **Husain, error analysis FAQ; Shankar et al., Who Validates the Validators?** — https://hamel.dev/blog/posts/evals-faq/why-is-error-analysis-so-important-in-llm-evals-and-how-is-it-performed.html · https://arxiv.org/abs/2404.12272 (chapter E1).
 - **Moffatt v. Air Canada, secondary reports** — https://www.pinsentmasons.com/out-law/news/air-canada-chatbot-case-highlights-ai-liability-risks · https://barrysookman.com/2024/02/16/moffatt-v-air-canada-a-misrepresentation-by-an-ai-chatbot/ — the tribunal's own page returned 403.
 - **NIST handbook, confidence intervals for a proportion** — https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm — what a small golden set can show (chapter E2).
+
+## NVIDIA Build / NIM API (free dev endpoint, checked 27 Dec 2026)
+- **NVIDIA Build — `nvidia/nemotron-3.5-lightning-30b-a3b`** — https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b — Fast 30B/3B-active MoE model with free endpoint, structured output and function calling support; OpenRouter reference rate $0.03/$0.10 per 1M tokens.
+- **NVIDIA Build — `nvidia/nemotron-3.5-super-vl-120b-a12b`** — https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b — Stronger 124B/12B-active MoE reasoning model with free endpoint, structured output and function calling support; OpenRouter reference rate $0.15/$0.47 per 1M tokens.
+- **NVIDIA NeMo Helix — Models and Inference** — https://docs.nvidia.com/nemo-helix/documentation/models-and-inference — Documents `https://integrate.api.nvidia.com/v1` and `NVIDIA_API_KEY`.
+- **NVIDIA NIM for LLM and VLM — API Reference** — https://docs.nvidia.com/nim/large-language-models/reference/api-reference — OpenAI-compatible `/v1/chat/completions`, `/v1/models`, and management endpoints.
+- **NVIDIA NIM FAQ (Developer Forums)** — https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317 — Free Developer Program prototyping access, rate limits, and non-production terms.
+- **NVIDIA NIM Credits Update (Developer Forums)** — https://forums.developer.nvidia.com/t/cannot-find-the-amount-of-credits-left-on-nim-api/337051 — Confirms the fixed credit system was removed in 2025 in favour of rate limits.

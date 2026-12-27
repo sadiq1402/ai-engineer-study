@@ -2,270 +2,277 @@
 <title>Chapter P1: calling an LLM API</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
 <div class="kicker">Project 1 · Chapter 1 · Before step 1</div>
 <h1>Calling an LLM API: request, response, tokens, cost</h1>
-<p class="lede">Your call analyser sends text to a language model over the internet and reads what comes back. Before you write it, you need to know what is actually sent, what is returned, how the bill is computed, how to prove who you are, and what the code should do when a call fails. This chapter teaches all of that with a complete example in a different project: a support-ticket summariser. Read it top to bottom, type the example, then do <a href="../guide.html#q1">step 1</a>.</p>
+<p class="lede">Your call analyser sends text to a language model over the internet and reads what comes back. This project uses NVIDIA Build's free, OpenAI-compatible NIM API so you can build and learn at $0.00 using the standard <code>openai</code> Python SDK. Before you write your script, you need to know what is actually sent, what is returned, how token bills are computed, how to keep your key safe, and what the code should do when a call fails. Read it top to bottom, type the example, then do <a href="../guide.html#q1">step 1</a>.</p>
 
-<div class="box win"><strong>Your win:</strong> you can explain every field of a request and a response, compute the cost of a call from its token counts, measure how long it took, set up credentials without leaking them, and recognise the five errors you will meet first. About 60 minutes.</div>
+<div class="box win"><strong>Your win:</strong> you can explain every field of an OpenAI-compatible chat request and response, compute the cost of a call from its token counts (both at NVIDIA's $0.00 trial rate and at a paid reference rate), measure how long it took, set up <code>NVIDIA_API_KEY</code> without leaking it, and recognise the five errors you will meet first. About 60 minutes.</div>
 
-<div class="box"><strong>Checked 19 Dec 2026.</strong> Python 3.12.16, uv 0.13.10, <code>anthropic</code> 2.23.0, <code>pydantic</code> 2.14.4, <code>python-dotenv</code> 1.2.4. Prices, model IDs, error shapes and credential steps come from the official pages cited as [source] links, fetched on 19 Dec 2026. <strong>What I could not do:</strong> I had no API key and could not call the live API. Every script here was run against a small local stub server that answers with a response shaped like the documented Messages API response, including <code>usage</code>. So every printed output below is <em>from a local stub shaped like the documented response; the live call needs your key</em>. The token counts and the reply sentence are the stub's, not a real model's, and the seconds are the stub's delay. The SDK's own behaviour (what it sends, its retries, its exceptions, the errors it raises before sending) is real, because the real SDK ran. I also could not run <code>ant auth login</code> (the <code>ant</code> command is not installed on my machine), so the sign-in steps are from the docs, not tested by me.</div>
+<div class="box"><strong>Checked 27 Dec 2026.</strong> Python 3.12.16, uv 0.13.9, <code>openai</code> 3.76.1, <code>pydantic</code> 2.14.4, <code>python-dotenv</code> 1.2.5. Endpoint URL, model IDs, free-tier rules, privacy terms and partner serverless reference prices come from official NVIDIA pages fetched on 27 Dec 2026, cited as [source] links below. <strong>What I could not do:</strong> I had no <code>NVIDIA_API_KEY</code> and could not call the live NVIDIA API. Every script here ran against a small local stub server that answers with a response shaped like an OpenAI-compatible <code>/v1/chat/completions</code> response, including <code>usage</code>. So every printed output below is <em>from a local stub shaped like the documented response; the live call needs your key</em>. The SDK's own behaviour (what it sends, its retries, its exceptions, the errors it raises before sending) is real, because the real <code>openai</code> 3.76.1 SDK ran.</div>
 
 <h2>1 · What an API call is</h2>
 <p>An <strong>API</strong> (application programming interface) is a service your program talks to by sending messages. This one is a web service. A call is an <strong>HTTPS request</strong>: your program sends a <strong>POST</strong> (a request that carries data) to a web address, with <strong>headers</strong> (labelled settings, such as who you are) and a <strong>body</strong> written in <strong>JSON</strong> (a text format of keys and values: <code>{"model": "x", "max_tokens": 5}</code>). The service sends back a response, also JSON. That is all it is.</p>
-<p>An <strong>SDK</strong> (software development kit) is a library that builds that request for you and turns the reply into Python objects. You use the <code>anthropic</code> library. To see that it really is just a request, I pointed it at a local stub that records what arrives. For the call in section 9, the stub logged this (the key is shown as the SDK sent it, in the <code>authorization</code> header):</p>
-<pre class="cmd">POST /v1/messages
-content-type: application/json
-anthropic-version: 2026-10-21
+<p>NVIDIA hosts its catalog of models as NIM endpoints behind an <strong>OpenAI-compatible</strong> API at <code>https://integrate.api.nvidia.com/v1</code> [<a href="https://docs.nvidia.com/nemo-helix/documentation/models-and-inference">source</a>, <a href="https://docs.nvidia.com/nim/large-language-models/reference/api-reference">API reference</a>]. That means you do not install a vendor-locked SDK: you use the standard <code>openai</code> library and change only <code>base_url</code> and <code>api_key</code>. To see that it really is just a request, I pointed it at a local stub that records what arrives. For the call in section 9, the stub logged this:</p>
+<pre class="cmd">POST /v1/chat/completions
 authorization: Bearer &lt;your key here&gt;
-user-agent: Anthropic/Python 2.23.0
+user-agent: OpenAI/Python 3.76.1
 
-{"model": "claude-haiku-5-5", "max_tokens": 4000,
- "system": "You summarise customer support emails in one sentence.",
- "messages": [{"role": "user", "content": "Subject: Charged twice\nHi, I was charged twice ..."}]}</pre>
-<p>The real address is <code>https://api.anthropic.com</code>; the endpoint path is <code>/v1/messages</code>, called the <strong>Messages API</strong> [<a href="https://platform.claude.com/docs/en/api/messages/create">source</a>]. The <code>anthropic-version</code> header pins the API's rules; the SDK sets it.</p>
+{"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "messages": [
+   {"role": "system", "content": "You summarise customer support emails in one sentence."},
+   {"role": "user", "content": "Subject: Charged twice\nHi, I was charged twice ..."}],
+ "max_tokens": 4000}</pre>
+<p>The real address is <code>https://integrate.api.nvidia.com/v1</code>; the endpoint path is <code>/v1/chat/completions</code>, called the <strong>Chat Completions API</strong>. Notice how clean switching providers is: the same client code can talk to NVIDIA Build, a local vLLM container, OpenRouter, or OpenAI by changing <code>base_url</code>, <code>api_key</code>, and <code>model</code>.</p>
 
 <h2>2 · The request, field by field</h2>
 <table>
 <tr><th>Field</th><th>Meaning</th></tr>
-<tr><td><code>model</code></td><td>Which model answers, as an exact ID string such as <code>claude-haiku-5-5</code>. A typo is an error (section 11).</td></tr>
-<tr><td><code>max_tokens</code></td><td>The most tokens the reply may contain. A ceiling, not a target: you pay only for tokens actually produced. Required.</td></tr>
-<tr><td><code>system</code></td><td>Standing instructions: who the model is and how to answer. Optional. Not part of <code>messages</code>.</td></tr>
-<tr><td><code>messages</code></td><td>The conversation so far: a list of <code>{"role": ..., "content": ...}</code>. <code>role</code> is <code>"user"</code> (what you send) or <code>"assistant"</code> (what the model said earlier). A single question is a list with one user message. The model has no memory between calls; if you want it to remember, you send the earlier turns again.</td></tr>
+<tr><td><code>model</code></td><td>Which model answers, as an exact ID string such as <code>nvidia/nemotron-3.5-lightning-30b-a3b</code> (note the <code>provider/model</code> format with a slash). A typo is an error (section 11).</td></tr>
+<tr><td><code>max_tokens</code></td><td>The most tokens the reply may contain. A ceiling, not a target: you only use what is actually produced.</td></tr>
+<tr><td><code>messages</code></td><td>The conversation so far: a list of <code>{"role": ..., "content": ...}</code>. Standing instructions go in a first message with <code>role: "system"</code>; what you send is <code>"user"</code>; what the model said earlier is <code>"assistant"</code>. The model has no memory between calls; if you want it to remember, you send the earlier turns again.</td></tr>
 </table>
 
 <h2>3 · The response, field by field</h2>
-<p>This is the stub's response, trimmed, shaped as the documentation shows [<a href="https://platform.claude.com/docs/en/api/messages/create">source</a>]:</p>
-<pre class="cmd">{"id": "msg_2a6f...", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
- "content": [
-   {"type": "thinking", "thinking": "", "signature": "EosnCkYICxIMMb3Lz..."},
-   {"type": "text", "text": "Customer reports a duplicate charge on this month's invoice and asks for a refund."}],
- "stop_reason": "end_turn",
- "usage": {"input_tokens": 212, "output_tokens": 41,
-           "output_tokens_details": {"thinking_tokens": 0}, ...}}</pre>
-<p><strong><code>content</code> is a list of blocks</strong>, each with a <code>type</code>. The answer is in blocks of type <code>text</code>. On the current models thinking is on by default, so a block of type <code>thinking</code> may come first; its text is empty unless you ask for a summary, but you are still charged for the thinking tokens [<a href="https://platform.claude.com/docs/en/build-with-claude/thinking">source</a>]. So never write <code>response.content[0].text</code>; collect the text blocks, as the example does.</p>
-<p><strong><code>stop_reason</code></strong> says why the model stopped [<a href="https://platform.claude.com/docs/en/api/messages/create">source</a>]:</p>
+<p>This is the stub's response, shaped like the Chat Completions JSON:</p>
+<pre class="cmd">{"id": "chatcmpl_stub_001", "object": "chat.completion", "created": 1798400000,
+ "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+ "choices": [{
+   "index": 0,
+   "message": {
+     "role": "assistant",
+     "content": "Customer reports a duplicate charge on this month's invoice and asks for a refund.",
+     "reasoning_content": ""},
+   "finish_reason": "stop"}],
+ "usage": {"prompt_tokens": 198, "completion_tokens": 34, "total_tokens": 232}}</pre>
+<p><strong><code>choices[0].message.content</code></strong> holds the final answer text. Reasoning models on NVIDIA Build can also emit their chain of thought in a separate <code>reasoning_content</code> field [<a href="https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b">model page</a>]. If a reasoning model hits <code>max_tokens</code> while still thinking, <code>content</code> can be <code>None</code> (empty) even though <code>completion_tokens</code> is high—so always check <code>finish_reason</code> before reading <code>content</code>, and guard against <code>None</code> (<code>message.content or ""</code>).</p>
+<p><strong><code>finish_reason</code></strong> says why the model stopped:</p>
 <table>
 <tr><th>Value</th><th>Meaning</th></tr>
-<tr><td><code>end_turn</code></td><td>The model finished naturally. The normal, good case.</td></tr>
-<tr><td><code>max_tokens</code></td><td>It hit your <code>max_tokens</code> ceiling (or the model's own). The answer is cut off mid-thought.</td></tr>
-<tr><td><code>stop_sequence</code></td><td>It produced a custom stop string you supplied.</td></tr>
-<tr><td><code>tool_use</code></td><td>It wants to call a tool (not used in this project).</td></tr>
-<tr><td><code>pause_turn</code></td><td>A long turn was paused; send the reply back to continue.</td></tr>
-<tr><td><code>refusal</code></td><td>Safety systems declined the request. The call still succeeds (HTTP 200): check this value.</td></tr>
-<tr><td><code>model_context_window_exceeded</code></td><td>The conversation was too long for the model's memory.</td></tr>
+<tr><td><code>stop</code></td><td>The model finished naturally. The normal, good case.</td></tr>
+<tr><td><code>length</code></td><td>It hit your <code>max_tokens</code> ceiling (or the model's own). The answer is cut off mid-thought.</td></tr>
+<tr><td><code>content_filter</code></td><td>Safety filters stopped the reply. Check this value and <code>message.refusal</code> (if present): the HTTP status is still 200.</td></tr>
+<tr><td><code>tool_calls</code></td><td>It wants to call a tool (not used in this project; used in Project 3).</td></tr>
 </table>
-<p><strong><code>usage</code></strong> counts what you are billed for: <code>input_tokens</code> (what you sent) and <code>output_tokens</code> (what the model produced, thinking included).</p>
+<p><strong><code>usage</code></strong> counts tokens: <code>prompt_tokens</code> (what you sent), <code>completion_tokens</code> (what the model produced, reasoning included), and <code>total_tokens</code>.</p>
 
 <h2>4 · Tokens and the cost formula</h2>
-<p>A <strong>token</strong> is a chunk of text, usually a few characters; a common short word is one token, a long or rare word is several. Models read and write tokens, and the bill counts tokens. Prices are quoted <strong>per million tokens</strong> (MTok), separately for input and output, because output costs more.</p>
-<pre class="cmd">cost in dollars = (input_tokens × input price + output_tokens × output price) ÷ 1,000,000</pre>
-<p>Prices on 19 Dec 2026 [<a href="https://platform.claude.com/docs/en/about-claude/pricing">pricing</a>, <a href="https://platform.claude.com/docs/en/about-claude/models/overview">models overview</a>]. Dollars per million tokens:</p>
+<p>A <strong>token</strong> is a chunk of text, usually a few characters; a common short word is one token, a long or rare word is several. On NVIDIA Build's free serverless endpoints, your bill is <strong>$0.00</strong>—access is controlled by rate limits instead of prepaid credits [<a href="https://forums.developer.nvidia.com/t/cannot-find-the-amount-of-credits-left-on-nim-api/337051">NVIDIA forum confirmation</a>]. Still, every production AI role bills per million tokens (MTok), separately for input and output, so you should still compute and print the formula:</p>
+<pre class="cmd">cost in dollars = (prompt_tokens × input price + completion_tokens × output price) ÷ 1,000,000</pre>
+<p>Models checked on <code>build.nvidia.com</code> on 27 Dec 2026. Both have <strong>Free Endpoint Available</strong>, <strong>Structured Output Supported</strong>, and <strong>Function Calling Supported</strong>. The paid columns show a partner serverless reference price listed on each model page (OpenRouter, per million tokens) so you can compare relative cost when estimating production bills:</p>
 <table>
-<tr><th>Model ID</th><th>Input</th><th>Output</th><th>Use here</th></tr>
-<tr><td><code>claude-haiku-5-5</code></td><td>$0.10</td><td>$0.50</td><td>Development: cheapest and fastest</td></tr>
-<tr><td><code>claude-sonnet-5-5</code></td><td>$2.00</td><td>$10.00</td><td>Comparison: stronger</td></tr>
-<tr><td><code>claude-opus-5-5</code></td><td>$4.00</td><td>$20.00</td><td>Not needed yet</td></tr>
-<tr><td><code>claude-fable-5-2</code></td><td>$8.00</td><td>$40.00</td><td>Not needed yet</td></tr>
+<tr><th>Model ID</th><th>NVIDIA Build</th><th>Ref. Input (OpenRouter)</th><th>Ref. Output (OpenRouter)</th><th>Use here</th></tr>
+<tr><td><code>nvidia/nemotron-3.5-lightning-30b-a3b</code> [<a href="https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b">source</a>]</td><td>$0.00 (free trial)</td><td>$0.03</td><td>$0.10</td><td>Development: fastest 30B/3B-active MoE, 1M context</td></tr>
+<tr><td><code>nvidia/nemotron-3.5-super-vl-120b-a12b</code> [<a href="https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b">source</a>]</td><td>$0.00 (free trial)</td><td>$0.15</td><td>$0.47</td><td>Comparison: stronger 124B/12B-active MoE, 262K context</td></tr>
 </table>
-<p>The Haiku price holds for prompts up to 100,000 tokens; a longer prompt costs more. Yours are far shorter. Prices change: re-check the pricing page before you rely on these, and write the date next to any number you record. The docs call Haiku the model for "classification, extraction, and routing", which is your job. Put the model ID in <strong>one constant</strong> at the top of your file, so changing model is a one-line edit and a comparison is fair.</p>
-<p><strong>Choose <code>max_tokens</code> generously</strong> (4000 is fine). Because thinking tokens count toward it, a small ceiling can be used up before any answer appears. A high ceiling costs nothing extra.</p>
-<p>Check: 212 input tokens and 41 output tokens on Haiku is (212 × 0.10 + 41 × 0.50) ÷ 1,000,000 = 41.7 ÷ 1,000,000 = $0.0000417. On Sonnet the same call is $0.000834, twenty times more.</p>
+<p>Models get retired over time (for example, <code>meta/llama-3.3-70b-instruct</code> and <code>nvidia/nemotron-3-nano-30b-a3b</code> are marked deprecated on <code>build.nvidia.com</code>). If a model disappears later, pick an active free-endpoint model with Structured Output support from the catalog or list models via <code>client.models.list()</code>. Put the model ID in <strong>one constant</strong> at the top of your file, so changing models is a one-line edit and a comparison is fair.</p>
+<p><strong>Choose <code>max_tokens</code> generously</strong> (4000 is fine). Because reasoning tokens count toward it, a small ceiling can be used up before any answer appears. A high ceiling costs nothing extra.</p>
+<p>Check: 198 prompt tokens and 34 completion tokens is <strong>$0.000000</strong> on NVIDIA Build's free endpoint. At the OpenRouter reference rate, Lightning would be (198 × 0.03 + 34 × 0.10) ÷ 1,000,000 = 9.34 ÷ 1,000,000 = $0.000009; Super would be (198 × 0.15 + 34 × 0.47) ÷ 1,000,000 = 45.68 ÷ 1,000,000 = $0.000046, about five times more.</p>
 
 <h2>5 · Measuring time</h2>
 <p><code>time.perf_counter()</code> returns a clock reading in seconds. Read it before and after the call; the difference is how long you waited. Use it, not <code>time.time()</code>, because it is meant for measuring short intervals.</p>
 <pre class="cmd">start = time.perf_counter()
-response = client.messages.create(...)
+response = client.chat.completions.create(...)
 seconds = time.perf_counter() - start</pre>
 
 <h2>6 · Credentials, without leaking them</h2>
-<p>Every request must prove who is paying. There is no free tier: new accounts have no free credits, and you must buy credits in the Console (minimum $5) [<a href="https://platform.claude.com/docs/en/about-claude/pricing">source</a>]. The Console (<code>platform.claude.com</code>) is a separate account from the chat app. Two routes:</p>
-<p><strong>Route A, browser sign-in (preferred on your own computer).</strong> Install the <code>ant</code> command line tool, then sign in; no key exists to leak [<a href="https://platform.claude.com/docs/en/manage-claude/authentication">source</a>].</p>
-<pre class="cmd">curl -fsSL https://platform.claude.com/install/ant.sh | sh
-ant auth login
-<span class="exp"># a browser opens; pick your organization and workspace</span>
-ant auth status
-<span class="exp"># the Credentials block should show a line marked (active)</span></pre>
-<p>After that, <code>anthropic.Anthropic()</code> with no arguments finds the sign-in by itself. It expires after some weeks; sign in again then. If you also use Claude Code and it warns that its own <code>/login</code> is expiring, run <code>/login</code> first, because a Console sign-in can otherwise be used for it and billed to your Console organization.</p>
-<p><strong>Route B, an API key.</strong> A key is a secret string. In the Console open <em>API keys</em>, click <em>Create key</em>, name it, and copy it at once: it is shown only once [<a href="https://platform.claude.com/docs/en/get-api-key">source</a>]. The library reads it from an <strong>environment variable</strong>, a named setting that every program started from your shell can read, called <code>ANTHROPIC_API_KEY</code>. If this variable is set, it wins over the browser sign-in.</p>
-<pre class="cmd">export ANTHROPIC_API_KEY="sk-ant-..."</pre>
+<p>Every request must carry your API key. On NVIDIA Build, prototyping access is free through the NVIDIA Developer Program (no paid credits required; NVIDIA removed the old fixed credit system in 2025 and replaced it with rate limits shown in the top right of your account) [<a href="https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317">NVIDIA NIM FAQ</a>, <a href="https://forums.developer.nvidia.com/t/cannot-find-the-amount-of-credits-left-on-nim-api/337051">credits update</a>].</p>
+<p><strong>Important privacy &amp; trial rule:</strong> the hosted API catalog terms state that inputs and outputs on the free trial endpoints may be recorded to improve NVIDIA products and services, and that the endpoints are for testing, learning and prototyping—not production [<a href="https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b">notice on model page</a>, <a href="https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317">FAQ</a>]. <strong>Use synthetic data only</strong>—never real customer or employer transcripts.</p>
+<p><strong>Getting your key:</strong> open any model page on <code>build.nvidia.com</code> (or Account Settings → API Keys), click <em>Get API Key</em> / <em>Generate API Key</em>, name it, and copy it at once. It is stored as an <strong>environment variable</strong> called <code>NVIDIA_API_KEY</code>.</p>
+<pre class="cmd">export NVIDIA_API_KEY="nvapi-..."</pre>
 <p>That lasts only for the current terminal. To keep it per project, use a <strong><code>.env</code> file</strong>: a text file in the project folder with one <code>NAME=value</code> per line. The <code>python-dotenv</code> library loads it into the environment when you call <code>load_dotenv()</code>. <strong>Never commit it.</strong> Do this before your first commit, and prove it worked:</p>
-<pre class="cmd">uv add anthropic pydantic python-dotenv
-echo 'ANTHROPIC_API_KEY=sk-ant-...' &gt; .env
+<pre class="cmd">uv add openai pydantic python-dotenv
+echo 'NVIDIA_API_KEY=nvapi-...' &gt; .env
 echo '.env' &gt;&gt; .gitignore
 git check-ignore -v .env
 <span class="exp"># .gitignore:11:.env	.env</span>
 git status --short
 <span class="exp"># (.env is not listed)</span></pre>
-<p>If <code>git check-ignore</code> prints nothing, <code>.env</code> is not ignored: fix it before <code>git add</code>. A key that reached git history must be revoked in the Console and replaced.</p>
-<p><strong>Set a spend limit now.</strong> Go to <em>Spend limits</em> in the Console (<code>platform.claude.com/spending/spend-limits</code>), click <em>Set limit</em> next to Monthly spend limit, and enter a small number such as $10. You cannot exceed your tier's cap, and when you reach your own limit, requests fail with HTTP 400 [<a href="https://platform.claude.com/docs/en/api/rate-limits">source</a>]. A loop with a bug cannot then cost more than that.</p>
-<p>With no credential at all, the real SDK refuses before sending anything:</p>
-<pre class="cmd"><span class="exp"># TypeError: "Could not resolve authentication method. Expected one of api_key, auth_token, or credentials to be set. ..."</span></pre>
+<p>If <code>git check-ignore</code> prints nothing, <code>.env</code> is not ignored: fix it before <code>git add</code>. A key that reached git history must be revoked and regenerated.</p>
+<p><strong>Watch out for this SDK trap:</strong> calling <code>openai.OpenAI()</code> with no arguments looks for <code>OPENAI_API_KEY</code> and talks to OpenAI's servers, not NVIDIA's. Always pass both <code>base_url="https://integrate.api.nvidia.com/v1"</code> and <code>api_key=os.environ["NVIDIA_API_KEY"]</code>. If no key is set at all, <code>os.environ["NVIDIA_API_KEY"]</code> fails loudly with <code>KeyError: 'NVIDIA_API_KEY'</code>; and calling <code>openai.OpenAI(base_url=...)</code> without <code>api_key</code> raises (real output):</p>
+<pre class="cmd"><span class="exp"># openai.OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable.</span></pre>
 
 <h2>7 · Retries and the errors to catch</h2>
-<p>The SDK <strong>retries</strong> by itself: up to 2 more attempts (3 in all) for connection failures, timeouts, and statuses 408, 409, 429 and 500 and above, waiting 0.5 to 8 seconds between tries, or as long as a <code>retry-after</code> header says [<a href="https://platform.claude.com/docs/en/api/errors">source</a>]. Do not write your own retry loop yet. You can change the count with <code>anthropic.Anthropic(max_retries=5)</code>.</p>
-<p>An error that reaches your code is one the SDK gave up on. Catch the <strong>specific</strong> ones first, from narrow to broad [<a href="https://platform.claude.com/docs/en/api/handle-errors">source</a>]:</p>
+<p>The <code>openai</code> SDK <strong>retries</strong> by itself: up to 2 more attempts (3 in all) for connection failures, timeouts, and HTTP statuses 408, 409, 429, and 500 and above, with exponential backoff starting at 0.5 seconds up to 8 seconds, or respecting a server <code>retry-after</code> header up to 120 seconds (verified in the installed <code>openai</code> 3.76.1 source). Do not write your own retry loop yet. You can change the count with <code>openai.OpenAI(..., max_retries=5)</code>.</p>
+<p>An error that reaches your code is one the SDK gave up on. Catch the <strong>specific</strong> ones first, from narrow to broad:</p>
 <table>
 <tr><th>Exception</th><th>Raised when</th></tr>
-<tr><td><code>anthropic.RateLimitError</code></td><td>HTTP 429: too many requests or tokens per minute (or a spend cap)</td></tr>
-<tr><td><code>anthropic.APIConnectionError</code></td><td>No response: network down, or you stopped waiting (timeout)</td></tr>
-<tr><td><code>anthropic.APIStatusError</code></td><td>Any other error response; it has <code>.status_code</code>, <code>.type</code>, <code>.api_message</code>, <code>.request_id</code></td></tr>
+<tr><td><code>openai.RateLimitError</code></td><td>HTTP 429: you hit NVIDIA Build's trial rate limit (too many requests per minute or high load)</td></tr>
+<tr><td><code>openai.APITimeoutError</code></td><td>You stopped waiting (timeout). Note: this is a subclass of <code>APIConnectionError</code>, so put it first.</td></tr>
+<tr><td><code>openai.APIConnectionError</code></td><td>No response: network down or unreachable</td></tr>
+<tr><td><code>openai.APIStatusError</code></td><td>Any other error response; it has <code>.status_code</code>, <code>.body</code>, and <code>.request_id</code> (from header <code>x-request-id</code>)</td></tr>
 </table>
 <pre class="cmd">try:
-    response = client.messages.create(...)
-except anthropic.RateLimitError as e:
+    response = client.chat.completions.create(...)
+except openai.RateLimitError as e:
     print("rate limited, request", e.request_id)
-except anthropic.APIConnectionError:
+except openai.APITimeoutError:
+    print("timed out waiting for NVIDIA")
+except openai.APIConnectionError:
     print("could not reach the API")
-except anthropic.APIStatusError as e:
-    print(e.status_code, e.type, e.api_message)</pre>
-<p>Never decide by matching message text: messages are for people and can change. Decide by status code or <code>type</code>. Keep <code>request_id</code> when asking for help.</p>
+except openai.APIStatusError as e:
+    print(e.status_code, e.body)</pre>
+<p>Never decide by matching error message text: messages are for people and can change. Decide by exception class or <code>status_code</code>. Keep <code>request_id</code> when asking for help.</p>
 
-<h2>8 · What to leave out</h2>
+<h2>8 · Optional knobs and reasoning defaults</h2>
 <ul>
-<li><strong><code>temperature</code>, <code>top_p</code>, <code>top_k</code>:</strong> leave all three out. On the API version your SDK uses (2026-10-21), sending any of them returns a 400 on every model [<a href="https://platform.claude.com/docs/en/build-with-claude/thinking">source</a>]. The installed SDK 2.23.0 does not even accept them: <code>temperature=0.2</code> raises <code>TypeError: Messages.create() got an unexpected keyword argument 'temperature'</code> before any request. So you cannot make output "deterministic" with them; checking outputs is the answer, from chapter P3 on.</li>
-<li><strong><code>thinking</code>:</strong> leave it out entirely. The models above think by default. <code>{"type": "enabled", "budget_tokens": N}</code> returns a 400 on all four, and <code>{"type": "disabled"}</code> returns a 400 on Sonnet 5.5 and Opus 5.5 and works on Haiku 5.5 only at low, medium or high effort [<a href="https://platform.claude.com/docs/en/build-with-claude/thinking">source</a>]. Omitting it is always accepted.</li>
-<li><strong>A prefilled final assistant message:</strong> a 400 on current models. End <code>messages</code> with a user turn.</li>
+<li><strong>Reasoning models think by default:</strong> on models like <code>nvidia/nemotron-3.5-lightning-30b-a3b</code> and <code>nvidia/nemotron-3.5-super-vl-120b-a12b</code>, NVIDIA's examples show <code>extra_body={"chat_template_kwargs": {"enable_thinking": True}}</code> [<a href="https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b">source</a>]. Leave <code>extra_body</code> out for your first script so the code stays portable across providers; if a model spends too many tokens thinking, know that reasoning is where they went.</li>
+<li><strong><code>temperature</code> and <code>top_p</code>:</strong> NVIDIA's examples pass <code>temperature=1, top_p=0.95</code>, or you can omit them to use model defaults. Either way, do not assume <code>temperature=0</code> makes outputs perfectly deterministic or right—checking outputs against labels is the answer (from chapter P3 on).</li>
+<li><strong>Free endpoint latency varies:</strong> because the trial catalog is shared, requests can queue or return 429 during busy periods [<a href="https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317">NVIDIA NIM FAQ</a>]. That makes chapter P4 (timeouts and retries) genuinely useful, not theoretical.</li>
 </ul>
 
 <h2>9 · A complete worked example: one support ticket</h2>
 <p>In a folder outside your project, with <code>uv init --no-package ticket-summariser</code> and the three libraries added, save this as <code>one_ticket.py</code>:</p>
-<pre class="cmd">import time
+<pre class="cmd">import os
+import time
 
-import anthropic
+import openai
 from dotenv import load_dotenv
 
 load_dotenv()
 
-MODEL = "claude-haiku-5-5"
-PRICE_IN = 0.10  # dollars per million input tokens
-PRICE_OUT = 0.50  # dollars per million output tokens
+BASE_URL = "https://integrate.api.nvidia.com/v1"
+MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
+PRICE_IN = 0.0   # NVIDIA Build free endpoint; ref. OpenRouter rate is $0.03 / 1M
+PRICE_OUT = 0.0  # NVIDIA Build free endpoint; ref. OpenRouter rate is $0.10 / 1M
 MAX_TOKENS = 4000
 
 TICKET = """Subject: Charged twice
 Hi, I was charged twice for my subscription this month. Please refund one payment.
 Thanks, Maya"""
 
-client = anthropic.Anthropic()
+client = openai.OpenAI(
+    base_url=BASE_URL,
+    api_key=os.environ["NVIDIA_API_KEY"],
+)
 
 start = time.perf_counter()
-response = client.messages.create(
+response = client.chat.completions.create(
     model=MODEL,
     max_tokens=MAX_TOKENS,
-    system="You summarise customer support emails in one sentence.",
-    messages=[{"role": "user", "content": TICKET}],
+    messages=[
+        {"role": "system", "content": "You summarise customer support emails in one sentence."},
+        {"role": "user", "content": TICKET},
+    ],
 )
 seconds = time.perf_counter() - start
 
-text = "".join(block.text for block in response.content if block.type == "text")
+choice = response.choices[0]
+text = choice.message.content or ""
 usage = response.usage
-cost = (usage.input_tokens * PRICE_IN + usage.output_tokens * PRICE_OUT) / 1_000_000
+cost = (usage.prompt_tokens * PRICE_IN + usage.completion_tokens * PRICE_OUT) / 1_000_000
 
-print("text:       ", text)
-print("stop_reason:", response.stop_reason)
-print("tokens in:  ", usage.input_tokens)
-print("tokens out: ", usage.output_tokens)
-print(f"seconds:     {seconds:.2f}")
-print(f"cost:        ${cost:.6f}")</pre>
-<p>Walk through it. <code>load_dotenv()</code> loads <code>.env</code>. <code>anthropic.Anthropic()</code> creates a client that finds your credential. The call sends the request of section 1. The <code>"".join(...)</code> line keeps only the text blocks. The rest prints the numbers of sections 3 to 5. Run it with <code>uv run python one_ticket.py</code>. Output <em>from a local stub shaped like the documented response; the live call needs your key</em>:</p>
-<pre class="cmd">text:        Customer reports a duplicate charge on this month's invoice and asks for a refund.
-stop_reason: end_turn
-tokens in:   212
-tokens out:  41
-seconds:     0.17
-cost:        $0.000042</pre>
+print("text:         ", text)
+print("finish_reason:", choice.finish_reason)
+print("tokens in:    ", usage.prompt_tokens)
+print("tokens out:   ", usage.completion_tokens)
+print(f"seconds:       {seconds:.2f}")
+print(f"cost:          ${cost:.6f}")</pre>
+<p>Walk through it. <code>load_dotenv()</code> loads <code>.env</code>. <code>openai.OpenAI(...)</code> creates a client pointed at NVIDIA Build with your <code>NVIDIA_API_KEY</code>. The call sends the request of section 1. <code>choice.message.content or ""</code> safely reads the reply text even if a reasoning model returned <code>None</code>. The rest prints the numbers of sections 3 to 5. Run it with <code>uv run python one_ticket.py</code>. Output <em>from a local stub shaped like the documented response; the live call needs your key</em>:</p>
+<pre class="cmd">text:          Customer reports a duplicate charge on this month's invoice and asks for a refund.
+finish_reason: stop
+tokens in:     198
+tokens out:    34
+seconds:       0.21
+cost:          $0.000000</pre>
 <p>With a real key you will see a different sentence, different counts, and a time of a second or more.</p>
 
 <h2>10 · Your turn: faded task</h2>
 <ol>
 <li><strong>Completed example:</strong> section 9. Type it and run it.</li>
-<li><strong>Half-completed:</strong> the same call for a second ticket, now choosing between two models by a command-line argument. Fill the one gap, the cost line (it must use the two prices for the chosen model). Run it once per model; the stronger one should cost about twenty times more per call. Solution below.</li>
+<li><strong>Half-completed:</strong> the same call for a second ticket, now choosing between two active NVIDIA models by a command-line argument and printing the <em>estimated paid cost</em> using OpenRouter's reference prices (so you can practise the cost formula even while paying $0.00 on NVIDIA Build). Fill the one gap, the cost line. Run it once per model; Super should estimate about five times more than Lightning. Solution below.</li>
 <li><strong>Your own:</strong> <a href="../guide.html#q1">step 1</a> asks for this script on your own text, with your own wording.</li>
 </ol>
-<pre class="cmd">import sys
+<pre class="cmd">import os
+import sys
 import time
 
-import anthropic
+import openai
 from dotenv import load_dotenv
 
 load_dotenv()
 
-MODEL = sys.argv[1] if len(sys.argv) &gt; 1 else "claude-haiku-5-5"
-PRICES = {  # dollars per million tokens: (input, output)
-    "claude-haiku-5-5": (0.10, 0.50),
-    "claude-sonnet-5-5": (2.00, 10.00),
+MODEL = sys.argv[1] if len(sys.argv) &gt; 1 else "nvidia/nemotron-3.5-lightning-30b-a3b"
+REF_PRICES = {  # OpenRouter ref. dollars per million tokens: (input, output)
+    "nvidia/nemotron-3.5-lightning-30b-a3b": (0.03, 0.10),
+    "nvidia/nemotron-3.5-super-vl-120b-a12b": (0.15, 0.47),
 }
 
 TICKET = "Subject: Locked out\nMy password reset email never arrives and I cannot log in."
 
-client = anthropic.Anthropic()
+client = openai.OpenAI(
+    base_url="https://integrate.api.nvidia.com/v1",
+    api_key=os.environ["NVIDIA_API_KEY"],
+)
 
 start = time.perf_counter()
-response = client.messages.create(
+response = client.chat.completions.create(
     model=MODEL,
     max_tokens=4000,
-    system="You summarise customer support emails in one sentence.",
-    messages=[{"role": "user", "content": TICKET}],
+    messages=[
+        {"role": "system", "content": "You summarise customer support emails in one sentence."},
+        {"role": "user", "content": TICKET},
+    ],
 )
 seconds = time.perf_counter() - start
 
-price_in, price_out = PRICES[MODEL]
-cost = ____  # gap: the formula from section 4
+price_in, price_out = REF_PRICES[MODEL]
+ref_cost = ____  # gap: the formula from section 4
 
-print(MODEL, response.stop_reason, f"{seconds:.2f}s", f"${cost:.6f}")</pre>
+print(MODEL, response.choices[0].finish_reason, f"{seconds:.2f}s", f"ref ${ref_cost:.6f}")</pre>
 <details class="rung"><summary>Solution</summary><div>
-<p><code>cost = (response.usage.input_tokens * price_in + response.usage.output_tokens * price_out) / 1_000_000</code></p>
-<p>Output on the stub (<em>from a local stub; the live call needs your key</em>): <code>claude-haiku-5-5 end_turn 0.17s $0.000042</code> and, with <code>claude-sonnet-5-5</code> as the argument, <code>claude-sonnet-5-5 end_turn 0.16s $0.000834</code>. Passing an ID that is not in <code>PRICES</code> raises <code>KeyError: 'claude-opus-5-5'</code>: add its prices to the table.</p>
+<p><code>ref_cost = (response.usage.prompt_tokens * price_in + response.usage.completion_tokens * price_out) / 1_000_000</code></p>
+<p>For 198 prompt tokens and 34 completion tokens: <code>nvidia/nemotron-3.5-lightning-30b-a3b stop 0.21s ref $0.000009</code> and, with <code>nvidia/nemotron-3.5-super-vl-120b-a12b</code> as the argument, <code>nvidia/nemotron-3.5-super-vl-120b-a12b stop 0.21s ref $0.000046</code>. Passing an ID not in <code>REF_PRICES</code> raises <code>KeyError</code>: add its prices to the table.</p>
 </div></details>
 
 <h2>11 · What goes wrong, and what it means</h2>
-<p>I produced each of these on purpose. The status code and <code>type</code> are the documented ones [<a href="https://platform.claude.com/docs/en/api/errors">source</a>]; the message wording shown is my stub's and can differ live, so branch on status and type only.</p>
+<p>I produced each of these on purpose against the local stub (the exception class and status code are real from <code>openai</code> 3.76.1; message wording can differ live, so branch on exception class and status only).</p>
 <table>
 <tr><th>You see</th><th>Meaning and fix</th></tr>
-<tr><td><code>401 authentication_error</code> (message such as <code>invalid x-api-key</code>)</td><td>The credential is missing, malformed, revoked or expired. Check <code>.env</code> is in the folder you run from; run <code>ant auth status</code>. If <code>ANTHROPIC_API_KEY</code> is set it overrides the browser sign-in, so a stale key fails even if you are signed in.</td></tr>
-<tr><td><code>404 not_found_error</code> (<code>model: claude-haiku-5.5</code>)</td><td>The model ID is wrong (dots instead of hyphens) or unavailable to you. Copy the ID from the table in section 4.</td></tr>
-<tr><td><code>400 invalid_request_error</code>, for example after sending <code>thinking={"type": "enabled", "budget_tokens": 1024}</code></td><td>The request is malformed or uses something the model rejects. Remove it (section 8). A 400 also appears when you reach your own spend limit; its message starts "You have reached your specified API usage limits".</td></tr>
-<tr><td><code>stop_reason</code> is <code>max_tokens</code>; the text ends mid-sentence ("Customer reports a duplicate")</td><td>No error is raised. Your ceiling was too low. Raise <code>MAX_TOKENS</code>, and always check <code>stop_reason</code> before trusting the text.</td></tr>
-<tr><td><code>529 overloaded_error</code> (message <code>Overloaded</code>)</td><td>The API is busy for everyone. The SDK retried twice (my stub saw 3 requests, the last marked retry-count 2) before the exception reached my code, after about 1.9 s. Wait and try again later.</td></tr>
-<tr><td><code>TypeError: Messages.create() got an unexpected keyword argument 'temperature'</code></td><td>The SDK removed the parameter. Delete it (section 8).</td></tr>
+<tr><td><code>KeyError: 'NVIDIA_API_KEY'</code></td><td><code>.env</code> is missing, in the wrong folder, or <code>load_dotenv()</code> ran after reading the key. Check <code>git status</code> and your working directory.</td></tr>
+<tr><td><code>401 AuthenticationError</code></td><td>The key is invalid, revoked, or malformed (check there are no extra quotes or spaces in <code>.env</code>). Regenerate it on <code>build.nvidia.com</code>.</td></tr>
+<tr><td><code>404 NotFoundError</code></td><td>The model ID is wrong (for example missing the <code>nvidia/</code> prefix) or the endpoint was deprecated. Copy an active ID from section 4 or call <code>client.models.list()</code>.</td></tr>
+<tr><td><code>finish_reason</code> is <code>length</code>; text is cut off or empty</td><td>No error is raised. Your <code>max_tokens</code> ceiling was too low (reasoning tokens count toward it). Raise <code>MAX_TOKENS</code>, and always check <code>finish_reason</code> before trusting <code>content</code>.</td></tr>
+<tr><td><code>429 RateLimitError</code></td><td>You hit the trial rate limit on <code>build.nvidia.com</code>. The SDK retries twice by default before raising. Slow down or wait a minute.</td></tr>
+<tr><td><code>503 InternalServerError</code> (attempts=3)</td><td>The hosted endpoint is temporarily unavailable. The stub saw 3 requests in ~1.35 s (1 try + 2 SDK retries) before raising. Wait and try again later.</td></tr>
 </table>
 <p class="side">Log anything that stops you for more than a few minutes in <code>walls.md</code>: what you saw, what you tried, minutes lost, how you got past it.</p>
 
 <h2>12 · Recall, with no notes</h2>
-<div class="q" data-answer="1"><p>1. A reply arrives with <code>stop_reason</code> equal to <code>"max_tokens"</code>. What happened?</p>
+<div class="q" data-answer="1"><p>1. A reply arrives with <code>finish_reason</code> equal to <code>"length"</code>. What happened?</p>
 <label>The model finished naturally</label>
 <label>Output hit your limit</label>
 <label>Your key was rejected</label>
 <label>The API was overloaded</label>
-<div class="why">The model stopped because it reached the ceiling you set, so the text may be cut off. A normal finish is <code>end_turn</code>; a rejected key and an overloaded API are HTTP errors, not stop reasons.</div></div>
+<div class="why">The model stopped because it reached the <code>max_tokens</code> ceiling, so the text may be cut off or even empty if reasoning used the budget. A normal finish is <code>stop</code>.</div></div>
 
-<div class="q" data-answer="3"><p>2. A call uses 2,000 input tokens and 500 output tokens on a model priced $1 per million input and $5 per million output. What is the cost?</p>
+<div class="q" data-answer="3"><p>2. A call uses 2,000 prompt tokens and 500 completion tokens on a model priced $1 per million input and $5 per million output. What is the cost?</p>
 <label>$0.0025</label>
 <label>$0.0020</label>
 <label>$4.5000</label>
 <label>$0.0045</label>
 <div class="why">(2,000 × 1 + 500 × 5) ÷ 1,000,000 = 4,500 ÷ 1,000,000 = $0.0045. $0.0025 forgets the input; $0.0020 forgets the output; $4.50 forgets to divide by a million.</div></div>
 
-<div class="q" data-answer="0"><p>3. Your key is in <code>.env</code>. What must happen before your first commit?</p>
+<div class="q" data-answer="0"><p>3. Your <code>NVIDIA_API_KEY</code> is in <code>.env</code>. What must happen before your first commit?</p>
 <label>Add .env to .gitignore</label>
 <label>Rename .env to key.txt</label>
 <label>Commit it, then delete</label>
 <label>Encrypt it with git</label>
 <div class="why">Git must be told to skip the file, and <code>git check-ignore -v .env</code> proves it. Renaming still commits the secret, and deleting after a commit leaves it in the history.</div></div>
 
-<div class="q" data-answer="2"><p>4. Where is the model's answer text in a response?</p>
-<label>Always the first block</label>
-<label>Inside the usage record</label>
-<label>Any block typed text</label>
-<label>The stop_reason field itself</label>
-<div class="why">The content list can start with a thinking block, so you collect blocks whose <code>type</code> is <code>text</code>. The usage record holds token counts and <code>stop_reason</code> holds the reason it stopped.</div></div>
+<div class="q" data-answer="2"><p>4. Why must you pass <code>base_url</code> and <code>api_key</code> to <code>openai.OpenAI(...)</code> when using NVIDIA Build?</p>
+<label>NVIDIA requires special encryption</label>
+<label>Python ignores environment files</label>
+<label>Defaults target OpenAI servers</label>
+<label>Chat Completions rejects defaults</label>
+<div class="why">Without those arguments, the SDK reads <code>OPENAI_API_KEY</code> and calls <code>https://api.openai.com/v1</code> instead of NVIDIA's <code>https://integrate.api.nvidia.com/v1</code>.</div></div>
 
-<div class="q" data-answer="1"><p>5. The API returns a 529 overloaded error once. What does the SDK do by default?</p>
+<div class="q" data-answer="1"><p>5. The API returns HTTP 503 once. What does the <code>openai</code> SDK do by default?</p>
 <label>Raises immediately without trying</label>
 <label>Retries twice then raises</label>
 <label>Retries forever until success</label>
 <label>Picks another model silently</label>
-<div class="why">The default is two retries (three attempts) with a short growing wait. Only if all fail does the exception reach your code. It never changes your model, and it does not retry forever.</div></div>
+<div class="why">The default is two retries (three attempts total) with exponential backoff. Only if all fail does the exception reach your code. It never changes your model silently.</div></div>
 
 <h2>Go deeper (optional, not needed for the step)</h2>
-<p>The official <a href="https://platform.claude.com/docs/en/get-started">Get started</a> page and the <a href="https://platform.claude.com/docs/en/api/errors">errors</a> page cover the same ground with more detail. Neither is required.</p>
+<p>The <a href="https://docs.nvidia.com/nim/large-language-models/reference/api-reference">NVIDIA NIM API Reference</a> and the <a href="https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317">NVIDIA NIM FAQ</a> cover endpoints and Developer Program access in more detail. Neither is required.</p>
 <p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which chapters get a second look.</p>
 <nav class="foot"><a href="../guide.html">← Project 1 guide</a><a href="p02-synthetic-data-and-labels.html">Chapter P2: synthetic data and labels →</a></nav>
 </main><script src="../../../assets/quiz.js"></script></body></html>

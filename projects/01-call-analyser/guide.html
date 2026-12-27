@@ -19,7 +19,7 @@
 <li>Keep an API key out of git: it lives in an environment variable or an ignored <code>.env</code> file (chapter 1 of this project explains how).</li>
 <li>Log walls in <code>walls.md</code>. Commit after each step.</li>
 </ul></div>
-<p><strong>Where to work.</strong> A new folder <code>call-analyser</code>, outside this study folder, with its own git history. Set it up as chapter 1 of Project 0 taught (uv project, ignored environment, first commit), plus <code>uv add anthropic pydantic</code>.</p>
+<p><strong>Where to work.</strong> A new folder <code>call-analyser</code>, outside this study folder, with its own git history. Set it up as chapter 1 of Project 0 taught (uv project, ignored environment, first commit), plus <code>uv add openai pydantic python-dotenv</code>. This project uses NVIDIA Build's free, OpenAI-compatible NIM API endpoint (<code>https://integrate.api.nvidia.com/v1</code>) with <code>NVIDIA_API_KEY</code>.</p>
 
 <h2>Steps</h2>
 <ul class="plan" data-plan="project-1-guide">
@@ -40,11 +40,11 @@
 <dt>Outcome</dt><dd>A script <code>first_call.py</code> that sends a short fake conversation excerpt with an instruction to summarise it in one sentence, and prints the reply text, the stop reason, input and output token counts, seconds taken and the cost in dollars. The model name is one constant at the top.</dd>
 <dt>How you know it worked</dt><dd>
 <pre class="cmd">uv run python first_call.py
-<span class="exp"># a sentence, stop reason end_turn, two token counts, a time in seconds, a cost in dollars</span></pre>
-Run it with the cheap model and with a stronger one by changing only the constant. Write both costs and times in <code>walls.md</code> under the heading "first measurements".</dd>
+<span class="exp"># a sentence, finish_reason stop, two token counts, a time in seconds, a cost in dollars ($0.000000 on NVIDIA Build free endpoint)</span></pre>
+Run it with the fast model and with the stronger one by changing only the constant. Write both times, token counts and reference paid costs in <code>walls.md</code> under the heading "first measurements".</dd>
 </dl>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter P1, sections on the request and the response: the reply carries a list of content blocks, a stop reason and a usage record with token counts. Cost is tokens times price per million, divided by a million. Time is the difference between two readings of a clock around the call.</p>
+<p>Chapter P1, sections on the request and the response: the reply carries <code>choices[0].message.content</code>, a <code>finish_reason</code> and a <code>usage</code> record with token counts (<code>prompt_tokens</code> and <code>completion_tokens</code>). Cost is tokens times price per million, divided by a million ($0.00 on NVIDIA Build's free endpoint; use the reference paid rates to compare). Time is the difference between two readings of a clock around the call.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
 <p>Constants for the model and the two prices. A function that takes the text and returns the reply plus numbers; the print happens outside it. Read the clock before and after the call.</p>
@@ -191,7 +191,7 @@ Read the disagreements and write three sentences: what v2 changed, which cases m
 <li>Say aloud, for two minutes with no notes: <em>what is in the request my script sends, what comes back, and how do I know the answer is valid versus correct?</em></li>
 <li>Give your teacher <code>spec.md</code>, <code>labelling.md</code>, your compare-run output and <code>walls.md</code>. That closes Project 1; <a href="../02-eval-harness/guide.html">Project 2</a> builds on the same folder.</li>
 </ol>
-<div class="box"><strong>What I checked.</strong> The chapters this guide points to were checked on 19 Dec 2026. The live model API could not be called while writing them; each chapter says exactly what was run against a local stub shaped like the documented response, and what needs your credentials. Chapters P4 and P5 were checked on 22 Dec 2026 in the same way.</div>
+<div class="box"><strong>What I checked.</strong> Chapters P1, P3, P4 and P5 were updated and checked on 27 Dec 2026 for NVIDIA Build's free, OpenAI-compatible NIM API (<code>openai</code> 3.76.1, <code>NVIDIA_API_KEY</code>); chapter P2 was checked on 19 Dec 2026. The live model API could not be called while writing them; each chapter says exactly what was run against a local stub shaped like the documented response, and what needs your credentials.</div>
 <p class="side">If anything here is unclear, ask your teacher in the terminal.</p>
 <p><a href="../../weeks/week-02.html">Week 2 plan</a> · <a href="../../weeks/week-03.html">Week 3 plan</a> · <a href="../00-expense-tracker/guide.html">Project 0 guide</a> · <a href="../../start.html">Dashboard</a></p>
 </main><script src="../../assets/checklist.js"></script></body></html>

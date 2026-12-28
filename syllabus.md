@@ -875,7 +875,7 @@ Use a public or synthetic agent. Use synthetic or public data; never copy compan
 
 ## Phase 6 — LLMOps and managed platforms (L10, L11)
 
-**Folded into the project phases, with a ship-it block in weeks 15–16 (about 10 hours).** Langfuse tracing, DeepEval gates and guardrails are already built inside the Phase 2 and Phase 4 projects, so only CI/CD, the AWS deploy, one rollback and one runbook are new. You already ship on AWS, so each module attaches to whichever phase is active rather than being studied as a separate block. Langfuse is the one observability tool to know well: it covers tracing, prompt versions, experiments and dashboards, so Prometheus, Grafana and MLflow are left out.
+**Folded into the project phases, with a ship-it block in weeks 15–16 (about 10 hours).** Langfuse tracing, DeepEval gates and guardrails are already built inside the Phase 2 and Phase 4 projects, so only MLflow, Prometheus and Grafana, the Streamlit frontend, CI/CD, the AWS deploy with CodeDeploy and Auto Scaling, one rollback and one runbook are new. You already ship on AWS, so each module attaches to whichever phase is active rather than being studied as a separate block. Each tool has one job: MLflow tracks experiments, Langfuse handles prompt versions and tracing, and Prometheus and Grafana handle metrics and dashboards.
 
 ### L10 · LLMOps — Core
 
@@ -894,7 +894,7 @@ Use a public or synthetic agent. Use synthetic or public data; never copy compan
 
 **10.3 Experiment tracking and prompt versioning (Phase 2)**
 
-- [ ] Langfuse datasets and experiment runs: parameters, eval metrics, prompts and outputs; baselines
+- [ ] MLflow experiment runs: parameters, eval metrics, prompts and outputs; baselines
 - [ ] Langfuse prompt registry with staging and production labels
 - [ ] Runtime fetch with caching and a pinned fallback
 - [ ] Rollback by moving a label; traces linked to prompt versions
@@ -904,7 +904,7 @@ Use a public or synthetic agent. Use synthetic or public data; never copy compan
 - [ ] DeepEval tests inside pytest; per-metric thresholds against the baseline
 - [ ] Reviewed synthetic cases
 - [ ] Handling non-determinism; a fast subset on every change, the full suite before release
-- [ ] Prompt, model and retrieval changes gated like code
+- [ ] Prompt, model and retrieval changes gated like code; gated runs logged in MLflow
 
 **10.5 Runtime guardrails (Phase 4)**
 
@@ -918,6 +918,7 @@ Use a public or synthetic agent. Use synthetic or public data; never copy compan
 - [ ] FastAPI backend with SSE streaming, timeouts, client-disconnect handling
 - [ ] Health and readiness endpoints
 - [ ] Docker images and Compose; secrets at runtime, not in images
+- [ ] A thin Streamlit frontend that only calls the backend; showing streams and errors
 
 **10.7 CI/CD with GitHub Actions (weeks 15–16)**
 
@@ -932,11 +933,13 @@ You do this at work. Explain each item aloud in two minutes; build only what the
 - [ ] EC2 or a container service with an IAM role; Secrets Manager
 - [ ] Rollback by redeploying a known image tag
 - [ ] Load balancer with a longer idle timeout for streaming
-- [ ] Scaling on concurrency, not CPU; provider rate limits usually cap you first
+- [ ] Auto Scaling groups, scaling on concurrency, not CPU; provider rate limits usually cap you first
+- [ ] Releases with CodeDeploy: in-place vs blue/green, with rollback on failed health checks
 
 **10.9 Monitoring and observability (weeks 15–16)**
 
-- [ ] Langfuse dashboards: latency percentiles, errors, tokens, cost, guardrail blocks
+- [ ] Prometheus and Node Exporter for server metrics; application metrics exported from the backend
+- [ ] Grafana dashboards: latency percentiles, errors, tokens, cost, guardrail blocks
 - [ ] One alert on error spikes or daily spend (CloudWatch, which you already use)
 - [ ] Langfuse tracing; online evals on sampled traffic; user feedback
 - [ ] Production failures fed back into the eval suite
@@ -958,12 +961,12 @@ Only two parts before the switch; the rest is in "After the switch". Cloud platf
 
 Take your Phase 3 RAG or Phase 4 agent (public or synthetic data) through the full lifecycle:
 
-- [ ] Versioned prompts in a registry; tracked experiments
+- [ ] Versioned prompts in a registry; experiments tracked in MLflow
 - [ ] A CI gate shown blocking a deliberately regressed prompt
 - [ ] Guardrails with logged blocks
-- [ ] Streaming stack in Docker Compose
-- [ ] GitHub Actions → AWS deploy with Secrets Manager
-- [ ] Langfuse traces and dashboards; one working CloudWatch alert
+- [ ] Streaming FastAPI backend and Streamlit frontend in Docker Compose
+- [ ] GitHub Actions → EC2 deploy with CodeDeploy, behind a load balancer with Auto Scaling and Secrets Manager
+- [ ] Grafana dashboards and Langfuse traces; one working CloudWatch alert
 - [ ] One rollback demonstrated; one runbook written
 - [ ] Optional L11 extra: route model calls through LiteLLM with a working fallback
 

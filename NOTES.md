@@ -1,5 +1,11 @@
 # Notes
 
+## Names and notebook notes (set 2027-01-01; applies to every lesson)
+- The learner could not split lessons into notebook topics, found explanations long and did not see the project goal. They write the notes first and memorise them, then the explanation makes sense.
+- Names the learner sees are "Course, Lesson N: Topic" (for example "Project 1, Lesson 3: Structured output"). No P1/E1 codes, no "Chapter 12", no "LLM 0006".
+- Every lesson opens with a goal box, then "Write this in your notebook": numbered topics matching the section headings, 2 to 4 short plain points each. Explanations stay as they are.
+- Check with `python tools/check_notes.py`. Week 5 onward is built this way.
+
 ## Current rules (set 2026-12-19; these override the 2026-12-14 build-first rules and all older notes)
 - Calendar: week 1 = Tue 15 Dec 2026, week 22 ends Mon 17 May 2027, no carry-over. Old week plans are archived in `weeks/archive-2026-11/`.
 - **Teach, then fade, then build.** On 2026-12-19 the learner said the week 1 guide handed over a project with no theory and sent them to outside docs. Research (Kirschner, Sweller and Clark 2006 on minimal guidance; expertise reversal; worked-example studies for programming; Dunlosky et al. 2013 on practice testing and spacing) says beginners learn best from explanation plus worked examples, with guidance faded as skill grows. Build-first (productive failure) is kept only for design and judgment topics, after a primer.

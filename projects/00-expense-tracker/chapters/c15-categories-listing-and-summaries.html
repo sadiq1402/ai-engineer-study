@@ -1,14 +1,24 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter 15: categories, listing and summaries</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"><link rel="stylesheet" href="../../../assets/visuals.css"></head><body><main>
-<div class="kicker">Project 0 · Chapter 15 · Before step 14</div>
+<title>Project 0, Lesson 15: Categories, listing and summaries</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"><link rel="stylesheet" href="../../../assets/visuals.css"></head><body><main>
+<div class="kicker">Project 0, Lesson 15: Categories, listing and summaries · Before step 14</div>
 <h1>Categories, filtered listing and SQL summaries</h1>
-<p class="lede">Storing transactions is only useful when you can group and query them: <em>how much went to food this month?</em> This chapter teaches deterministic rule-based categorisation (no LLM needed yet), safe parameterised filtering with query parameters, and SQL aggregation using <code>GROUP BY</code> and <code>SUM</code> — using the notes-API domain (keyword auto-tagging, filtered listing, tag counts). Then build <a href="../guide.html#s14">Project 0 step 14</a>.</p>
+<div class="box goal"><strong>Project 0 goal: Expense tracker</strong>
+<p><strong>Goes in:</strong> a bank alert text message.</p>
+<p><strong>Comes out:</strong> a clean transaction with a category, duplicates spotted, and spending summaries.</p>
+<p><strong>This lesson gives you:</strong> categories, filtered lists and totals worked out by SQL.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Rules on write, totals on read</h3>
+<ul><li>Keyword rules run in order. The first match wins.</li><li>No match gives <code>uncategorised</code>.</li><li>Filters: fixed SQL text, user values in <code>%s</code>.</li><li>PostgreSQL adds totals with <code>GROUP BY</code> and <code>SUM()</code>.</li></ul>
+</section>
+<p class="lede">Storing transactions is only useful when you can group and query them: <em>how much went to food this month?</em> This lesson teaches deterministic rule-based categorisation (no LLM needed yet), safe parameterised filtering with query parameters, and SQL aggregation using <code>GROUP BY</code> and <code>SUM</code> — using the notes-API domain (keyword auto-tagging, filtered listing, tag counts). Then build <a href="../guide.html#s14">Project 0 step 14</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> a pure rule-based categoriser, a filtered list endpoint that handles optional query parameters safely, and a summary endpoint aggregating totals directly in PostgreSQL. About 45 minutes reading, then your build.</div>
 
 <div class="box"><strong>Checked 27 Dec 2026.</strong> Python 3.12.16. Keyword matching function ran directly and printed the outputs shown below. SQL aggregation uses standard PostgreSQL <code>GROUP BY</code> / <code>COALESCE</code> / <code>SUM</code> syntax (no live PostgreSQL server running in this sandbox, so verify the endpoint against your running container).</div>
 
-<h2>1 · How read queries flow from HTTP to SQL (step through it)</h2>
+<h2>1 · Rules on write, totals on read</h2>
 <div class="flow-stepper" aria-label="Rule tagging and SQL summary flow">
   <div class="fs-head">
     <span class="fs-title">Flow · Rules on write, GROUP BY on read</span>
@@ -100,7 +110,7 @@ def summary_by_tag(conn=Depends(get_conn)):
         "SELECT COALESCE(tag, 'uncategorised') AS tag, COUNT(*) AS count "
         "FROM notes GROUP BY 1 ORDER BY count DESC"
     ).fetchall()
-    return [{"tag": r[0], "count": r[1]} for r in rows]</pre>
+    return rows  # dict_row: each row is already {"tag": ..., "count": ...}</pre>
 <p>For your expense tracker, swap <code>COUNT(*)</code> for <code>SUM(amount)</code> and <code>COUNT(*)</code>, and remember that PostgreSQL returns <code>Decimal</code> for <code>NUMERIC</code> sums — exact money arithmetic with no floating-point drift (convert to <code>str</code> or <code>float</code> only when serialising for display, or keep JSON string decimal in API responses).</p>
 
 <h2>4 · Your turn: faded task</h2>
@@ -168,7 +178,7 @@ total:  LEFT JOIN categories ─▶ GROUP BY 1 ─▶ SUM(amount) (NUMERIC/Decim
 <label>PostgreSQL ignores NULL values wrongly</label>
 <div class="why">The database aggregates locally and sends back just one row per category instead of transferring every transaction over the wire.</div></div>
 
-<div class="q" data-answer="1"><p>5. (Chapter 14) Sending the same ingest payload twice produces what state?</p>
+<div class="q" data-answer="1"><p>5. (Lesson 14) Sending the same ingest payload twice produces what state?</p>
 <label>Two identical rows in database</label>
 <label>One row returned with 200</label>
 <label>Zero rows left after rollback</label>
@@ -176,7 +186,7 @@ total:  LEFT JOIN categories ─▶ GROUP BY 1 ─▶ SUM(amount) (NUMERIC/Decim
 <div class="why">Idempotent ingest guarantees repeating the same key leaves a single row and answers cleanly with <code>200 OK</code>.</div></div>
 
 <h2>Go deeper (optional)</h2>
-<p>PostgreSQL documentation on <a href="https://www.postgresql.org/docs/current/sql-insert.html">SQL syntax and queries</a> (see the Tutorial / Aggregate Functions index there).</p>
+<p>PostgreSQL documentation on <a href="https://www.postgresql.org/docs/current/tutorial-agg.html">Aggregate functions</a> (the PostgreSQL tutorial).</p>
 <p class="side">Anything unclear? Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="c14-ingest-and-duplicates.html">← Chapter 14: ingest &amp; duplicates</a><a href="../guide.html#s14">Project 0 guide, step 14 →</a></nav>
+<nav class="foot"><a href="c14-ingest-and-duplicates.html">← Project 0, Lesson 14: Ingest and duplicates</a><a href="../guide.html#s14">Project 0 guide, step 14 →</a></nav>
 </main><script src="../../../assets/stepper.js"></script><script src="../../../assets/quiz.js"></script></body></html>

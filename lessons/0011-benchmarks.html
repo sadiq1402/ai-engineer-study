@@ -1,8 +1,21 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Benchmarks</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
-<div class="kicker">Lesson 0011 · Module 1.11</div>
+<title>LLM Foundations, Lesson 11: Benchmarks</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">LLM Foundations, Lesson 11: Benchmarks</div>
 <h1>A leaderboard is a shortlist, not a verdict</h1>
-<p class="lede"><a href="0010-model-landscape.html">Lesson 0010</a> mapped the model families. Every launch post compares them on the same few benchmark names. This lesson explains what those names measure, why a model's rank rarely carries over to your tutor, and how to turn leaderboards into a shortlist you then test yourself.</p>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> use leaderboards to make a short list, then test it yourself.</p>
+<p><strong>Why it matters:</strong> A high rank often does not carry over to your task.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. The benchmarks you'll keep seeing</h3>
+<ul><li>Benchmark: fixed questions with a fixed scoring rule.</li><li>Knowledge: MMLU, GPQA. Maths: GSM8K, MATH, AIME.</li><li>Code: HumanEval (small functions), SWE-bench (real bugs).</li><li>LMArena: people vote. Artificial Analysis: also price and speed.</li></ul>
+<h3>2. Why rank rarely transfers to your task</h3>
+<ul><li>Your task is different from the benchmark's questions.</li><li>Contamination: test questions leaked into training data.</li><li>Saturation: top scores are near maximum, so gaps mean little.</li><li>Different setups and chance can explain small gaps.</li></ul>
+<h3>3. Shortlist, then test on your own examples</h3>
+<ul><li>First filter by hard limits, like price and Hindi quality.</li><li>Use benchmarks to keep only 2–4 models.</li><li>Test all on your own real examples, with one prompt.</li><li>Grade blind (without knowing which model answered).</li></ul>
+</section>
+<p class="lede"><a href="0010-model-landscape.html">Lesson 10</a> mapped the model families. Every launch post compares them on the same few benchmark names. This lesson explains what those names measure, why a model's rank rarely carries over to your tutor, and how to turn leaderboards into a shortlist you then test yourself.</p>
 <div class="box win"><strong>Your win:</strong> read a model launch table, know which rows matter for an Indian school tutor, and know when a two-point gap is just noise.</div>
 
 <h2>1 · The benchmarks you'll keep seeing</h2>
@@ -48,7 +61,7 @@
 <li><strong>Build your own eval set</strong> from real student messages: English, Hindi and Hinglish, easy and hard, plus the cases that have gone wrong before. Write down what a good answer looks like.</li>
 <li><strong>Run every candidate on the same set with the same prompt</strong>, and grade blind. Make the set large enough that the gaps you care about are bigger than the noise.</li>
 </ol>
-<p class="side">Lesson 0012 turns this into a decision: trading quality against cost and latency.</p>
+<p class="side">Lesson 12 turns this into a decision: trading quality against cost and latency.</p>
 
 <h2>4 · Retrieval practice</h2>
 <div class="q" data-answer="2"><p>1. A new model tops MMLU. What does that most directly tell you?</p>
@@ -86,7 +99,7 @@
 <label>Average all leaderboards into one final score</label>
 <div class="why">Leaderboards are cheap filters. Your own eval on real student messages makes the decision.</div></div>
 
-<h2>Spaced review · from 0002</h2>
+<h2>Spaced review · from Lesson 2</h2>
 <div class="q" data-answer="1"><p>You compare two models on Hindi answers. Why might their costs differ even at the same per-token price?</p>
 <label>Hindi output is billed at a premium rate</label>
 <label>Their tokenizers split Hindi into different counts</label>
@@ -96,7 +109,7 @@
 
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> Evan Miller (Anthropic), <a href="https://arxiv.org/abs/2411.00640"><em>Adding Error Bars to Evals</em></a>. It's short and practical: how to put confidence intervals on eval scores, and how many questions you need to detect a given gap. For contamination, read <a href="https://arxiv.org/abs/2405.00332">Zhang et al. 2024 (GSM1k)</a>.</div>
-<div class="box"><strong>Real-world task (15 min):</strong> pull 30 real student questions (10 English, 10 Hindi, 10 Hinglish) and write one line on what a good answer must do for each. That's the seed of your eval set for 0012.</div>
+<div class="box"><strong>Real-world task (15 min):</strong> pull 30 real student questions (10 English, 10 Hindi, 10 Hinglish) and write one line on what a good answer must do for each. That's the seed of your eval set for Lesson 12.</div>
 <p class="side">Questions, such as "how do I grade answers without reading them all myself?" or "how big should my eval set be?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0010-model-landscape.html">← 0010 Model landscape</a><a href="../reference/glossary.html">Glossary</a><a href="0012-choosing-a-model.html">Next: 0012 Choosing a model →</a></nav>
+<nav class="foot"><a href="0010-model-landscape.html">← LLM Foundations, Lesson 10: Model landscape</a><a href="../reference/glossary.html">Glossary</a><a href="0012-choosing-a-model.html">Next: LLM Foundations, Lesson 12: Choosing a model →</a></nav>
 </main><script src="../assets/bench.js"></script><script src="../assets/quiz.js"></script></body></html>

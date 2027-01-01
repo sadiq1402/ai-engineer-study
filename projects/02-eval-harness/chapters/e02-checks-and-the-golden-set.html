@@ -1,8 +1,30 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Project 2 · Chapter 2: checks and the golden set</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 2 · Chapter 2 · Step h2</div>
+<title>Project 2, Lesson 2: Checks and the golden set</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 2, Lesson 2: Checks and the golden set · Step 2</div>
 <h1>Checks in code, and a golden set to run them on</h1>
-<p class="lede"><a href="e01-why-evals-and-error-analysis.html">Chapter 1</a> ended with pass/fail criteria. Applying them by eye to every conversation after every change does not last. This chapter turns the ones code can decide into Python functions, writes down the right answers, runs everything with one command, and then measures the checks themselves. Same shop assistant; then your own in <a href="../guide.html#h2">step h2</a>.</p>
+<div class="box goal"><strong>Project 2 goal: Eval harness</strong>
+<p><strong>Goes in:</strong> saved conversations from the assistant.</p>
+<p><strong>Comes out:</strong> which ones failed, and whether a change made the assistant worse.</p>
+<p><strong>This lesson gives you:</strong> one command that checks conversations and shows what it missed.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. How the pieces fit</h3>
+<ul><li>Golden set: fixed cases with expected values a person wrote.</li><li>Check: a function that says pass or fail, and why.</li><li>Runner: applies every check to every conversation.</li><li>Planted failure: a mistake you put in on purpose.</li></ul>
+<h3>2. The golden set</h3>
+<ul><li>Take expected values from the customer's words and shop rules.</li><li>Never copy them from the assistant's own tool calls.</li><li>Test both sides: should hand over, and should not.</li><li>Keep some cases held out until the end.</li></ul>
+<h3>3. A check is a function</h3>
+<ul><li>Input: one conversation and its expected values.</li><li>Output: a pair, passed or not, plus a reason.</li><li>Deterministic: the same input always gives the same verdict.</li><li>Nothing to look at is not a pass.</li></ul>
+<h3>4. The runner</h3>
+<ul><li>It loads both files and matches them by <code>id</code>.</li><li>It runs every check and prints one row per conversation.</li><li>Only the runner reads <code>planted_failure</code>, never a check.</li></ul>
+<h3>5. Run it, and judge the checks</h3>
+<ul><li>Caught: a planted failure, and its check failed.</li><li>Missed: a planted failure, and its check did not fail.</li><li>False alarm: a check failed where no failure was expected.</li><li>Read first: the check, expected value or assistant is wrong.</li></ul>
+<h3>6. Test the checks</h3>
+<ul><li>Test a pass case, a fail case and the edges.</li><li>Edge example: exactly 3000 ms must pass.</li><li>Break the code once, and see that a test fails.</li></ul>
+<h3>7. What code cannot check</h3>
+<ul><li>Code checks clear rules; meaning needs an LLM judge.</li><li>Compare the judge with your own labels before trusting it.</li><li>Offline tests: fixed cases, run before a change is released.</li></ul>
+</section>
+<p class="lede"><a href="e01-why-evals-and-error-analysis.html">Lesson 1</a> ended with pass/fail criteria. Applying them by eye to every conversation after every change does not last. This lesson turns the ones code can decide into Python functions, writes down the right answers, runs everything with one command, and then measures the checks themselves. Same shop assistant; then your own in <a href="../guide.html#h2">step 2</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> you can build a golden set, write checks that say why they failed, report what they caught, missed and wrongly flagged, test them, and explain your eval setup aloud in two minutes. About 90 minutes.</div>
 
@@ -22,7 +44,7 @@ expected.jsonl       (what it should have done)┘                   planted fai
 <p>The checks read <em>recorded</em> conversations, so the same file always gives the same verdicts. When you later change the assistant, you run it again on the same customer messages and score the new conversations against the same expected values.</p>
 
 <h2>2 · The golden set</h2>
-<p>You need <code>conversations.jsonl</code> from <a href="e01-why-evals-and-error-analysis.html">chapter 1, section 6.3</a>, in the <code>support-evals</code> folder. The expected values go in a second file, joined by <code>id</code>. Copy it as it is, as <code>expected.jsonl</code>; the first run will teach you something about it.</p>
+<p>You need <code>conversations.jsonl</code> from <a href="e01-why-evals-and-error-analysis.html">Lesson 1, section 6.3</a>, in the <code>support-evals</code> folder. The expected values go in a second file, joined by <code>id</code>. Copy it as it is, as <code>expected.jsonl</code>; the first run will teach you something about it.</p>
 <pre class="cmd">{"id": "c01", "expected_tool": "lookup_order", "expected_args": {"order_id": "4471"}, "expected_handoff": false}
 {"id": "c02", "expected_tool": "lookup_order", "expected_args": {"order_id": "5120"}, "expected_handoff": false}
 {"id": "c03", "expected_tool": "lookup_order", "expected_args": {"order_id": "6032"}, "expected_handoff": true}
@@ -111,7 +133,7 @@ CHECKS = {
 <tr><td><code>not called</code></td><td>An empty list counts as false, so this is <code>True</code> when nothing was called.</td></tr>
 <tr><td><code>CHECKS = {...}</code></td><td>A dictionary from a short name to the function itself (no brackets, so it is not run yet).</td></tr>
 </table>
-<p>The cost is tokens times price per million, divided by a million. On NVIDIA Build's free serverless endpoint, <code>nvidia/nemotron-3.5-lightning-30b-a3b</code> costs $0.00. At its OpenRouter reference rate ($0.03 per million input tokens and $0.10 per million output tokens [<a href="https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b">source</a>, checked 27 Dec 2026]), a normal conversation here costs (1200 × 0.03 + 60 × 0.10) ÷ 1,000,000 = $0.000042.</p>
+<p>The cost is tokens times price per million, divided by a million. On NVIDIA Build's free serverless endpoint, <code>nvidia/nemotron-3.5-lightning-30b-a3b</code> costs $0.00. The code above uses example prices of $0.10 per million input tokens and $0.50 per million output tokens, so that the cost check has something to measure. At those prices a normal conversation here costs (1200 × 0.10 + 60 × 0.50) ÷ 1,000,000 = $0.00015.</p>
 <p>Look at <code>check_speed</code> with no assistant turn: it <em>fails</em>. A check must not pass because there was nothing to look at. <code>check_args</code> does pass when no tool is expected, only because <code>check_tool</code> already covers that case.</p>
 
 <h2>4 · The runner</h2>
@@ -370,7 +392,7 @@ def test_eleven_words_fails():
 <span class="exp"># ..........                                                               [100%]
 # 10 passed in 0.01s</span></pre></details>
 <ol start="3">
-<li><strong>Your own</strong> (<a href="../guide.html#h2">step h2</a>): grow your golden set to at least 30 conversations with expected values written by hand; write four checks, such as right tool, right arguments, handoff and slowest turn; and make one command print the catches, misses and false alarms. Use your own field names. A cost check needs token counts in your records.</li>
+<li><strong>Your own</strong> (<a href="../guide.html#h2">step 2</a>): grow your golden set to at least 30 conversations with expected values written by hand; write four checks, such as right tool, right arguments, handoff and slowest turn; and make one command print the catches, misses and false alarms. Use your own field names. A cost check needs token counts in your records.</li>
 </ol>
 
 <h2>9 · What goes wrong, and what it means</h2>
@@ -381,7 +403,7 @@ def test_eleven_words_fails():
 <tr><td><code>ids in only one of the two files: ['c14']</code></td><td>A conversation has no expected values, or the reverse. Add the missing line.</td></tr>
 <tr><td><code>KeyError: 'missed_hand_off'</code></td><td>A planted name is misspelt, or new and not yet in <code>SHOULD_FAIL</code>.</td></tr>
 <tr><td><code>IndexError: list index out of range</code> at <code>sys.argv[2]</code></td><td>You gave only one file name.</td></tr>
-<tr><td><code>ModuleNotFoundError: No module named 'checks'</code></td><td>The test file is in a <code>tests/</code> folder and the project folder is not searched. Keep it beside <code>checks.py</code>, or set <code>pythonpath = ["."]</code> as in <a href="../../00-expense-tracker/chapters/c07-testing-with-pytest.html">the pytest chapter</a>.</td></tr>
+<tr><td><code>ModuleNotFoundError: No module named 'checks'</code></td><td>The test file is in a <code>tests/</code> folder and the project folder is not searched. Keep it beside <code>checks.py</code>, or set <code>pythonpath = ["."]</code> as in <a href="../../00-expense-tracker/chapters/c07-testing-with-pytest.html">Project 0, Lesson 7: Testing with pytest</a>.</td></tr>
 <tr><td>Everything passes on the first try</td><td>Suspect the checks or the data. Plant a failure and watch the check fail.</td></tr>
 <tr><td>A check is edited until one row turns green</td><td>You are fitting the check to the case. Read the conversation first.</td></tr>
 </table>
@@ -427,7 +449,7 @@ def test_eleven_words_fails():
 <label>The runner requires at least one</label>
 <div class="why">If an empty list passed, a broken assistant that says nothing would look fast.</div></div>
 
-<div class="q" data-answer="1"><p>5. (Chapter 1) Which failure needs a judge rather than code?</p>
+<div class="q" data-answer="1"><p>5. (Lesson 1) Which failure needs a judge rather than code?</p>
 <label>Wrong order number used</label>
 <label>Refund claimed without evidence</label>
 <label>Reply took seven seconds</label>
@@ -436,6 +458,6 @@ def test_eleven_words_fails():
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>Anthropic's <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a> and Husain's <a href="https://hamel.dev/blog/posts/evals-faq/">evals FAQ</a>. Neither is required.</p>
-<p class="side">Anything unclear? Ask your teacher. What confuses you decides which chapters get a second look.</p>
-<nav class="foot"><a href="e01-why-evals-and-error-analysis.html">← Chapter 1: why evals, and error analysis</a><a href="../guide.html#h2">Project 2 guide</a></nav>
+<p class="side">Anything unclear? Ask your teacher. What confuses you decides which lessons get a second look.</p>
+<nav class="foot"><a href="e01-why-evals-and-error-analysis.html">← Project 2, Lesson 1: Finding failures</a><a href="../guide.html#h2">Project 2 guide</a></nav>
 </main><script src="../../../assets/quiz.js"></script></body></html>

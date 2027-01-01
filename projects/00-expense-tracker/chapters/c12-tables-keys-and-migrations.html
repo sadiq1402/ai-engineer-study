@@ -1,14 +1,36 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter 12: tables, keys and migrations</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 0 · Chapter 12 · Serves step 11</div>
+<title>Project 0, Lesson 12: Tables and migrations</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0, Lesson 12: Tables and migrations · Serves step 11</div>
 <h1>Several tables, the rules between them, and changing them safely</h1>
-<p class="lede">Your API keeps everything in one table, and <code>schema.sql</code> can create that table but cannot change it. This chapter splits data into several linked tables, then introduces <strong>migrations</strong>: numbered files that take a database from one structure to the next, keeping its rows. The example is the notes API, which gains notebooks and tags. Then do <a href="../guide.html#s11">step 11</a>.</p>
+<div class="box goal"><strong>Project 0 goal: Expense tracker</strong>
+<p><strong>Goes in:</strong> a bank alert text message.</p>
+<p><strong>Comes out:</strong> a clean transaction with a category, duplicates spotted, and spending summaries.</p>
+<p><strong>This lesson gives you:</strong> linked tables, and safe steps to change them later.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Why more than one table</h3>
+<ul><li>Store each fact in exactly one place.</li><li>This is called normalisation.</li><li>Same value repeated on many rows? Give it a table.</li></ul>
+<h3>2. Keys and rules</h3>
+<ul><li>Primary key: the value that identifies each row.</li><li>Foreign key (<code>REFERENCES</code>): must match a row elsewhere.</li><li><code>CHECK</code> refuses rows where the condition is false.</li><li>NULL slips past <code>CHECK</code> and <code>UNIQUE</code>: add <code>NOT NULL</code>.</li></ul>
+<h3>3. Money is NUMERIC</h3>
+<ul><li>Floats are not exact. Use <code>NUMERIC</code> for money.</li><li><code>NUMERIC(8,2)</code>: 8 digits total, 2 after the point.</li><li>Python receives it as <code>Decimal</code>, not <code>float</code>.</li></ul>
+<h3>4. Why <code>schema.sql</code> is not enough</h3>
+<ul><li><code>CREATE TABLE IF NOT EXISTS</code> never changes an existing table.</li><li>Dropping a table deletes every row.</li><li>You need a change step from the current structure.</li></ul>
+<h3>5. Setting up Alembic</h3>
+<ul><li>Migration: a file that changes the database structure.</li><li><code>upgrade()</code> makes the change. <code>downgrade()</code> reverses it.</li><li><code>alembic_version</code> records where each database is.</li><li><code>upgrade head</code> applies all new migrations. Head means newest.</li></ul>
+<h3>7. Rules in action, and joining two tables</h3>
+<ul><li>The database rejects any row that breaks a rule.</li><li>A join puts matching rows of two tables side by side.</li><li><code>JOIN</code> keeps only matching rows. <code>ON</code> says how.</li><li><code>LEFT JOIN</code> keeps every left row; no match gives NULL.</li></ul>
+<h3>8. Tests run the same migrations</h3>
+<ul><li>Tests build tables with the same migrations.</li><li>The fixture drops everything, then runs <code>upgrade head</code>.</li><li>Dropping is destructive, so keep the guard.</li><li>Then <code>schema.sql</code> can be deleted.</li></ul>
+</section>
+<p class="lede">Your API keeps everything in one table, and <code>schema.sql</code> can create that table but cannot change it. This lesson splits data into several linked tables, then introduces <strong>migrations</strong>: numbered files that take a database from one structure to the next, keeping its rows. The example is the notes API, which gains notebooks and tags. Then do <a href="../guide.html#s11">step 11</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> you can decide what belongs in its own table, link tables with keys, let the database refuse bad rows, join two tables, and create, apply, undo and inspect migrations on both your development and test databases. About 90 minutes.</div>
 
 <div class="box"><strong>Checked 22 Dec 2026.</strong> Run on Linux with uv 0.13.10, Python 3.12.16, Alembic 1.20.1, SQLAlchemy 2.1.10, psycopg 3.3.10, FastAPI 0.168.4, pytest 9.2.0 and PostgreSQL 18.7 (image <code>postgres:18</code>, Docker 29.9.2). I used a scratch container on host port 5447; this page shows your names, <code>notes-db</code> and port 5432. Paths are shortened and long error output is cut to the lines that matter. I did not test on macOS or Windows.</div>
 
-<p>You need from earlier: the <code>notes-db</code> container running, the <code>notes</code> table with a <code>UNIQUE</code> title and the <code>.env</code> file (<a href="c10-database-in-fastapi.html">chapter 10</a>), and the <code>notes_test</code> database with its <code>conftest.py</code> (<a href="c11-testing-with-a-database.html">chapter 11</a>). SQL basics are in <a href="c09-sql-and-psycopg.html">chapter 9</a>.</p>
+<p>You need from earlier: the <code>notes-db</code> container running, the <code>notes</code> table with a <code>UNIQUE</code> title and the <code>.env</code> file (<a href="c10-database-in-fastapi.html">Lesson 10</a>), and the <code>notes_test</code> database with its <code>conftest.py</code> (<a href="c11-testing-with-a-database.html">Lesson 11</a>). SQL basics are in <a href="c09-sql-and-psycopg.html">Lesson 9</a>.</p>
 
 <h2>1 · Why more than one table</h2>
 <p>Say every note belongs to a notebook, and a notebook has a name and a price. You could put both on each note. I did that in a temporary table, then changed the price through one note:</p>
@@ -44,7 +66,7 @@ ALTER TABLE notes ADD COLUMN notebook_id BIGINT REFERENCES notebooks(id);</pre>
 <p><strong>A trap about NULL.</strong> A <code>CHECK</code> passes when its condition is unknown, and <code>UNIQUE</code> treats two NULLs as different values <a href="https://www.postgresql.org/docs/18/ddl-constraints.html">[source]</a>. I inserted two NULLs into a <code>UNIQUE</code> column and both were stored. If a value must be present <em>and</em> unique, write both <code>NOT NULL</code> and <code>UNIQUE</code>.</p>
 
 <h2>3 · Money is NUMERIC</h2>
-<p>Chapter 9 showed that floating-point types (<code>float8</code>) cannot hold 0.1 exactly. The error piles up when you add many rows. This adds 0.1 a thousand times (<code>generate_series</code> makes 1000 rows):</p>
+<p>Lesson 9 showed that floating-point types (<code>float8</code>) cannot hold 0.1 exactly. The error piles up when you add many rows. This adds 0.1 a thousand times (<code>generate_series</code> makes 1000 rows):</p>
 <pre class="cmd">SELECT sum(0.1::float8) AS float_total, sum(0.1::numeric) AS numeric_total FROM generate_series(1, 1000);
 <span class="exp">#    float_total    | numeric_total
 # ------------------+---------------
@@ -219,7 +241,7 @@ ORDER BY n.id;
 #   3 | Standup   | Work</span></pre>
 
 <h2>8 · Tests run the same migrations</h2>
-<p>The chapter 11 fixture built the test table from <code>schema.sql</code>. Now the migrations are the only description of the structure, so tests must use them; then <code>schema.sql</code> can be deleted (<code>git rm schema.sql</code>) so nobody applies it by mistake. In <code>tests/conftest.py</code> below, the new parts are the two <code>alembic</code> imports, <code>INI</code>, the <code>schema</code> fixture and the list of tables:</p>
+<p>The Lesson 11 fixture built the test table from <code>schema.sql</code>. Now the migrations are the only description of the structure, so tests must use them; then <code>schema.sql</code> can be deleted (<code>git rm schema.sql</code>) so nobody applies it by mistake. In <code>tests/conftest.py</code> below, the new parts are the two <code>alembic</code> imports, <code>INI</code>, the <code>schema</code> fixture and the list of tables:</p>
 <pre class="cmd"># tests/conftest.py
 import os
 from pathlib import Path
@@ -271,7 +293,7 @@ uv run pytest -q
 <span class="exp"># 5 passed in 0.29s</span>
 DATABASE_URL=postgresql://postgres:devpass@localhost:5432/notes_test uv run alembic current
 <span class="exp"># 0003 (head)      (0002 if you have not done the exercise)</span></pre>
-<p>(These are five of chapter 11's tests; your count may differ.)</p>
+<p>(These are five of Lesson 11's tests; your count may differ.)</p>
 
 <h2>9 · Your turn: faded task</h2>
 <ol>
@@ -383,7 +405,7 @@ SELECT * FROM note_tags;
 <label>Neither row is stored</label>
 <div class="why">Two NULLs are not considered equal, so <code>UNIQUE</code> allows both. Add <code>NOT NULL</code> when the value is required.</div></div>
 
-<div class="q" data-answer="2"><p>5. (Chapter 11.) Why does the <code>schema</code> fixture assert that the URL ends in <code>/notes_test</code>?</p>
+<div class="q" data-answer="2"><p>5. (Lesson 11.) Why does the <code>schema</code> fixture assert that the URL ends in <code>/notes_test</code>?</p>
 <label>To create the database</label>
 <label>To speed up fixtures</label>
 <label>To protect development data</label>
@@ -392,5 +414,5 @@ SELECT * FROM note_tags;
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>The <a href="https://alembic.sqlalchemy.org/en/latest/tutorial.html">Alembic tutorial</a> and PostgreSQL's page on <a href="https://www.postgresql.org/docs/18/ddl-constraints.html">constraints</a>.</p>
-<nav class="foot"><a href="c11-testing-with-a-database.html">← Chapter 11: testing with a database</a><a href="../guide.html#s11">Step 11</a><a href="c13-parsing-raw-text.html">Chapter 13: parsing raw text →</a></nav>
+<nav class="foot"><a href="c11-testing-with-a-database.html">← Project 0, Lesson 11: Testing with a database</a><a href="../guide.html#s11">Step 11</a><a href="c13-parsing-raw-text.html">Project 0, Lesson 13: Parsing raw text →</a></nav>
 </main><script src="../../../assets/quiz.js"></script></body></html>

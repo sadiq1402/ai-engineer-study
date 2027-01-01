@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Exceptions and Context Managers</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">Python · Lesson 0011 · P10</div>
+<title>Python, Lesson 11: Exceptions and context managers</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python, Lesson 11: Exceptions and context managers</div>
 <h1>An exception is an object that unwinds the call stack until something handles it, and <code>with</code> guarantees the cleanup</h1>
 <p class="lede">Every real program meets failures: a number that will not parse, a missing key, an API call that times out, a database write that fails halfway. This lesson shows how Python reports them (exceptions), how to catch the ones you expect with <code>try</code>/<code>except</code>, how to raise your own, and how to turn a low-level error into a clean error for your caller. Then it covers <code>with</code>, the statement that guarantees cleanup such as closing a file or rolling back a transaction, and how to write your own context manager two ways. The examples are the structure of a retry loop around a flaky LLM call, a timer, a database transaction, and an expense-tracker error that must never leak a stack trace. Sources were checked on 13 Dec 2026.</p>
 <div class="box win"><strong>Your win:</strong> you can predict the order in which <code>try</code>, <code>except</code>, <code>else</code> and <code>finally</code> run, catch only what you can handle, write a custom exception and re-raise it with <code>from</code>, explain why a bare <code>except:</code> is dangerous, and write a context manager as a class and as a generator.</div>
@@ -95,7 +95,7 @@ print(settings.get("timeout", 30))</textarea></div>
 
 <h2>5 · Raise your own exceptions, and make custom classes for your domain</h2>
 <p><code>raise</code> starts an exception. <em>"If an exception class is passed, it will be implicitly instantiated by calling its constructor with no arguments"</em>, so <code>raise ValueError("msg")</code> is the normal form. A bare <code>raise</code> inside an <code>except</code> block re-raises the current exception, for when you want to log and then let it continue. <a href="https://docs.python.org/3/tutorial/errors.html#raising-exceptions">[tutorial: raising exceptions]</a></p>
-<p>A custom exception is a class (lesson <a href="0010-classes-and-dataclasses.html">0010</a>) that inherits from <code>Exception</code>: <em>"Exceptions should typically be derived from the Exception class, either directly or indirectly."</em> <a href="https://docs.python.org/3/tutorial/errors.html#user-defined-exceptions">[tutorial: user-defined exceptions]</a> Make one base error for your application and children for each failure, so a caller can catch the whole family or one member. For the expense tracker it might look like this:</p>
+<p>A custom exception is a class (<a href="0010-classes-and-dataclasses.html">Lesson 10</a>) that inherits from <code>Exception</code>: <em>"Exceptions should typically be derived from the Exception class, either directly or indirectly."</em> <a href="https://docs.python.org/3/tutorial/errors.html#user-defined-exceptions">[tutorial: user-defined exceptions]</a> Make one base error for your application and children for each failure, so a caller can catch the whole family or one member. For the expense tracker it might look like this:</p>
 <div class="py box" data-py data-predict><textarea>class ExpenseError(Exception):
     pass
 
@@ -198,7 +198,7 @@ def with_retries(fn, attempts=3):
         except TransientError as exc:
             last = exc
             print("retry", attempt)
-            # a real version sleeps here, using the backoff closure from 0009
+            # a real version sleeps here, using the backoff closure from Lesson 9
     raise RetriesExhausted(f"gave up after {attempts} tries") from last
 
 print(with_retries(flaky(2)))
@@ -206,7 +206,7 @@ try:
     with_retries(flaky(5))
 except RetriesExhausted as err:
     print(err, "|", err.__cause__)</textarea></div>
-<p class="side">Two details: <code>return fn()</code> inside <code>try</code> leaves the loop on success, and the closure <code>flaky</code> keeps the call count in a mutable dict, the 0009 pattern that needs no <code>nonlocal</code>.</p>
+<p class="side">Two details: <code>return fn()</code> inside <code>try</code> leaves the loop on success, and the closure <code>flaky</code> keeps the call count in a mutable dict, the Lesson 9 pattern that needs no <code>nonlocal</code>.</p>
 
 <h2>8 · <code>with</code> guarantees that cleanup runs, and a context manager is the object that does it</h2>
 <p>Cleanup such as closing a file, releasing a lock or ending a transaction must run even when the code in the middle fails. You could write <code>try/finally</code> each time, or let an object carry the cleanup. The glossary: a <a href="../reference/glossary.html#context-manager">context manager</a> is <em>"An object which implements the context management protocol and controls the environment seen in a with statement."</em> <a href="https://docs.python.org/3/glossary.html#term-context-manager">[glossary]</a> The tutorial's file example: <em>"After the statement is executed, the file f is always closed, even if a problem was encountered"</em>. <a href="https://docs.python.org/3/tutorial/errors.html#predefined-clean-up-actions">[tutorial: predefined clean-up actions]</a></p>
@@ -243,7 +243,7 @@ print(log)</textarea></div>
         con.execute("INSERT INTO ...")</pre>
 
 <h2>9 · <code>@contextmanager</code> writes the same thing as a short generator</h2>
-<p>A class is verbose for something this small. <code>contextlib.contextmanager</code> turns a generator function into a context manager. The code before <code>yield</code> is <code>__enter__</code>, the code after it is <code>__exit__</code>. The rules from the docs: <em>"This iterator must yield exactly one value"</em>, and if the body raises, the exception is <em>"reraised inside the generator at the point where the yield occurred."</em> So cleanup needs <code>try</code>/<code>finally</code> around the <code>yield</code>, and a handler that only logs must re-raise. <a href="https://docs.python.org/3/library/contextlib.html#contextlib.contextmanager">[contextlib.contextmanager]</a> (Generators get their own lesson in P7; here you only need "<code>yield</code> pauses the function while the <code>with</code> body runs".)</p>
+<p>A class is verbose for something this small. <code>contextlib.contextmanager</code> turns a generator function into a context manager. The code before <code>yield</code> is <code>__enter__</code>, the code after it is <code>__exit__</code>. The rules from the docs: <em>"This iterator must yield exactly one value"</em>, and if the body raises, the exception is <em>"reraised inside the generator at the point where the yield occurred."</em> So cleanup needs <code>try</code>/<code>finally</code> around the <code>yield</code>, and a handler that only logs must re-raise. <a href="https://docs.python.org/3/library/contextlib.html#contextlib.contextmanager">[contextlib.contextmanager]</a> (Generators get their own later lesson; here you only need "<code>yield</code> pauses the function while the <code>with</code> body runs".)</p>
 <p>A timer is the classic example. This one records into a dict even when the body fails, which is what <code>finally</code> gives you. It prints no times, because they change from run to run.</p>
 <div class="py box" data-py data-predict><textarea>from contextlib import contextmanager
 from time import perf_counter
@@ -306,7 +306,7 @@ try:
 except ValueError:
     pass
 print(log)</textarea></div>
-<p class="side">Class or generator? Use the generator for a short setup and teardown around one block. Use a class when the manager needs several methods, more state, or must be reused. Both guarantee the cleanup. <strong>Left for later:</strong> exception groups and <code>except*</code> (briefly in the tutorial), <code>ExitStack</code> for combining managers, and async context managers (P14).</p>
+<p class="side">Class or generator? Use the generator for a short setup and teardown around one block. Use a class when the manager needs several methods, more state, or must be reused. Both guarantee the cleanup. <strong>Left for later:</strong> exception groups and <code>except*</code> (briefly in the tutorial), <code>ExitStack</code> for combining managers, and async context managers (a later lesson).</p>
 
 <h2>10 · Retrieval practice</h2>
 <div class="q" data-answer="1"><p>1. In <code>try</code>/<code>except</code>/<code>else</code>/<code>finally</code>, when does <code>else</code> run?</p>
@@ -351,25 +351,25 @@ print(log)</textarea></div>
 <label>Look up a table entry</label>
 <div class="why">EAFP means try it and handle the failure. It avoids duplicating the rules of <code>int()</code>, and the <code>isdigit()</code> check wrongly rejects <code>"-5"</code>.</div></div>
 
-<h2>Spaced review · from 0008, 0009 and DSA 0003</h2>
+<h2>Spaced review · from Lessons 8 and 9 and DSA, Lesson 3</h2>
 <div class="q" data-answer="3"><p>A function ends without reaching any <code>return</code>. What does the call give back?</p>
 <label>An empty string back</label>
 <label>The last value computed</label>
 <label>The number zero back</label>
 <label>The None object back</label>
-<div class="why">A function with no <code>return</code> gives back <code>None</code> (0008). It is also why an <code>__exit__</code> that forgets to return anything lets the exception propagate.</div></div>
+<div class="why">A function with no <code>return</code> gives back <code>None</code> (Lesson 8). It is also why an <code>__exit__</code> that forgets to return anything lets the exception propagate.</div></div>
 <div class="q" data-answer="2"><p>Inside a closure you write <code>delay *= factor</code> on a variable from the enclosing function. What is needed?</p>
 <label>A global statement</label>
 <label>A default argument</label>
 <label>A nonlocal statement</label>
 <label>A return statement</label>
-<div class="why">Augmented assignment rebinds the name, so without <code>nonlocal</code> it would be a local and raise <code>UnboundLocalError</code> (0009). The retry sketch in this lesson leaves a place for that backoff.</div></div>
+<div class="why">Augmented assignment rebinds the name, so without <code>nonlocal</code> it would be a local and raise <code>UnboundLocalError</code> (Lesson 9). The retry sketch in this lesson leaves a place for that backoff.</div></div>
 <div class="q" data-answer="1"><p>A sliding window loop grows on the right. When does the left edge move?</p>
 <label>After each and every step</label>
 <label>While the rule is broken</label>
 <label>Only at the very end</label>
 <label>Never, it just stays fixed</label>
-<div class="why">The window shrinks from the left only while it breaks the rule, so the left edge never moves backwards and the loop stays O(n) (DSA 0003).</div></div>
+<div class="why">The window shrinks from the left only while it breaks the rule, so the left edge never moves backwards and the loop stays O(n) (DSA, Lesson 3).</div></div>
 
 <h2>Done bar</h2>
 <div class="box"><strong>Done when you can, without notes:</strong> predict the printed order of a <code>try</code> with <code>except</code>, <code>else</code> and <code>finally</code>, including a <code>return</code>; write from memory a custom exception hierarchy for the expense tracker, a function that translates a <code>KeyError</code> into a domain error with <code>from</code>, a <code>with_retries</code> helper that retries one exception type, and the same transaction manager as a class and as an <code>@contextmanager</code> generator. Then explain in one minute why a bare <code>except:</code> is dangerous and what <code>__exit__</code>'s return value means.</div>
@@ -377,5 +377,5 @@ print(log)</textarea></div>
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> the tutorial's <a href="https://docs.python.org/3/tutorial/errors.html">Errors and Exceptions</a> chapter, then the <a href="https://docs.python.org/3/library/contextlib.html">contextlib</a> page down to <code>closing</code>.<br><strong>Your task (30 to 45 minutes, hand-written):</strong> in a scratch file, write an <code>ExpenseError</code> family (invalid amount, unknown category, storage failure). Write a function <code>parse_expense(line)</code> that takes text like <code>"lunch,12.50,food"</code>, uses EAFP to convert the amount, and raises your errors <em>from</em> the low-level <code>ValueError</code>. Write a <code>report(lines)</code> that calls it on a list of lines, collects each error's message instead of crashing, and returns the good expenses and the messages. Then wrap the whole run in a <code>timer</code> context manager you wrote yourself, and test it with one deliberately broken line.</div>
 <p class="side">Questions, such as "when should I retry and when should I fail fast?" or "how does the interpreter find the matching except?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0010-classes-and-dataclasses.html">← 0010 Classes and dataclasses</a><a href="../reference/glossary.html">Glossary</a><span>Next: SQL and Postgres</span></nav>
+<nav class="foot"><a href="0010-classes-and-dataclasses.html">← Python, Lesson 10: Classes and dataclasses</a><a href="../reference/glossary.html">Glossary</a><span>Next: SQL and Postgres</span></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

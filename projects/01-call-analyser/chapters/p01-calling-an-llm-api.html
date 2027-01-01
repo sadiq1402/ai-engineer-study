@@ -1,7 +1,31 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter P1: calling an LLM API</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 1 · Chapter 1 · Before step 1</div>
+<title>Project 1, Lesson 1: Calling an LLM API</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 1, Lesson 1: Calling an LLM API · Before step 1</div>
 <h1>Calling an LLM API: request, response, tokens, cost</h1>
+<div class="box goal"><strong>Project 1 goal: Call analyser</strong>
+<p><strong>Goes in:</strong> a conversation between a caller and an assistant.</p>
+<p><strong>Comes out:</strong> checked data: what the caller wanted, what the assistant did, how it ended, what went wrong.</p>
+<p><strong>This lesson gives you:</strong> one working model call, with its tokens, time and cost.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. What an API call is</h3>
+<ul><li>An API is a service your program talks to with messages.</li><li>You send an HTTPS POST request: headers plus a JSON body.</li><li>The service sends back a response, also in JSON.</li><li>OpenAI-compatible: use the <code>openai</code> library; change <code>base_url</code>, <code>api_key</code>.</li></ul>
+<h3>2. The request, field by field</h3>
+<ul><li><code>model</code>: the exact ID of the model that answers.</li><li><code>max_tokens</code>: the most tokens the reply can have.</li><li><code>messages</code>: the chat so far, with roles <code>system</code>, <code>user</code>, <code>assistant</code>.</li><li>The model has no memory; send earlier turns again.</li></ul>
+<h3>3. The response, field by field</h3>
+<ul><li>The answer text is in <code>choices[0].message.content</code>.</li><li><code>finish_reason</code> says why it stopped; <code>stop</code> is normal.</li><li><code>length</code> means cut off; <code>content_filter</code> means safety stopped it.</li><li><code>usage</code> counts the tokens you sent and got back.</li></ul>
+<h3>4. Tokens and the cost formula</h3>
+<ul><li>A token is a small chunk of text.</li><li><code>cost = (prompt_tokens × input price + completion_tokens × output price) ÷ 1,000,000</code></li><li>NVIDIA Build is free, but it limits how often you call.</li><li>Keep <code>max_tokens</code> high (4000): thinking tokens count too.</li></ul>
+<h3>5. Measuring time</h3>
+<ul><li>Read <code>time.perf_counter()</code> before and after the call.</li><li><code>seconds = time.perf_counter() - start</code></li></ul>
+<h3>6. Credentials, without leaking them</h3>
+<ul><li>Keep <code>NVIDIA_API_KEY</code> in <code>.env</code>; load it with <code>load_dotenv()</code>.</li><li>Add <code>.env</code> to <code>.gitignore</code> before your first commit.</li><li>Always pass <code>base_url</code> and <code>api_key</code>, or the SDK expects OpenAI.</li><li>Send only invented data; the free trial may record it.</li></ul>
+<h3>7. Retries and the errors to catch</h3>
+<ul><li>The SDK retries some failed calls 2 more times by itself.</li><li><code>RateLimitError</code> means HTTP 429: too many requests.</li><li>Catch <code>APITimeoutError</code> before <code>APIConnectionError</code>; it is a subclass.</li><li>Decide by error class or <code>status_code</code>, never message text.</li></ul>
+<h3>8. Optional settings and reasoning</h3>
+<ul><li>Reasoning models think first, and thinking uses tokens.</li><li><code>temperature=0</code> does not make answers surely the same or right.</li><li>A busy free endpoint can be slow or return 429.</li></ul>
+</section>
 <p class="lede">Your call analyser sends text to a language model over the internet and reads what comes back. This project uses NVIDIA Build's free, OpenAI-compatible NIM API so you can build and learn at $0.00 using the standard <code>openai</code> Python SDK. Before you write your script, you need to know what is actually sent, what is returned, how token bills are computed, how to keep your key safe, and what the code should do when a call fails. Read it top to bottom, type the example, then do <a href="../guide.html#q1">step 1</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> you can explain every field of an OpenAI-compatible chat request and response, compute the cost of a call from its token counts (both at NVIDIA's $0.00 trial rate and at a paid reference rate), measure how long it took, set up <code>NVIDIA_API_KEY</code> without leaking it, and recognise the five errors you will meet first. About 60 minutes.</div>
@@ -111,11 +135,11 @@ except openai.APIStatusError as e:
     print(e.status_code, e.body)</pre>
 <p>Never decide by matching error message text: messages are for people and can change. Decide by exception class or <code>status_code</code>. Keep <code>request_id</code> when asking for help.</p>
 
-<h2>8 · Optional knobs and reasoning defaults</h2>
+<h2>8 · Optional settings and reasoning</h2>
 <ul>
 <li><strong>Reasoning models think by default:</strong> on models like <code>nvidia/nemotron-3.5-lightning-30b-a3b</code> and <code>nvidia/nemotron-3.5-super-vl-120b-a12b</code>, NVIDIA's examples show <code>extra_body={"chat_template_kwargs": {"enable_thinking": True}}</code> [<a href="https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b">source</a>]. Leave <code>extra_body</code> out for your first script so the code stays portable across providers; if a model spends too many tokens thinking, know that reasoning is where they went.</li>
-<li><strong><code>temperature</code> and <code>top_p</code>:</strong> NVIDIA's examples pass <code>temperature=1, top_p=0.95</code>, or you can omit them to use model defaults. Either way, do not assume <code>temperature=0</code> makes outputs perfectly deterministic or right—checking outputs against labels is the answer (from chapter P3 on).</li>
-<li><strong>Free endpoint latency varies:</strong> because the trial catalog is shared, requests can queue or return 429 during busy periods [<a href="https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317">NVIDIA NIM FAQ</a>]. That makes chapter P4 (timeouts and retries) genuinely useful, not theoretical.</li>
+<li><strong><code>temperature</code> and <code>top_p</code>:</strong> NVIDIA's examples pass <code>temperature=1, top_p=0.95</code>, or you can omit them to use model defaults. Either way, do not assume <code>temperature=0</code> makes outputs perfectly deterministic or right—checking outputs against labels is the answer (from Lesson 3 on).</li>
+<li><strong>Free endpoint latency varies:</strong> because the trial catalog is shared, requests can queue or return 429 during busy periods [<a href="https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317">NVIDIA NIM FAQ</a>]. That makes Lesson 4 (timeouts and retries) genuinely useful, not theoretical.</li>
 </ul>
 
 <h2>9 · A complete worked example: one support ticket</h2>
@@ -273,6 +297,6 @@ print(MODEL, response.choices[0].finish_reason, f"{seconds:.2f}s", f"ref ${ref_c
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>The <a href="https://docs.nvidia.com/nim/large-language-models/reference/api-reference">NVIDIA NIM API Reference</a> and the <a href="https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317">NVIDIA NIM FAQ</a> cover endpoints and Developer Program access in more detail. Neither is required.</p>
-<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which chapters get a second look.</p>
-<nav class="foot"><a href="../guide.html">← Project 1 guide</a><a href="p02-synthetic-data-and-labels.html">Chapter P2: synthetic data and labels →</a></nav>
+<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which lessons get a second look.</p>
+<nav class="foot"><a href="../guide.html">← Project 1 guide</a><a href="p02-synthetic-data-and-labels.html">Project 1, Lesson 2: Synthetic data and labels →</a></nav>
 </main><script src="../../../assets/quiz.js"></script></body></html>

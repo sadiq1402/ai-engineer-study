@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Scope and Closures</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">Python · Lesson 0009 · P6</div>
+<title>Python, Lesson 9: Scope and closures</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python, Lesson 9: Scope and closures</div>
 <h1>Python decides where a name lives by reading your code, so an assignment anywhere in a function makes that name local</h1>
-<p class="lede"><a href="0008-functions.html">Lesson 0008</a> ended on a promise: a retry helper that waits between tries needs a function that remembers something. This lesson explains how. It starts with the rule for where a name is looked up, shows the one assignment mistake that raises <code>UnboundLocalError</code>, then builds <em>closures</em>: inner functions that carry values from the function that made them. You will use them for a client that remembers its settings, a backoff timer, and a per-request logger. Then you will meet the trap where every function made in a loop behaves the same.</p>
+<p class="lede"><a href="0008-functions.html">Lesson 8</a> ended on a promise: a retry helper that waits between tries needs a function that remembers something. This lesson explains how. It starts with the rule for where a name is looked up, shows the one assignment mistake that raises <code>UnboundLocalError</code>, then builds <em>closures</em>: inner functions that carry values from the function that made them. You will use them for a client that remembers its settings, a backoff timer, and a per-request logger. Then you will meet the trap where every function made in a loop behaves the same.</p>
 <div class="box win"><strong>Your win:</strong> you can predict which variable a name refers to anywhere in a function, fix an <code>UnboundLocalError</code> with the right tool (<code>nonlocal</code>, <code>global</code> or a return value), and build a function that returns configured functions without hitting the loop trap.</div>
 
 <h2>1 · A namespace maps names to objects, and Python searches four of them in order</h2>
@@ -72,7 +72,7 @@ except UnboundLocalError:
     print("UnboundLocalError")
 print(issubclass(UnboundLocalError, NameError), total_tokens)</textarea></div>
 <p class="side"><code>total_tokens += n</code> means "compute <code>total_tokens + n</code>, then assign the result to <code>total_tokens</code>". <a href="https://docs.python.org/3/reference/simple_stmts.html#augmented-assignment-statements">[reference: augmented assignment]</a> The assignment makes the name local, and the read on the right side finds no value yet.</p>
-<p>This links back to <a href="0002-mutability-and-aliasing.html">0002</a>. <em>Mutating</em> an object does not bind a name, so it needs no declaration. <em>Rebinding</em> does. Look at how <code>+=</code> on a list behaves in the second function below. It mutates the list in place, but it also assigns to the name, and that assignment is what makes the name local.</p>
+<p>This links back to <a href="0002-mutability-and-aliasing.html">Lesson 2</a>. <em>Mutating</em> an object does not bind a name, so it needs no declaration. <em>Rebinding</em> does. Look at how <code>+=</code> on a list behaves in the second function below. It mutates the list in place, but it also assigns to the name, and that assignment is what makes the name local.</p>
 <div class="py box" data-py data-predict><textarea>history = []
 
 def add_turn(msg):
@@ -132,7 +132,7 @@ print(count, rid)</textarea></div>
 
 <h2>4 · A closure is a function plus the variables it took from the function that made it</h2>
 <p>A function defined inside another function can use the outer function's variables. The glossary calls this a <em>nested scope</em> and notes that nested scopes <em>"by default work only for reference and not for assignment"</em>. <a href="https://docs.python.org/3/glossary.html#term-nested-scope">[glossary: nested scope]</a> The variable the inner function takes from outside is a <a href="../reference/glossary.html#free-variable">free variable</a>. When it comes from an enclosing function, the glossary calls it a <em>closure variable</em>. <a href="https://docs.python.org/3/glossary.html#term-closure-variable">[glossary: closure variable]</a> A <a href="../reference/glossary.html#closure">closure</a> is the inner function together with those variables. The reference notes that <em>"A <code>def</code> statement executed inside a function definition defines a local function that can be returned or passed around. Free variables used in the nested function can access the local variables of the function containing the def."</em> <a href="https://docs.python.org/3/reference/compound_stmts.html#function-definitions">[reference: function definitions]</a></p>
-<p>The outer function's local namespace is "forgotten" when it returns, so where do the variables live? The function object keeps them in <code>__closure__</code>: <em>"None or a tuple of cells that contain bindings for the names specified in the <code>co_freevars</code> attribute"</em>, and <em>"A cell object has the attribute <code>cell_contents</code>."</em> <a href="https://docs.python.org/3/reference/datamodel.html#function.__closure__">[data model: function.__closure__]</a> A <a href="../reference/glossary.html#cell">cell</a> is a small box that holds a variable's current binding and is shared between the two functions. Here is a client factory that carries its settings. It uses the keyword-only signature from 0008:</p>
+<p>The outer function's local namespace is "forgotten" when it returns, so where do the variables live? The function object keeps them in <code>__closure__</code>: <em>"None or a tuple of cells that contain bindings for the names specified in the <code>co_freevars</code> attribute"</em>, and <em>"A cell object has the attribute <code>cell_contents</code>."</em> <a href="https://docs.python.org/3/reference/datamodel.html#function.__closure__">[data model: function.__closure__]</a> A <a href="../reference/glossary.html#cell">cell</a> is a small box that holds a variable's current binding and is shared between the two functions. Here is a client factory that carries its settings. It uses the keyword-only signature from Lesson 8:</p>
 <div class="py box" data-py data-predict><textarea>def make_client(*, model, temperature=0.0):
     def call(prompt):
         return f"{model} t={temperature}: {prompt}"
@@ -196,14 +196,14 @@ fake_stream(["Hel", "lo", "!"], on_token)
 print("".join(parts), len(parts))</textarea></div>
 
 <h2>5 · Late binding: a closure remembers the variable, not its value at that moment</h2>
-<p>A cell holds a <em>variable</em>, so the inner function sees whatever the variable holds when the inner function is <em>called</em>. The reference says it plainly: <em>"Name resolution of free variables occurs at runtime, not at compile time."</em> Its example sets <code>i = 10</code>, defines <code>f</code> that prints <code>i</code>, then sets <code>i = 42</code>, and calling <code>f()</code> prints 42. <a href="https://docs.python.org/3/reference/executionmodel.html#interaction-with-dynamic-features">[execution model: dynamic features]</a> This is usually what you want. It becomes a trap in a loop, because a loop does not make a new variable per round (<a href="0007-control-flow-and-comprehensions.html">0007</a>: the loop variable is one name that gets rebound).</p>
+<p>A cell holds a <em>variable</em>, so the inner function sees whatever the variable holds when the inner function is <em>called</em>. The reference says it plainly: <em>"Name resolution of free variables occurs at runtime, not at compile time."</em> Its example sets <code>i = 10</code>, defines <code>f</code> that prints <code>i</code>, then sets <code>i = 42</code>, and calling <code>f()</code> prints 42. <a href="https://docs.python.org/3/reference/executionmodel.html#interaction-with-dynamic-features">[execution model: dynamic features]</a> This is usually what you want. It becomes a trap in a loop, because a loop does not make a new variable per round (<a href="0007-control-flow-and-comprehensions.html">Lesson 7</a>: the loop variable is one name that gets rebound).</p>
 <p>The FAQ describes the symptom. Lambdas created in a loop <em>"all return 16"</em> because <em>"<code>x</code> is not local to the lambdas, but is defined in the outer scope, and it is accessed when the lambda is called — not when it is defined."</em> <a href="https://docs.python.org/3/faq/programming.html#why-do-lambdas-defined-in-a-loop-with-different-values-all-return-the-same-result">[FAQ: lambdas in a loop]</a> Here it is in a tool-handler table, the kind you build from a list of tool names. Predict the list before you run it:</p>
 <div class="py box" data-py data-predict><textarea>names = ["search", "calc", "lookup"]
 handlers = [lambda: f"running {name}" for name in names]
 print([h() for h in handlers])</textarea></div>
 <p>There are three standard fixes, each of which captures the value when the handler is <em>made</em>:</p>
 <ul>
-<li><strong>Default argument.</strong> The FAQ's fix is <code>lambda n=x: n**2</code>: <em>"<code>n=x</code> creates a new variable <code>n</code> local to the lambda and computed when the lambda is defined"</em>. It works because defaults are evaluated once at definition (0008). The cost is that a caller can accidentally override it by passing an argument.</li>
+<li><strong>Default argument.</strong> The FAQ's fix is <code>lambda n=x: n**2</code>: <em>"<code>n=x</code> creates a new variable <code>n</code> local to the lambda and computed when the lambda is defined"</em>. It works because defaults are evaluated once at definition (Lesson 8). The cost is that a caller can accidentally override it by passing an argument.</li>
 <li><strong><code>functools.partial</code>.</strong> <code>partial(func, /, *args, **keywords)</code> returns a new callable that <em>"will behave like <em>func</em> called with the positional arguments <em>args</em> and keyword arguments <em>keywords</em>"</em>. <a href="https://docs.python.org/3/library/functools.html#functools.partial">[functools.partial]</a> The arguments are evaluated when you call <code>partial</code>, so the value is frozen right then.</li>
 <li><strong>A factory function.</strong> Call a function that makes the handler, so each handler gets its own cell (section 4).</li>
 </ul>
@@ -248,7 +248,7 @@ print(cheap.func.__name__, cheap.args, cheap.keywords)</textarea></div>
 <p class="side">Closure or <code>partial</code>? Use <code>partial</code> when you are only fixing some arguments of an existing function. Use a closure when the returned function has its own logic or its own changing state, like the backoff timer.</p>
 
 <h2>6 · Why this matters: callbacks now, decorators next</h2>
-<p>You now have both halves of a <em>decorator</em>. P13 will add the <code>@</code> syntax, but the mechanism is only this: a function that takes a function, defines an inner function that forwards <code>(*args, **kwargs)</code> (0008, section 4) and closes over the original, and returns the inner one. Predict what happens before running.</p>
+<p>You now have both halves of a <em>decorator</em>. A later lesson will add the <code>@</code> syntax, but the mechanism is only this: a function that takes a function, defines an inner function that forwards <code>(*args, **kwargs)</code> (Lesson 8, section 4) and closes over the original, and returns the inner one. Predict what happens before running.</p>
 <div class="py box" data-py data-predict><textarea>def call_llm(prompt, *, model):
     return f"{model}: {prompt}"
 
@@ -261,7 +261,7 @@ def logged(fn):
 call = logged(call_llm)
 print(call("hi", model="small-1"))</textarea></div>
 <p class="side"><code>fn</code> is a free variable of <code>wrapper</code>, held in a cell, which is why <code>wrapper</code> can still reach the original after <code>logged</code> has returned. The same idea sits behind every callback you hand to an SDK: the function you pass carries its context with it.</p>
-<p class="side"><strong>Covered later:</strong> how class bodies create scopes of their own that methods cannot see (P9), the <code>@</code> decorator syntax and <code>functools.wraps</code> (P13), and generators, whose local variables survive between values (P7).</p>
+<p class="side"><strong>Covered later:</strong> how class bodies create scopes of their own that methods cannot see (Lesson 10), the <code>@</code> decorator syntax and <code>functools.wraps</code> (a later lesson), and generators, whose local variables survive between values (a later lesson).</p>
 
 <h2>7 · Retrieval practice</h2>
 <div class="q" data-answer="0"><p>1. In which order does Python search for a name used inside a nested function?</p>
@@ -299,25 +299,25 @@ print(call("hi", model="small-1"))</textarea></div>
 <label>In the built-in namespace itself</label>
 <div class="why">The function object's <code>__closure__</code> tuple holds cells for the variables it took from the enclosing function.</div></div>
 
-<h2>Spaced review · from 0007, 0008 and 0002</h2>
+<h2>Spaced review · from Lessons 7, 8 and 2</h2>
 <div class="q" data-answer="1"><p>After <code>[c for c in chunks]</code> and then <code>for k in chunks: pass</code>, which of <code>c</code> and <code>k</code> still exists?</p>
 <label>Both c and k exist</label>
 <label>Only k, the loop variable</label>
 <label>Only c, the comprehension result</label>
 <label>Neither c nor k remains</label>
-<div class="why">A comprehension runs in its own scope, so <code>c</code> does not leak. A <code>for</code> loop shares its surrounding scope, so <code>k</code> stays bound to the last item (0007).</div></div>
+<div class="why">A comprehension runs in its own scope, so <code>c</code> does not leak. A <code>for</code> loop shares its surrounding scope, so <code>k</code> stays bound to the last item (Lesson 7).</div></div>
 <div class="q" data-answer="3"><p>A default is <code>def f(x, tags=[])</code>. When is that list created, and how often?</p>
 <label>On each call, a new list</label>
 <label>On first call, then shared always</label>
 <label>On each import of the module</label>
 <label>As def runs, then shared always</label>
-<div class="why">Defaults are evaluated once, when the <code>def</code> statement runs, and every call that omits the argument shares that object (0008, 0002).</div></div>
+<div class="why">Defaults are evaluated once, when the <code>def</code> statement runs, and every call that omits the argument shares that object (Lessons 8 and 2).</div></div>
 <div class="q" data-answer="2"><p>Inside a function, <code>msgs = []</code> is run on a parameter. What does the caller's list do?</p>
 <label>Becomes empty, the list cleared</label>
 <label>Raises an error on reassignment</label>
 <label>Stays unchanged, the name moved</label>
 <label>Becomes the new empty list</label>
-<div class="why">Assigning to a parameter rebinds only the local name. Mutating the object would be visible, but rebinding is not (0002).</div></div>
+<div class="why">Assigning to a parameter rebinds only the local name. Mutating the object would be visible, but rebinding is not (Lesson 2).</div></div>
 
 <h2>Done bar</h2>
 <div class="box"><strong>Done when you can, without notes:</strong> explain aloud in two minutes why <code>total += n</code> raises <code>UnboundLocalError</code> in a function and what the three ways to fix it are (return a value, <code>global</code>, a closure with <code>nonlocal</code>); then write from memory, and run, <code>make_client</code> returning a configured function, <code>make_backoff</code> with <code>nonlocal</code>, a loop that builds a dict of per-tool handlers correctly with <code>partial</code>, and a one-line explanation of why the unfixed version prints the last tool name three times.</div>
@@ -326,5 +326,5 @@ print(call("hi", model="small-1"))</textarea></div>
 <div class="box"><strong>Primary source:</strong> the tutorial's <a href="https://docs.python.org/3/tutorial/classes.html#python-scopes-and-namespaces">Python Scopes and Namespaces</a> (9.2, including the scope example you ran). Then read <a href="https://docs.python.org/3/reference/executionmodel.html#naming-and-binding">Naming and binding</a> in the language reference, which states the rules this lesson used as precisely as they are stated anywhere.</div>
 <p class="side">Videos: none needed this week. The two documentation sections above are short, and the tutorial example you ran covers the same ground as a lecture would.</p>
 <p class="side">Questions, such as "why did Python choose to make assigned names local instead of requiring a declaration?" or "what happens to a cell when the last function using it is deleted?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0008-functions.html">← 0008 Functions</a><a href="../reference/glossary.html">Glossary</a><span>Next: P7 The iteration protocol</span></nav>
+<nav class="foot"><a href="0008-functions.html">← Python, Lesson 8: Functions</a><a href="../reference/glossary.html">Glossary</a><span>Next: the iteration protocol (a later lesson)</span></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

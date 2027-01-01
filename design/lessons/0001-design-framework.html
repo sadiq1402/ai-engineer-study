@@ -1,7 +1,27 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Design Framework</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">Design · Lesson 0001 · 9.1 and classic design</div>
+<title>System Design, Lesson 1: Design framework</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">System Design, Lesson 1: Design framework</div>
 <h1>Answer a design question in a fixed order: requirements first, a simple baseline second</h1>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> answer a design question in seven steps, in order.</p>
+<p><strong>Why it matters:</strong> interviews often fail on order, not on knowledge.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. The answer shape</h3>
+<ul><li>Requirements, estimates, API, data model, high-level design, deep dive, bottlenecks.</li><li>Minutes, in that order: 5, 3, 4, 3, 12, 13, 5.</li><li>Estimate only if the number can change the design.</li><li>Draw the whole system before going deep.</li></ul>
+<h3>2. What to clarify first when the system contains an LLM</h3>
+<ul><li>Ask: use case, success measure, traffic, latency (wait time).</li><li>Also ask: quality, privacy and budget.</li><li>Success must be a number on a test set.</li><li>If told "you decide", pick a number and continue.</li></ul>
+<h3>3. Prompting, retrieval, agents or fine-tuning</h3>
+<ul><li>Missing or old facts: retrieval (add documents to prompt).</li><li>Wrong format or tone: prompt first, then fine-tune.</li><li>Live data or actions: tools, maybe an agent.</li><li>Known fixed steps: a workflow, not an agent.</li></ul>
+<h3>4. A simple baseline before anything sophisticated</h3>
+<ul><li>Baseline: the simplest version that can work.</li><li>Measure it on an eval set (test questions).</li><li>Add one part only to fix a measured failure.</li><li>Say: start with X, measure Y, then add Z.</li></ul>
+<h3>5. Trade-offs</h3>
+<ul><li>Every added part costs something.</li><li>Trade quality, latency, cost, complexity and reliability.</li><li>Say what you gain and what you give up.</li><li>Bigger model: better quality, but slower and costlier.</li></ul>
+<h3>6. Back-of-envelope estimation</h3>
+<ul><li>Requests per second = requests ÷ busy seconds.</li><li>In flight = requests per second × seconds each takes.</li><li>Cost = tokens × price per million ÷ 1,000,000.</li><li>Vector bytes = chunks × dimensions × 4.</li></ul>
+</section>
+
 <p class="lede">A design round is 45 minutes of open-ended talking. Candidates rarely fail on knowledge. They fail because they start drawing before they know what the system must do, or they reach for the most sophisticated parts first. This lesson gives you one answer shape to run every time, a short list of questions to ask first when the system contains an LLM, a way to choose between prompting, retrieval, agents and fine-tuning, and the arithmetic to size a design on the back of an envelope. You finish by answering a real prompt aloud, in ten minutes, and scoring yourself.</p>
 <div class="box win"><strong>Your win:</strong> given "design a support copilot over 5,000 help articles", you can talk for ten minutes in the order requirements, estimates, API, data model, high-level design, deep dive, bottlenecks. You ask the right AI-specific questions first, start from a simple baseline, put numbers on traffic, tokens, cost and index size, and score yourself against a rubric.</div>
 
@@ -66,7 +86,7 @@
 </ol>
 <p>Interviewers are listening for the sentence "I would start with X, measure Y, and add Z only if Y shows W". It signals judgement and it protects you from over-building.</p>
 
-<h2>5 · Quality, latency and cost, plus complexity and reliability</h2>
+<h2>5 · Trade-offs</h2>
 <p>Every component you add pays in some of these, so the answer is never "use the best". It is "I am trading this for that, because the requirement says so". Name the trade each time.</p>
 <table>
 <tr><th>Choice</th><th>Gains</th><th>Costs</th></tr>
@@ -78,14 +98,14 @@
 </table>
 <p>Later lessons (model routing, latency, caching) go deeper on how to reduce each cost. For now the habit is enough: every box on your diagram has a stated price.</p>
 
-<h2>6 · Back-of-envelope estimation, done properly</h2>
+<h2>6 · Back-of-envelope estimation</h2>
 <p>An estimate is a short chain of arithmetic on stated assumptions. Its job is to tell you which design is possible, not to be exact. The method:</p>
 <ol>
 <li><strong>Write each assumption as a named input</strong> with units (users, requests per user per hour, tokens per request).</li>
 <li><strong>Requests per second.</strong> Divide requests per day by the seconds the traffic is actually spread over. A work-hours tool is spread over 8 hours (28,800 seconds), not 24. Multiply by a peak factor (an assumption you state) to get peak requests per second.</li>
 <li><strong>Tokens.</strong> Input tokens (system prompt, history, retrieved chunks, question) plus output tokens. Multiply by requests per second for tokens per second, and by 60 for tokens per minute. Compare that with the rate limit on your provider's plan, which you look up rather than guess.</li>
 <li><strong>Cost per day</strong> = requests per day × (input tokens × input price + output tokens × output price). Prices are per million tokens, so divide by 1,000,000.</li>
-<li><strong>Requests in flight</strong> = requests per second × seconds each request takes. This is the number of concurrent requests your service and your provider limits must hold. It is also where the latency number from lesson <a href="../../lessons/0005-inference.html">0005</a> turns into a capacity number.</li>
+<li><strong>Requests in flight</strong> = requests per second × seconds each request takes. This is the number of concurrent requests your service and your provider limits must hold. It is also where the latency number from <a href="../../lessons/0005-inference.html">LLM Foundations, Lesson 5</a> turns into a capacity number.</li>
 <li><strong>Storage.</strong> Corpus tokens ÷ tokens per chunk = chunks. Chunks × dimensions × 4 bytes (one 32-bit float) = vector bytes.</li>
 <li><strong>Say what it changes.</strong> "That is 55 MB, so one machine holds it and I do not shard." If a number changes nothing, drop it.</li>
 </ol>
@@ -195,22 +215,22 @@ print(f"vector index        {index_mb:.0f} MB")</textarea></div>
 <label>You should cache every possible final answer</label>
 <div class="why">55 MB fits in the memory of a single small machine. An estimate is only worth stating if it changes a decision, and here it removes one.</div></div>
 
-<h2>Spaced review · from 0002, 0005 and 0012</h2>
-<div class="q" data-answer="1"><p>0002 · Support questions arrive in Hindi and cost more per request. Which estimator input changed?</p>
+<h2>Spaced review · from LLM Foundations, Lessons 2, 5 and 12</h2>
+<div class="q" data-answer="1"><p>LLM Foundations, Lesson 2 · Support questions arrive in Hindi and cost more per request. Which estimator input changed?</p>
 <label>The price per million output tokens</label>
 <label>Input and output tokens per request</label>
 <label>The number of agents using it</label>
 <label>The peak factor applied to traffic</label>
 <div class="why">The price per token is unchanged. Devanagari text splits into more tokens, so each request carries more of them.</div></div>
 
-<div class="q" data-answer="3"><p>0005 · The reply is slow to finish but the first word appears quickly. Which part dominates the wait?</p>
+<div class="q" data-answer="3"><p>LLM Foundations, Lesson 5 · The reply is slow to finish but the first word appears quickly. Which part dominates the wait?</p>
 <label>Prefill of the long retrieved context</label>
 <label>The network round trip to provider</label>
 <label>Loading the vector index from disk</label>
 <label>Decoding the answer token by token</label>
 <div class="why">Decode produces one token per step, so total time grows with output length. Prefill handles the prompt in one parallel pass.</div></div>
 
-<div class="q" data-answer="0"><p>0012 · Student data must stay in one region and the strongest model cannot do that. How does it enter the scorecard?</p>
+<div class="q" data-answer="0"><p>LLM Foundations, Lesson 12 · Student data must stay in one region and the strongest model cannot do that. How does it enter the scorecard?</p>
 <label>As a gate that removes that model</label>
 <label>As a heavy weight on privacy scores</label>
 <label>As a tiebreaker after the quality scores</label>
@@ -224,5 +244,5 @@ print(f"vector index        {index_mb:.0f} MB")</textarea></div>
 <div class="box"><strong>Primary source:</strong> Hello Interview, <a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/delivery"><em>Delivery framework</em></a>, for the step-by-step version with timings and what to skip. For the AI-specific half, read Chip Huyen's <a href="https://huyenchip.com/2024/07/25/genai-platform.html"><em>Building a generative AI platform</em></a>, which adds one component at a time to the simplest possible design. Her book <em>AI Engineering</em> (O'Reilly, 2025) covers the same ground at length.</div>
 <div class="box"><strong>Real-world task (hand-written by you, about 45 min):</strong> take a second prompt, "a voice agent that books appointments by phone", and answer it aloud in ten minutes using the shape. Then write its estimate in Python with your own assumptions (calls per day, minutes per call, tokens per turn, number of turns) and note one design decision the numbers changed. Use made-up numbers, not data from any employer. Score both with the rubric and send me the recording notes and the script to review.</div>
 <p class="side">Questions, such as "how do I decide when a design needs a queue?" or "what do I say when the interviewer gives no numbers?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="../../lessons/0012-choosing-a-model.html">← LLM 0012 Choosing a model</a><a href="../../reference/design-answer-shape.html">Cheat sheet</a><a href="../../llmops/lessons/0001-what-llmops-adds.html">LLMOps 0001 →</a></nav>
+<nav class="foot"><a href="../../lessons/0012-choosing-a-model.html">← LLM Foundations, Lesson 12: Choosing a model</a><a href="../../reference/design-answer-shape.html">Cheat sheet</a><a href="../../llmops/lessons/0001-what-llmops-adds.html">LLMOps, Lesson 1: What LLMOps adds →</a></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/stage-sorter.js"></script><script src="../../assets/design-practice.js"></script><script src="../../assets/quiz.js"></script></body></html>

@@ -1,8 +1,21 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sampling</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
-<div class="kicker">Lesson 0006 · Module 1.6</div>
+<title>LLM Foundations, Lesson 6: Sampling</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">LLM Foundations, Lesson 6: Sampling</div>
 <h1>Sampling settings decide how the next token is picked, not what the model knows</h1>
-<p class="lede">In <a href="0001-what-an-llm-is.html">lesson 0001</a> the loop was predict → choose → append. <a href="0005-inference.html">Lesson 0005</a> covered how the predict step runs on hardware. This lesson is about the <em>choose</em> step: the knobs that turn a probability distribution into one token.</p>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> choose sampling settings for a feature and explain why.</p>
+<p><strong>Why it matters:</strong> Wrong settings give unstable answers or even API errors.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. From scores to one token</h3>
+<ul><li>Sampling picks one token from probabilities. Weights never change.</li><li>Temperature: low is focused, high is varied, 0 takes the top.</li><li>Top-k keeps k tokens. Top-p keeps top tokens totalling p.</li><li>Max tokens is a hard cap. The answer can be cut off.</li></ul>
+<h3>3. Match randomness to the task</h3>
+<ul><li>One right answer: use low randomness.</li><li>Many different good answers wanted: use more randomness.</li><li>Temperature 0 can still give different outputs.</li><li>Low temperature does not fix wrong facts.</li></ul>
+<h3>4. Why reasoning models take these knobs away</h3>
+<ul><li>Reasoning models think for a long time before answering.</li><li>Newer ones often give an error for temperature or top-p.</li><li>You set how much they think (effort) instead.</li><li>Keep sampling settings per model, not fixed in shared code.</li></ul>
+</section>
+<p class="lede">In <a href="0001-what-an-llm-is.html">Lesson 1</a> the loop was predict → choose → append. <a href="0005-inference.html">Lesson 5</a> covered how the predict step runs on hardware. This lesson is about the <em>choose</em> step: the knobs that turn a probability distribution into one token.</p>
 <div class="box win"><strong>Your win:</strong> for any feature in your tutor (grading, tagging, hints, practice questions), choose sampling settings and explain why. You'll also know why newer reasoning models won't accept those settings at all.</div>
 
 <h2>1 · From scores to one token</h2>
@@ -21,7 +34,7 @@
 <h2>2 · Play with the knobs</h2>
 <p>The model is completing a hint for a Class 9 student. Before you touch anything, predict what happens when you set top-p to 0.5. Then try temperature 0.3 versus 1.8, and press <em>Sample 20 times</em> after each change.</p>
 <div class="slab box" data-sampler data-prompt="Hint: to find the area of a circle, first find its " data-tokens='[[" radius",4.2],[" diameter",3.0],[" circumference",2.1],[" centre",1.4],[" formula",1.0],[" size",0.3],[" colour",-1.2],[" mood",-2.5]]'></div>
-<p>What to notice. Low temperature piles almost all the mass on <code>radius</code>. High temperature makes <code>colour</code> and <code>mood</code> real possibilities, and that is how high-temperature output goes off the rails. Top-p and top-k remove the tail completely, whatever the temperature. That is why "temperature plus top-p" is a common pairing for creative text: variety, but no nonsense tokens.</p>
+<p>What to notice. Low temperature piles almost all the mass on <code>radius</code>. High temperature makes <code>colour</code> and <code>mood</code> real possibilities, and that is how high-temperature output goes off the rails. Top-k keeps the same number of tokens at any temperature. Top-p also cuts the tail, but high temperature makes the probabilities flatter, so more tokens survive the cut. That is why "temperature plus top-p" is a common pairing for creative text: variety, but no nonsense tokens.</p>
 
 <h2>3 · Match randomness to the task</h2>
 <p>The rule of thumb: <strong>when there is one right answer, use low randomness. When you want many different good answers, use more.</strong> Anthropic's legacy API reference put it this way: closer to 0 for analytical or multiple-choice tasks, and closer to 1 for creative and generative tasks. <a href="https://platform.claude.com/docs/en/api/completions/create">[Anthropic API reference]</a> Two caveats:</p>
@@ -37,7 +50,7 @@
 {"task":"Brainstorm 20 mnemonics for the order of the planets.","answer":2,"why":"Brainstorming rewards spread. You will filter the results afterwards anyway."}]'></div>
 
 <h2>4 · Why reasoning models take these knobs away</h2>
-<p>Reasoning models (more in <a href="0007-reasoning-models.html">0007</a>) generate a long chain of thinking before the answer. The vendors tune sampling for that process themselves, and they give you a different control: <em>how much</em> to think.</p>
+<p>Reasoning models (more in <a href="0007-reasoning-models.html">Lesson 7</a>) generate a long chain of thinking before the answer. The vendors tune sampling for that process themselves, and they give you a different control: <em>how much</em> to think.</p>
 <ul>
 <li><strong>Anthropic:</strong> on Claude Opus 4.7 and later models, non-default <code>temperature</code>, <code>top_p</code> or <code>top_k</code> values return a 400 error, whether or not thinking is on. From API version <code>2026-10-21</code>, including them at all returns a 400 on every model. On older models the limit applied only with thinking on. Use the <code>effort</code> setting and your prompt instead. <a href="https://platform.claude.com/docs/en/build-with-claude/thinking#sampling-parameters">[Anthropic: Thinking]</a></li>
 <li><strong>OpenAI:</strong> for its current reasoning models, when reasoning effort is not <code>none</code>, you must remove <code>temperature</code>, <code>top_p</code> and <code>top_logprobs</code>. Depth is set with <code>reasoning.effort</code>. <a href="https://developers.openai.com/api/docs/guides/latest-model">[OpenAI: latest model guide]</a> <a href="https://developers.openai.com/api/docs/guides/reasoning">[OpenAI: reasoning]</a></li>
@@ -82,7 +95,7 @@
 <div class="why">Newer Claude models reject non-default sampling parameters. Keep them in per-model config, not a shared default.</div></div>
 
 <h2>Spaced review · from earlier lessons</h2>
-<div class="q" data-answer="1"><p>From 0002: a Hindi answer costs more and takes longer to stream than the same English answer. Why?</p>
+<div class="q" data-answer="1"><p>From Lesson 2: a Hindi answer costs more and takes longer to stream than the same English answer. Why?</p>
 <label>Hindi output uses a higher sampling temperature</label>
 <label>Hindi text splits into many more tokens</label>
 <label>Hindi requests are routed to slower servers</label>
@@ -93,5 +106,5 @@
 <div class="box"><strong>Primary source:</strong> Holtzman et al., <a href="https://arxiv.org/abs/1904.09751"><em>The Curious Case of Neural Text Degeneration</em></a> (ICLR 2020). Read the introduction and look at the figures comparing greedy, top-k and nucleus output. For current vendor rules, read the <a href="https://platform.claude.com/docs/en/build-with-claude/thinking#sampling-parameters">sampling parameters section of Anthropic's Thinking page</a>.</div>
 <div class="box"><strong>Real-world task (5 min):</strong> search your codebase for <code>temperature</code>. For each call site, write down the task type (extract, classify, generate) and check that the setting matches. Flag any shared default that would break on a reasoning model.</div>
 <p class="side">Questions, such as "what is min-p?" or "how do I get variety from a model with no temperature?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0005-inference.html">← 0005 Inference</a><a href="../reference/glossary.html">Glossary</a><a href="0007-reasoning-models.html">Next: 0007 Reasoning models →</a></nav>
+<nav class="foot"><a href="0005-inference.html">← LLM Foundations, Lesson 5: Inference</a><a href="../reference/glossary.html">Glossary</a><a href="0007-reasoning-models.html">Next: LLM Foundations, Lesson 7: Reasoning models →</a></nav>
 </main><script src="../assets/sampler-lab.js"></script><script src="../assets/quiz.js"></script></body></html>

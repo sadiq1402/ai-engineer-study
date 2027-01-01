@@ -1,15 +1,35 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter P3: structured output and validation</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 1 · Chapter 3 · Before steps 4 and 5</div>
+<title>Project 1, Lesson 3: Structured output</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 1, Lesson 3: Structured output · Before steps 4 and 5</div>
 <h1>Structured output and validation</h1>
-<p class="lede">A program cannot act on a paragraph. It needs fields it can read: a category to route on, a number to sort by. This chapter teaches how to ask NVIDIA's OpenAI-compatible NIM endpoint to return exactly those fields as JSON, how to check the result locally with Pydantic, and why a result that passes the check can still be wrong. The example is a support-ticket analyser, not your project. Sections 1 to 3 serve <a href="../guide.html#q4">step 4</a> (the schema); sections 4 to the end serve <a href="../guide.html#q5">step 5</a> (the analyser). It builds on <a href="p01-calling-an-llm-api.html">chapter 1</a>; the data you analyse comes from <a href="p02-synthetic-data-and-labels.html">chapter 2</a>.</p>
+<div class="box goal"><strong>Project 1 goal: Call analyser</strong>
+<p><strong>Goes in:</strong> a conversation between a caller and an assistant.</p>
+<p><strong>Comes out:</strong> checked data: what the caller wanted, what the assistant did, how it ended, what went wrong.</p>
+<p><strong>This lesson gives you:</strong> a model reply in a fixed shape that your code can check.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Why free text is not enough</h3>
+<ul><li>A program needs fields, not sentences.</li><li>First, tell the model the exact shape.</li><li>Then check the reply before you use it.</li></ul>
+<h3>2. JSON and schemas</h3>
+<ul><li>JSON is text made of keys and values.</li><li>Python reads it with <code>json.loads(text)</code>.</li><li>A schema says which JSON is allowed.</li></ul>
+<h3>3. A Pydantic model, and the schema it produces</h3>
+<ul><li>A Pydantic class describes the shape and checks data.</li><li>It also writes the schema for you.</li><li><code>Literal[...]</code> means only these choices are allowed.</li><li><code>extra="forbid"</code> means no extra keys.</li></ul>
+<h3>4. Getting the model to fill the schema</h3>
+<ul><li>Send the schema in <code>response_format</code>.</li><li>Two ways to call: <code>parse</code> or <code>create</code>.</li><li>The analyser uses <code>create</code>, so you see the full reply.</li><li>Always check the reply again with Pydantic.</li></ul>
+<h3>5. Three ways a call fails, and the check for each</h3>
+<ul><li>Cut off: <code>finish_reason</code> is <code>"length"</code>.</li><li>Refused: <code>"content_filter"</code>, or <code>message.refusal</code> has text.</li><li>Wrong shape: Pydantic raises <code>ValidationError</code>.</li><li>Give each failure a name. Never crash.</li></ul>
+<h3>6. Valid is not correct</h3>
+<ul><li>Valid means the reply fits the schema.</li><li>Correct means the answer is right.</li><li>Only your own labels can show if it is correct.</li></ul>
+</section>
+<p class="lede">A program cannot act on a paragraph. It needs fields it can read: a category to route on, a number to sort by. This lesson teaches how to ask NVIDIA's OpenAI-compatible NIM endpoint to return exactly those fields as JSON, how to check the result locally with Pydantic, and why a result that passes the check can still be wrong. The example is a support-ticket analyser, not your project. Sections 1 to 3 serve <a href="../guide.html#q4">step 4</a> (the schema); sections 4 to the end serve <a href="../guide.html#q5">step 5</a> (the analyser). It builds on <a href="p01-calling-an-llm-api.html">Lesson 1</a>; the data you analyse comes from <a href="p02-synthetic-data-and-labels.html">Lesson 2</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> you can write a strict Pydantic model for a result, read its JSON schema, call the model with <code>response_format</code> so it fills that schema, and handle the three failures (cut off, refused, does not validate) without crashing. About 50 minutes of reading, then your build.</div>
 
 <div class="box"><strong>Checked 27 Dec 2026.</strong> Python 3.12.16, <code>openai</code> 3.76.1, <code>pydantic</code> 2.14.4, uv 0.13.9. The Pydantic parts (schema output, validation errors, <code>extra="forbid"</code>) and the SDK's <code>parse()</code> and <code>create()</code> behaviour ran for real. <strong>I had no <code>NVIDIA_API_KEY</code> and could not call the live API.</strong> Every model call below ran against a local stub server shaped like an OpenAI-compatible <code>/v1/chat/completions</code> response, so each printed output is <em>from a local stub shaped like the documented response; the live call needs your key</em>.</div>
 
 <h2>1 · Why free text is not enough</h2>
-<p>Ask a model to summarise a ticket and you may get "Sure! Here's a summary: the customer was charged twice." Ask again and the wording changes. Your code wants to write <code>if category == "billing"</code>, and there is no <code>category</code> in a sentence. You could ask politely for JSON, but then a reply wrapped in extra words, a missing field or a misspelt value breaks the next line of your program. The fix has two halves: tell the model the exact shape (this chapter, sections 2 to 4), and check what arrives before using it (sections 5 and 6).</p>
+<p>Ask a model to summarise a ticket and you may get "Sure! Here's a summary: the customer was charged twice." Ask again and the wording changes. Your code wants to write <code>if category == "billing"</code>, and there is no <code>category</code> in a sentence. You could ask politely for JSON, but then a reply wrapped in extra words, a missing field or a misspelt value breaks the next line of your program. The fix has two halves: tell the model the exact shape (this lesson, sections 2 to 4), and check what arrives before using it (sections 5 and 6).</p>
 
 <h2>2 · JSON and schemas</h2>
 <p><strong>JSON</strong> is text with a strict format: an <em>object</em> in curly braces holds <em>keys</em> (always in double quotes) and <em>values</em>; values are strings, numbers, <code>true</code>/<code>false</code>, <code>null</code>, lists in square brackets, or more objects. Example: <code>{"category": "billing", "urgency": 3, "summary": "Charged twice."}</code>. Python reads it with <code>json.loads(text)</code>, which gives a dict, and raises an error if the text is not exactly valid JSON.</p>
@@ -25,7 +45,7 @@ class TicketResult(BaseModel):
     category: Literal["billing", "bug", "account_access", "feature_request", "other"]
     urgency: int = Field(ge=1, le=5, description="1 can wait, 5 is an outage")
     summary: str = Field(description="One sentence")</pre>
-<p class="side">The label set here (five categories, urgency from 1 to 5) is this chapter's own, kept small for the stub runs. The sample dataset in <a href="p02-synthetic-data-and-labels.html">chapter P2</a> used a different set (including <code>how_to</code>, urgency low, medium or high) for its own purposes. In your project the schema must match <em>your</em> labelling guideline from step 3, not either of these.</p>
+<p class="side">The label set here (five categories, urgency from 1 to 5) is this lesson's own, kept small for the stub runs. The sample dataset in <a href="p02-synthetic-data-and-labels.html">Lesson 2</a> used a different set (including <code>how_to</code>, urgency low, medium or high) for its own purposes. In your project the schema must match <em>your</em> labelling guideline from step 3, not either of these.</p>
 <ul>
 <li><code>model_config = ConfigDict(extra="forbid")</code> does two things at once: it emits <code>"additionalProperties": false</code> in the JSON schema (required by strict structured-output mode) and makes Pydantic reject unexpected extra keys locally.</li>
 <li><code>Literal[...]</code> means "exactly one of these strings". This is how you make a <strong>closed choice</strong>: any other value is an error.</li>
@@ -47,7 +67,7 @@ urgency
   Field required [type=missing, input_value={'category': 'billing', 'summary': 'x'}, input_type=dict]</pre>
 
 <h2>4 · Getting the model to fill the schema</h2>
-<p>NVIDIA NIM's OpenAI-compatible <code>/v1/chat/completions</code> endpoint supports <strong>structured outputs</strong> via the <code>response_format</code> field with <code>"type": "json_schema"</code> [<a href="https://docs.nvidia.com/nim/large-language-models/2.1.6/get-started/advanced/get-started-inkling-2-small">NVIDIA NIM structured output example</a>]. Both active models from <a href="p01-calling-an-llm-api.html">chapter 1</a> list <em>Structured Output: Supported</em> on <code>build.nvidia.com</code> [<a href="https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b">Lightning</a>, <a href="https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b">Super</a>]. Two ways to call it from Python:</p>
+<p>NVIDIA NIM's OpenAI-compatible <code>/v1/chat/completions</code> endpoint supports <strong>structured outputs</strong> via the <code>response_format</code> field with <code>"type": "json_schema"</code> [<a href="https://docs.nvidia.com/nim/large-language-models/2.1.6/get-started/advanced/get-started-inkling-2-small">NVIDIA NIM structured output example</a>]. Both active models from <a href="p01-calling-an-llm-api.html">Lesson 1</a> list <em>Structured Output: Supported</em> on <code>build.nvidia.com</code> [<a href="https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b">Lightning</a>, <a href="https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b">Super</a>]. Two ways to call it from Python:</p>
 <p><strong>A. <code>chat.completions.parse</code>, the SDK's helper.</strong> Pass your Pydantic class as <code>response_format</code>; read the checked object from <code>choices[0].message.parsed</code>:</p>
 <pre class="cmd">response = client.chat.completions.parse(
     model=MODEL, max_tokens=MAX_TOKENS,
@@ -89,7 +109,7 @@ result = TicketResult.model_validate_json(text)</pre>
 <tr><td>Refused</td><td><code>finish_reason == "content_filter"</code> or <code>message.refusal</code> is truthy.</td><td>Report a named failure. Do not retry blindly.</td></tr>
 <tr><td>Does not validate</td><td><code>pydantic.ValidationError</code> from <code>model_validate_json</code>: a missing field, extra key, wrong capitalisation, or value outside the range.</td><td>Report a named failure.</td></tr>
 </table>
-<p>Retrying, repairing and counting these failures is chapter P4's work. Here, each must become a <strong>named failure you can count</strong>, never a crash.</p>
+<p>Retrying, repairing and counting these failures is the work of Lesson 4. Here, each must become a <strong>named failure you can count</strong>, never a crash.</p>
 
 <h2>6 · Valid is not correct</h2>
 <p><strong>Valid</strong> means the output fits the schema. <strong>Correct</strong> means the answer is right for that ticket. Structured output aims for the first and says nothing about the second: the model can fill every field perfectly with the wrong category. Only a label you wrote yourself can tell you:</p>
@@ -101,7 +121,7 @@ print("correct:", result.category == GOLD[TICKETS[0]])
 <span class="exp"># {"category":"bug","urgency":1,"summary":"Customer reports a problem."}
 # valid:  yes, it passed the schema
 # correct: False</span></pre>
-<p>Nothing raised. If you only check validity, you would ship this. That is why your project compares the model's answer with your labels (chapter 2), and why "no crashes" is never the same as "works".</p>
+<p>Nothing raised. If you only check validity, you would ship this. That is why your project compares the model's answer with your labels (Lesson 2), and why "no crashes" is never the same as "works".</p>
 
 <h2>7 · A complete worked example: the ticket analyser</h2>
 <p>This is the whole <code>analyser.py</code>. It sends one email to NVIDIA Build, checks <code>finish_reason</code> and <code>refusal</code>, validates with Pydantic, and turns every failure into an <code>AnalysisError</code> with a readable reason.</p>
@@ -222,7 +242,7 @@ def analyse(ticket: str) -&gt; TicketResult:
 <h2>9 · What goes wrong, and what it means</h2>
 <table>
 <tr><th>You see</th><th>Meaning and fix</th></tr>
-<tr><td><code>extra_forbidden</code> (<code>Extra inputs are not permitted</code>)</td><td>The model returned a key you did not declare, and <code>ConfigDict(extra="forbid")</code> caught it. Tightening the prompt or using a repair turn (chapter P4) fixes it.</td></tr>
+<tr><td><code>extra_forbidden</code> (<code>Extra inputs are not permitted</code>)</td><td>The model returned a key you did not declare, and <code>ConfigDict(extra="forbid")</code> caught it. Tightening the prompt or using a repair turn (Lesson 4) fixes it.</td></tr>
 <tr><td><code>LengthFinishReasonError</code> from <code>chat.completions.parse()</code></td><td>The reply hit <code>max_tokens</code> before finishing JSON. Switch to <code>create()</code> to inspect <code>finish_reason</code>, and raise <code>MAX_TOKENS</code>.</td></tr>
 <tr><td><code>category</code> — <code>literal_error</code> (<code>input_value='Billing'</code>)</td><td>The enum value came back with different capitalisation. Normalise or reject it; do not loosen <code>Literal</code>.</td></tr>
 <tr><td><code>urgency</code> — <code>less_than_equal</code> (<code>input_value=9</code>)</td><td>The server did not enforce your <code>le=5</code>; Pydantic did. That is the local check doing its job.</td></tr>
@@ -258,7 +278,7 @@ def analyse(ticket: str) -&gt; TicketResult:
 <label>Truncated output can break</label>
 <div class="why">With <code>length</code> or <code>content_filter</code>, the content may be incomplete, empty, or refused—checking first lets you report the true cause.</div></div>
 
-<div class="q" data-answer="2"><p>5. (Chapter 1) A call used 10,000 prompt tokens at $0.03 per million and 1,000 completion tokens at $0.10 per million. What would it cost on a paid endpoint?</p>
+<div class="q" data-answer="2"><p>5. (Lesson 1) A call used 10,000 prompt tokens at $0.03 per million and 1,000 completion tokens at $0.10 per million. What would it cost on a paid endpoint?</p>
 <label>$0.0003</label>
 <label>$0.0001</label>
 <label>$0.0004</label>
@@ -267,6 +287,6 @@ def analyse(ticket: str) -&gt; TicketResult:
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>The <a href="https://docs.nvidia.com/nim/large-language-models/2.1.6/get-started/advanced/get-started-inkling-2-small">NVIDIA NIM structured output example</a> and <a href="https://docs.nvidia.com/nim/large-language-models/2.1.5/about-nim-llm/release-notes">NIM release notes</a> show server-side caveats for reasoning models. Neither is required.</p>
-<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which chapters get a second look.</p>
-<nav class="foot"><a href="p02-synthetic-data-and-labels.html">← Chapter P2: synthetic data and labels</a><a href="../guide.html#q5">Project 1 guide, step 5 →</a></nav>
+<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which lessons get a second look.</p>
+<nav class="foot"><a href="p02-synthetic-data-and-labels.html">← Project 1, Lesson 2: Synthetic data and labels</a><a href="../guide.html#q5">Project 1 guide, step 5 →</a></nav>
 </main><script src="../../../assets/quiz.js"></script></body></html>

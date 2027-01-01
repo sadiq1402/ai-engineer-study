@@ -1,8 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Project 0 guide: expense tracker backend</title><link rel="stylesheet" href="../../assets/course.css"><link rel="stylesheet" href="../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 0 · Expense tracker backend · Guide · Weeks 1–3 steps</div>
+<title>Project 0 guide: Expense tracker</title><link rel="stylesheet" href="../../assets/course.css"><link rel="stylesheet" href="../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0 guide: Expense tracker</div>
 <h1>Build an expense-tracker backend, one taught step at a time</h1>
-<p class="lede">Every step here has a chapter first. The chapter teaches the idea and every command, with a complete worked example in a different project (a notes API). Then you build your own step. You never need an outside website to finish a step; if something is missing from a chapter, that is a fault in the chapter, so tell your teacher.</p>
+<div class="box goal"><strong>Project 0 goal: Expense tracker</strong>
+<p><strong>Goes in:</strong> a bank alert text message.</p>
+<p><strong>Comes out:</strong> a clean transaction with a category, duplicates spotted, and spending summaries.</p>
+<p><strong>You build it in:</strong> Lessons 1 to 15 and steps 1 to 14 in weeks 1 to 4. The whole project takes weeks 1 to 5.</p></div>
+<p class="lede">Every step here has a lesson first. The lesson teaches the idea and every command, with a complete worked example in a different project (a notes API). Then you build your own step. You never need an outside website to finish a step; if something is missing from a lesson, that is a fault in the lesson, so tell your teacher.</p>
 <p class="progress" data-progress="project-0-guide"></p>
 
 <div class="box win"><strong>Your win by the end of week 2:</strong> a small web backend you wrote yourself that accepts a raw bank message, stores it in PostgreSQL, hands it back, rejects bad input with a clear error, and has automated tests that pass against a separate test database. You can explain, aloud and without notes, what happens between sending a request and getting the response.</div>
@@ -14,41 +18,41 @@
 
 <div class="box rules"><strong>How each step works</strong>
 <ul>
-<li><strong>1. Read the chapter</strong> (it is linked at the top of the step). Type its worked example yourself; do not just read it.</li>
-<li><strong>2. Do the faded task at the end of the chapter:</strong> a half-finished example you complete, with its answer hidden until you try.</li>
-<li><strong>3. Build your own step</strong> in your tracker. Hints are collapsed. Open one rung at a time: a hint (which idea), a design sketch (the shape), then one pointer to the exact chapter section. There is never a full solution. If you are still stuck, ask your teacher in the terminal.</li>
-<li><strong>You type every line.</strong> No code from an assistant, no pasted solutions. The chapters' notes-API code is for understanding; your tracker uses your names and your decisions.</li>
-<li><strong>Log every wall</strong> in <code>walls.md</code> in your project folder: what you saw (paste the error), what you tried, minutes lost, how you got past it. A wall is anything that stopped you for more than a few minutes. It decides which chapters get a second look.</li>
+<li><strong>1. Read the lesson</strong> (it is linked at the top of the step). Type its worked example yourself; do not just read it.</li>
+<li><strong>2. Do the faded task at the end of the lesson:</strong> a half-finished example you complete, with its answer hidden until you try.</li>
+<li><strong>3. Build your own step</strong> in your tracker. Hints are collapsed. Open one rung at a time: a hint (which idea), a design sketch (the shape), then one pointer to the exact lesson section. There is never a full solution. If you are still stuck, ask your teacher in the terminal.</li>
+<li><strong>You type every line.</strong> No code from an assistant, no pasted solutions. The lessons' notes-API code is for understanding; your tracker uses your names and your decisions.</li>
+<li><strong>Log every wall</strong> in <code>walls.md</code> in your project folder: what you saw (paste the error), what you tried, minutes lost, how you got past it. A wall is anything that stopped you for more than a few minutes. It decides which lessons get a second look.</li>
 <li><strong>Commit after every step</strong> with a short message, for example <code>feat: add health endpoint</code>.</li>
 <li><strong>Explain before moving on.</strong> Say aloud why each line exists. If a line is there only because you copied it, rewrite or remove it.</li>
-<li><strong>Answer the recall questions</strong> at the bottom of each chapter with no notes. A wrong answer means re-read that section.</li>
+<li><strong>Answer the recall questions</strong> at the bottom of each lesson with no notes. A wrong answer means re-read that section.</li>
 </ul></div>
 
-<p><strong>Where to work.</strong> Your tracker lives in its own folder outside this study folder, with its own git history. Practice code from the chapters lives in an <code>experiments</code> folder, never in the tracker. If you have code from an earlier attempt, leave it where it is and do not copy files from it.</p>
+<p><strong>Where to work.</strong> Your tracker lives in its own folder outside this study folder, with its own git history. Practice code from the lessons lives in an <code>experiments</code> folder, never in the tracker. If you have code from an earlier attempt, leave it where it is and do not copy files from it.</p>
 
 <h2>Steps</h2>
 <ul class="plan" data-plan="project-0-guide">
-<li><input type="checkbox" data-k="s1"><span><a href="#s1">Step 1</a> · A project folder, an isolated environment, and a first commit</span><span class="t">chapter 45 + build 30 min</span></li>
-<li><input type="checkbox" data-k="s2"><span><a href="#s2">Step 2</a> · The one-page design: five decisions</span><span class="t">chapter 60 + design 90 min</span></li>
-<li><input type="checkbox" data-k="s3"><span><a href="#s3">Step 3</a> · A health endpoint you can open in the browser</span><span class="t">chapters 90 + build 30 min</span></li>
-<li><input type="checkbox" data-k="s4"><span><a href="#s4">Step 4</a> · Accept a raw message and reject bad input</span><span class="t">chapter 50 + build 60 min</span></li>
-<li><input type="checkbox" data-k="s5"><span><a href="#s5">Step 5</a> · Fetch a message back, or get a clean 404</span><span class="t">chapter 40 + build 40 min</span></li>
-<li><input type="checkbox" data-k="s6"><span><a href="#s6">Step 6</a> · Automated tests</span><span class="t">chapter 60 + build 75 min</span></li>
-<li><input type="checkbox" data-k="s7"><span><a href="#s7">Step 7</a> · PostgreSQL running in a container</span><span class="t">chapter 45 + build 30 min</span></li>
-<li><input type="checkbox" data-k="s8"><span><a href="#s8">Step 8</a> · Your table, designed and queried from Python</span><span class="t">chapter 60 + build 60 min</span></li>
-<li><input type="checkbox" data-k="s9"><span><a href="#s9">Step 9</a> · Replace the in-memory store with the database</span><span class="t">chapter 50 + build 90 min</span></li>
-<li><input type="checkbox" data-k="s10"><span><a href="#s10">Step 10</a> · Tests against a separate test database</span><span class="t">chapter 40 + build 60 min</span></li>
-<li><input type="checkbox" data-k="s11"><span><a href="#s11">Step 11</a> · Four related tables, created by a migration</span><span class="t">chapter 60 + build 90 min</span></li>
-<li><input type="checkbox" data-k="s12"><span><a href="#s12">Step 12</a> · Turn a raw message into a transaction</span><span class="t">chapter 50 + build 90 min</span></li>
-<li><input type="checkbox" data-k="s13"><span><a href="#s13">Step 13</a> · Ingest endpoint with idempotent duplicate handling</span><span class="t">chapter 50 + build 90 min</span></li>
-<li><input type="checkbox" data-k="s14"><span><a href="#s14">Step 14</a> · Rule-based categories, filtered list and monthly summary</span><span class="t">chapter 45 + build 90 min</span></li>
+<li><input type="checkbox" data-k="s1"><span><a href="#s1">Step 1</a> · A project folder, an isolated environment, and a first commit</span><span class="t">read 45 + build 30 min</span></li>
+<li><input type="checkbox" data-k="s2"><span><a href="#s2">Step 2</a> · The one-page design: five decisions</span><span class="t">read 60 + design 90 min</span></li>
+<li><input type="checkbox" data-k="s3"><span><a href="#s3">Step 3</a> · A health endpoint you can open in the browser</span><span class="t">read 90 + build 30 min</span></li>
+<li><input type="checkbox" data-k="s4"><span><a href="#s4">Step 4</a> · Accept a raw message and reject bad input</span><span class="t">read 50 + build 60 min</span></li>
+<li><input type="checkbox" data-k="s5"><span><a href="#s5">Step 5</a> · Fetch a message back, or get a clean 404</span><span class="t">read 40 + build 40 min</span></li>
+<li><input type="checkbox" data-k="s6"><span><a href="#s6">Step 6</a> · Automated tests</span><span class="t">read 60 + build 75 min</span></li>
+<li><input type="checkbox" data-k="s7"><span><a href="#s7">Step 7</a> · PostgreSQL running in a container</span><span class="t">read 45 + build 30 min</span></li>
+<li><input type="checkbox" data-k="s8"><span><a href="#s8">Step 8</a> · Your table, designed and queried from Python</span><span class="t">read 60 + build 60 min</span></li>
+<li><input type="checkbox" data-k="s9"><span><a href="#s9">Step 9</a> · Replace the in-memory store with the database</span><span class="t">read 50 + build 90 min</span></li>
+<li><input type="checkbox" data-k="s10"><span><a href="#s10">Step 10</a> · Tests against a separate test database</span><span class="t">read 40 + build 60 min</span></li>
+<li><input type="checkbox" data-k="s11"><span><a href="#s11">Step 11</a> · Four related tables, created by a migration</span><span class="t">read 60 + build 90 min</span></li>
+<li><input type="checkbox" data-k="s12"><span><a href="#s12">Step 12</a> · Turn a raw message into a transaction</span><span class="t">read 50 + build 90 min</span></li>
+<li><input type="checkbox" data-k="s13"><span><a href="#s13">Step 13</a> · Ingest endpoint with idempotent duplicate handling</span><span class="t">read 50 + build 90 min</span></li>
+<li><input type="checkbox" data-k="s14"><span><a href="#s14">Step 14</a> · Rule-based categories, filtered list and monthly summary</span><span class="t">read 45 + build 90 min</span></li>
 </ul>
 <p class="side">The times are for a smooth run. A wall can double a step; the week plans leave slack for that. Steps 1 to 6 are week 1; steps 7 to 10 are week 2; steps 11 and 12 are week 3; steps 13 and 14 are week 4.</p>
 
 <section class="step" id="s1">
 <div class="num">Step 1</div>
 <h2>A project folder, an isolated environment, and a first commit</h2>
-<div class="read"><strong>Read first:</strong> <a href="chapters/c01-environment-and-git.html">Chapter 1: project folder, environment, git</a>, then do its faded task.</div>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c01-environment-and-git.html">Lesson 1: Project folder, environment and git</a>, then do its faded task.</div>
 <dl>
 <dt>Outcome</dt><dd>A new folder with its own git history and a Python environment for this project only, with FastAPI, a test runner and a test client installed, an <code>app/</code> package and a <code>tests/</code> folder, and one commit.</dd>
 <dt>How you know it worked</dt><dd>
@@ -62,20 +66,20 @@ git ls-files
 <span class="exp"># does not list anything under .venv</span></pre></dd>
 </dl>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter 1, sections 3 and 4: one uv command creates the project (the flag that says "application, not a library"), one adds runtime libraries, one adds dev libraries. Run each with <code>--help</code> first if you forget the flags.</p>
+<p>Lesson 1, sections 3 and 4: one uv command creates the project (the flag that says "application, not a library"), one adds runtime libraries, one adds dev libraries. Run each with <code>--help</code> first if you forget the flags.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
 <p>In order: create the project, add FastAPI with its standard extras, add the two dev tools (the test runner and the test client), make the two folders, create the empty package marker file, delete the sample file uv wrote, check <code>.venv</code> is ignored, commit.</p>
 </div></details>
 <details class="rung"><summary>Rung 3 · pointer</summary><div>
-<p>Chapter 1, section 5 ("A complete worked example") is the exact same sequence for the notes project. Your project name and folder differ; the shape does not. If you finished step 1 before the chapters existed, compare your folder with that transcript line by line.</p>
+<p>Lesson 1, section 5 ("A complete worked example") is the exact same sequence for the notes project. Your project name and folder differ; the shape does not. If you finished step 1 before the lessons existed, compare your folder with that transcript line by line.</p>
 </div></details>
 </section>
 
 <section class="step" id="s2">
 <div class="num">Step 2</div>
 <h2>The one-page design: five decisions</h2>
-<div class="read"><strong>Read first:</strong> <a href="chapters/c03-http-json-and-design.html">Chapter 3: HTTP, JSON and the one-page design</a>. This is a judgment step: after the primer, write your own design <em>before</em> you read the worked one.</div>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c03-http-json-and-design.html">Lesson 3: HTTP, JSON and design</a>. This is a judgment step: after the primer, write your own design <em>before</em> you read the worked one.</div>
 <dl>
 <dt>Outcome</dt><dd>A file <code>design.md</code> in your project, at most one page. It makes five decisions. For each: your choice, one reason, and one alternative you rejected with why.</dd>
 <dt>How you know it worked</dt><dd>Each of the five has all three parts. Then bring it to your teacher in the terminal; you will be asked to defend each choice in a sentence.</dd>
@@ -89,10 +93,10 @@ git ls-files
 <li><strong>Auth.</strong> A single user with one API key. Where does the key live, and how does a request present it?</li>
 </ol>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter 3, sections 6 to 8 cover the ideas behind the five decisions. For decision 2, re-read the part on idempotency in section 6: if the same bank alert is posted twice, which single field tells you it is the same transaction, and what should the second post do? For decision 5, re-read where a secret may and may not live.</p>
+<p>Lesson 3, sections 6 to 8 cover the ideas behind the five decisions. For decision 2, re-read the part on idempotency in Idea 2: if the same bank alert is posted twice, which single field tells you it is the same transaction, and what should the second post do? For decision 5, re-read where a secret may and may not live.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
-<p>A table with one row per decision, exactly as in the chapter's worked example:</p>
+<p>A table with one row per decision, exactly as in the lesson's worked example:</p>
 <pre class="cmd">| Decision | My choice | Why | Rejected alternative, and why |</pre>
 <p>Keep each cell to a sentence. Under the table, list the questions you could not answer yet; those become real questions for later weeks.</p>
 </div></details>
@@ -101,7 +105,7 @@ git ls-files
 <section class="step" id="s3">
 <div class="num">Step 3</div>
 <h2>A health endpoint you can open in the browser</h2>
-<div class="read"><strong>Read first:</strong> <a href="chapters/c02-python-modules-types-decorators.html">Chapter 2: modules, type hints, decorators</a>, then <a href="chapters/c04-fastapi-first-endpoint.html">Chapter 4: your first FastAPI endpoint</a>. Do chapter 4's faded task.</div>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c02-python-modules-types-decorators.html">Lesson 2: Modules, packages, type hints and decorators</a>, then <a href="chapters/c04-fastapi-first-endpoint.html">Lesson 4: First FastAPI endpoint</a>. Do the faded task in Lesson 4.</div>
 <dl>
 <dt>Outcome</dt><dd>A web server that answers <code>GET /health</code> with <code>{"status": "ok"}</code>, and a page of interactive docs that FastAPI writes for you.</dd>
 <dt>How you know it worked</dt><dd>
@@ -112,20 +116,20 @@ curl -s http://127.0.0.1:8000/health
 Open <code>http://127.0.0.1:8000/docs</code> in a browser: your endpoint is listed and you can try it from the page.</dd>
 </dl>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter 4, sections 1 to 3: you create one <code>app</code> object in <code>app/main.py</code> and attach a function to a path with a decorator. The dev command finds the object from the file path you give it.</p>
+<p>Lesson 4, sections 1 to 3: you create one <code>app</code> object in <code>app/main.py</code> and attach a function to a path with a decorator. The dev command finds the object from the file path you give it.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
 <p>One file, three parts: import the class from the <code>fastapi</code> package, create the app object, define one function that returns a dictionary and attach it to <code>/health</code> for GET requests. The server reloads when you save, so keep it running while you edit.</p>
 </div></details>
 <details class="rung"><summary>Rung 3 · pointer</summary><div>
-<p>Chapter 4's worked example is the notes-API health endpoint. Yours is the same three parts with the response body from the outcome above.</p>
+<p>Lesson 4's worked example is the notes-API health endpoint. Yours is the same three parts with the response body from the outcome above.</p>
 </div></details>
 </section>
 
 <section class="step" id="s4">
 <div class="num">Step 4</div>
 <h2>Accept a raw message and reject bad input</h2>
-<div class="read"><strong>Read first:</strong> <a href="chapters/c05-request-bodies-and-pydantic.html">Chapter 5: request bodies and Pydantic</a>, then do its faded task.</div>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c05-request-bodies-and-pydantic.html">Lesson 5: Request bodies and Pydantic</a>, then do its faded task.</div>
 <dl>
 <dt>Outcome</dt><dd><code>POST /messages</code> takes JSON with a <code>source</code> (for example "sms") and a <code>text</code> (the raw message), stores it in memory, and answers 201 with the new id. A body missing a field is refused with a clear error and no stored message. PostgreSQL replaces the in-memory store in step 9.</dd>
 <dt>How you know it worked</dt><dd>
@@ -140,20 +144,20 @@ curl -i -X POST http://127.0.0.1:8000/messages \
 <span class="exp"># HTTP/1.1 422, body says the field "text" is required</span></pre></dd>
 </dl>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter 5, sections 3 and 4: a class that inherits from <code>BaseModel</code> and declares its fields with type hints is a schema. When you use that class as the type of a function parameter, FastAPI reads the request body into it and refuses bad bodies for you. Section 5 covers the in-memory store (a dictionary plus a counter); the 201 status is in section 4 and chapter 4, section 6.</p>
+<p>Lesson 5, sections 3 and 4: a class that inherits from <code>BaseModel</code> and declares its fields with type hints is a schema. When you use that class as the type of a function parameter, FastAPI reads the request body into it and refuses bad bodies for you. Section 5 covers the in-memory store (a dictionary plus a counter); the 201 status is in section 4 and Lesson 4, section 6.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
 <p>A model class with two string fields. A module-level dictionary and an integer counter. A POST route with the 201 status whose function takes the model, assigns the next id, stores the data under that id, and returns a dictionary containing the id.</p>
 </div></details>
 <details class="rung"><summary>Rung 3 · pointer</summary><div>
-<p>Chapter 5's worked example is the notes version (<code>title</code> and <code>body</code>). Compare its status code argument and its returned dictionary with the outcome above before you write yours.</p>
+<p>Lesson 5's worked example is the notes version (<code>title</code> and <code>body</code>). Compare its status code argument and its returned dictionary with the outcome above before you write yours.</p>
 </div></details>
 </section>
 
 <section class="step" id="s5">
 <div class="num">Step 5</div>
 <h2>Fetch a message back, or get a clean 404</h2>
-<div class="read"><strong>Read first:</strong> <a href="chapters/c06-path-parameters-and-errors.html">Chapter 6: path parameters and errors</a>, then do its faded task.</div>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c06-path-parameters-and-errors.html">Lesson 6: Path and query parameters, errors</a>, then do its faded task.</div>
 <dl>
 <dt>Outcome</dt><dd><code>GET /messages/{id}</code> returns the stored message. An id that does not exist returns 404 with a JSON body whose <code>detail</code> is a short sentence you wrote.</dd>
 <dt>How you know it worked</dt><dd>
@@ -164,20 +168,20 @@ curl -i http://127.0.0.1:8000/messages/999
 Post a message first, because the server forgets everything when it restarts.</dd>
 </dl>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter 6, sections 2 and 5: a piece of the URL in braces becomes a function parameter of the same name, converted to the type you declare. A missing record is a client mistake, so you <em>raise</em> an HTTP error with status 404, not return one.</p>
+<p>Lesson 6, sections 2 and 5: a piece of the URL in braces becomes a function parameter of the same name, converted to the type you declare. A missing record is a client mistake, so you <em>raise</em> an HTTP error with status 404, not return one.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
 <p>A GET route with the id in the path. Inside the function: if the id is not a key of your dictionary, raise the HTTP exception with status 404 and a detail sentence; otherwise return the stored message.</p>
 </div></details>
 <details class="rung"><summary>Rung 3 · pointer</summary><div>
-<p>Chapter 6's worked example is <code>GET /notes/{note_id}</code>. The exception class and its two arguments are shown there.</p>
+<p>Lesson 6's worked example is <code>GET /notes/{note_id}</code>. The exception class and its two arguments are shown there.</p>
 </div></details>
 </section>
 
 <section class="step" id="s6">
 <div class="num">Step 6</div>
 <h2>Automated tests</h2>
-<div class="read"><strong>Read first:</strong> <a href="chapters/c07-testing-with-pytest.html">Chapter 7: testing with pytest</a>, then do its faded task. It explains the import error you will meet, so read it before you run the tests.</div>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c07-testing-with-pytest.html">Lesson 7: Testing with pytest</a>, then do its faded task. It explains the import error you will meet, so read it before you run the tests.</div>
 <dl>
 <dt>Outcome</dt><dd>A file <code>tests/test_api.py</code> with at least four tests: health returns 200 and the right body; a posted message can be fetched back; a body with a missing field gets 422; an unknown id gets 404 with your detail sentence. All pass, and they pass in any order and when run twice.</dd>
 <dt>How you know it worked</dt><dd>
@@ -186,20 +190,20 @@ Post a message first, because the server forgets everything when it restarts.</d
 Then prove the tests can fail: change one expected value so it is wrong, run again and see a red failure with a clear message, then change it back.</dd>
 </dl>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter 7, sections 2, 6 and 7: pytest runs functions named <code>test_*</code> in files named <code>test_*.py</code>. FastAPI's test client calls your app in-process, with no server running. A fixture can reset the in-memory store before each test so tests do not leak into each other.</p>
+<p>Lesson 7, sections 2, 6 and 7: pytest runs functions named <code>test_*</code> in files named <code>test_*.py</code>. FastAPI's test client calls your app in-process, with no server running. A fixture can reset the in-memory store before each test so tests do not leak into each other.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
 <p>At the top: import the test client class, import your <code>app</code>, create one client (or a fixture that yields one). Then four small functions, each doing one thing: make a request, assert on <code>status_code</code> and on <code>.json()</code>. Name each test for the behaviour it checks. Add one fixture that empties your store.</p>
 </div></details>
 <details class="rung"><summary>Rung 3 · pointer</summary><div>
-<p>If <code>uv run pytest</code> says <code>No module named 'app'</code>, that is the wall chapter 7 explains in section 3; it shows two fixes and recommends one. Log which you chose in <code>walls.md</code>.</p>
+<p>If <code>uv run pytest</code> says <code>No module named 'app'</code>, that is the wall Lesson 7 explains in section 3; it shows two fixes and recommends one. Log which you chose in <code>walls.md</code>.</p>
 </div></details>
 </section>
 
 <section class="step" id="s7">
 <div class="num">Step 7</div>
 <h2>PostgreSQL running in a container</h2>
-<div class="read"><strong>Read first:</strong> <a href="chapters/c08-docker-and-postgres.html">Chapter 8: Docker and PostgreSQL</a>, then do its faded task.</div>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c08-docker-and-postgres.html">Lesson 8: Docker and PostgreSQL</a>, then do its faded task.</div>
 <dl>
 <dt>Outcome</dt><dd>A PostgreSQL server running in a Docker container with a named volume, holding two empty databases: <code>expenses</code> and <code>expenses_test</code>. You can open a <code>psql</code> prompt and list them. The data survives removing and recreating the container.</dd>
 <dt>How you know it worked</dt><dd>
@@ -210,20 +214,20 @@ docker exec -it &lt;your-container&gt; psql -U postgres -c "\l"
 Remove the container, start a new one on the same volume and confirm the databases are still there.</dd>
 </dl>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter 8, sections 3 to 5: one <code>docker run</code> command with a name, an environment variable for the password, a database name, a published port and a volume. A second database is made with a one-line command inside the container.</p>
+<p>Lesson 8, sections 3 to 5: one <code>docker run</code> command with a name, an environment variable for the password, a database name, a published port and a volume. A second database is made with a one-line command inside the container.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
 <p>Choose a container name, a volume name and a development password; write the run command in a file <code>README.md</code> in your project so you can repeat it. Start it, wait until the server accepts connections, create the second database, and list.</p>
 </div></details>
 <details class="rung"><summary>Rung 3 · pointer</summary><div>
-<p>Chapter 8's worked example is the same sequence for <code>notes-db</code>; swap in your names. Section 9 lists the real error messages for a busy port and a name that already exists.</p>
+<p>Lesson 8's worked example is the same sequence for <code>notes-db</code>; swap in your names. Section 9 lists the real error messages for a busy port and a name that already exists.</p>
 </div></details>
 </section>
 
 <section class="step" id="s8">
 <div class="num">Step 8</div>
 <h2>Your table, designed and queried from Python</h2>
-<div class="read"><strong>Read first:</strong> <a href="chapters/c09-sql-and-psycopg.html">Chapter 9: SQL and psycopg</a>. This is a design step: do the chapter's try-first task (your table) before reading its worked table.</div>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c09-sql-and-psycopg.html">Lesson 9: SQL and psycopg</a>. This is a design step: do the lesson's try-first task (your table) before reading its worked table.</div>
 <dl>
 <dt>Outcome</dt><dd>A file <code>schema.sql</code> that creates the table for raw messages (you decide the columns and constraints) and can be run twice without error, and a short Python script <code>try_db.py</code> that inserts one message with a parameterised query and reads it back.</dd>
 <dt>How you know it worked</dt><dd>
@@ -233,20 +237,20 @@ DATABASE_URL=postgresql://postgres:&lt;password&gt;@localhost:5432/expenses uv r
 <span class="exp"># prints the row you inserted, with an id and a timestamp the database set</span></pre></dd>
 </dl>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter 9, sections 2 and 11: decide what each column is for. The database should set the id and the received time itself. Raw text can be long, so choose the matching type. Values go into the query through placeholders, never by pasting text into the SQL string, and section 7 onward shows why.</p>
+<p>Lesson 9, sections 2 and 11: decide what each column is for. The database should set the id and the received time itself. Raw text can be long, so choose the matching type. Values go into the query through placeholders, never by pasting text into the SQL string, and section 7 onward shows why.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
 <p>Columns for: an id the database generates, the source, the raw text, and the received time with a default. Mark what must never be empty. In the script: connect from the environment variable, run one insert that returns the new row, print it, and let the connection block commit.</p>
 </div></details>
 <details class="rung"><summary>Rung 3 · pointer</summary><div>
-<p>Chapter 9's worked example shows the notes table and its script. Check your column types and constraints against section 11's primer, not against the notes table: yours holds different things.</p>
+<p>Lesson 9's worked example shows the notes table and its script. Check your column types and constraints against section 11's primer, not against the notes table: yours holds different things.</p>
 </div></details>
 </section>
 
 <section class="step" id="s9">
 <div class="num">Step 9</div>
 <h2>Replace the in-memory store with the database</h2>
-<div class="read"><strong>Read first:</strong> <a href="chapters/c10-database-in-fastapi.html">Chapter 10: using the database from FastAPI</a>, then do its faded task.</div>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c10-database-in-fastapi.html">Lesson 10: Database in FastAPI</a>, then do its faded task.</div>
 <dl>
 <dt>Outcome</dt><dd>Your <code>POST /messages</code> and <code>GET /messages/{id}</code> now read and write PostgreSQL. The connection comes from a dependency that opens it per request; the database URL comes from an environment variable, never from the code; restarting the server no longer loses messages.</dd>
 <dt>How you know it worked</dt><dd>
@@ -258,20 +262,20 @@ curl -s http://127.0.0.1:8000/messages/1
 <span class="exp"># start the server without DATABASE_URL set: it must fail loudly, not guess</span></pre></dd>
 </dl>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter 10, sections 1 and 2: read the setting with a lookup that fails when it is missing; write one function that opens a connection, hands it to the request and closes it afterwards; tell the endpoints to receive that connection as a dependency.</p>
+<p>Lesson 10, sections 1 and 2: read the setting with a lookup that fails when it is missing; write one function that opens a connection, hands it to the request and closes it afterwards; tell the endpoints to receive that connection as a dependency.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
 <p>New file <code>app/db.py</code> with the connection function. In <code>main.py</code>: each endpoint gets the connection through the dependency, runs one SQL statement with parameters, turns an empty result into the 404 you already wrote, and returns the row. Keep the model class from step 4 for validation.</p>
 </div></details>
 <details class="rung"><summary>Rung 3 · pointer</summary><div>
-<p>Chapter 10, section 3 shows exactly when the dependency's cleanup code runs, which decides when your data is committed (use the scope the chapter recommends). The worked example is the notes API; read it only after your attempt.</p>
+<p>Lesson 10, section 3 shows exactly when the dependency's cleanup code runs, which decides when your data is committed (use the scope the lesson recommends). The worked example is the notes API; read it only after your attempt.</p>
 </div></details>
 </section>
 
 <section class="step" id="s10">
 <div class="num">Step 10</div>
 <h2>Tests against a separate test database</h2>
-<div class="read"><strong>Read first:</strong> <a href="chapters/c11-testing-with-a-database.html">Chapter 11: testing with a database</a>, then do its faded task.</div>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c11-testing-with-a-database.html">Lesson 11: Testing with a database</a>, then do its faded task.</div>
 <dl>
 <dt>Outcome</dt><dd>Your step 6 tests run against <code>expenses_test</code>, never against <code>expenses</code>. The table is created from <code>schema.sql</code> and emptied between tests. The suite passes twice in a row.</dd>
 <dt>How you know it worked</dt><dd>
@@ -283,20 +287,20 @@ docker exec -it &lt;your-container&gt; psql -U postgres -d expenses -c "select c
 <span class="exp"># unchanged by the test runs</span></pre></dd>
 </dl>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter 11, sections 1 to 4: tests that write to your development database pollute it and make ids unpredictable. Point the app at the test database for the whole test run, create the table before tests, and empty it between them.</p>
+<p>Lesson 11, sections 1 to 4: tests that write to your development database pollute it and make ids unpredictable. Point the app at the test database for the whole test run, create the table before tests, and empty it between them.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
 <p>A <code>conftest.py</code> next to your tests holding the fixtures: one that makes sure the app uses the test URL, one that applies <code>schema.sql</code>, one that empties the table before each test. Your existing test functions should need little or no change.</p>
 </div></details>
 <details class="rung"><summary>Rung 3 · pointer</summary><div>
-<p>Chapter 11, section 3 shows the mechanism the course recommends and its trade-off, on the notes API.</p>
+<p>Lesson 11, section 3 shows the mechanism the course recommends and its trade-off, on the notes API.</p>
 </div></details>
 </section>
 
 <section class="step" id="s11">
 <div class="num">Step 11</div>
 <h2>Four related tables, created by a migration</h2>
-<div class="read"><strong>Read first:</strong> <a href="chapters/c12-tables-keys-and-migrations.html">Chapter 12: tables, keys and migrations</a>, then do its faded task.</div>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c12-tables-keys-and-migrations.html">Lesson 12: Tables and migrations</a>, then do its faded task.</div>
 <dl>
 <dt>Outcome</dt><dd>Alembic in your tracker, and migrations that give you tables for accounts, categories, raw messages and transactions. Each transaction points at its account, category and raw message with foreign keys; the amount is <code>NUMERIC</code>; the bank's reference number is unique; values that must exist are <code>NOT NULL</code>. Your tests build the test database from the migrations, and <code>schema.sql</code> is gone.</dd>
 <dt>How you know it worked</dt><dd>
@@ -308,20 +312,20 @@ uv run pytest
 In <code>psql</code>, insert the same reference number twice and see the second refused. Then run <code>alembic downgrade -1</code> and <code>upgrade head</code> once, on a database whose rows you can lose.</dd>
 </dl>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter 12, sections 1 and 2: draw the four tables and an arrow for every "belongs to" before writing SQL. Section 6: you already have one table from <code>schema.sql</code>, so decide whether its rows matter before the first upgrade.</p>
+<p>Lesson 12, sections 1 and 2: draw the four tables and an arrow for every "belongs to" before writing SQL. Section 6: you already have one table from <code>schema.sql</code>, so decide whether its rows matter before the first upgrade.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
 <p>A first migration that describes the table you already have, then one that adds the other three in the order their arrows allow (a table that is pointed at comes first) and whatever your messages table needs. Decide which columns may be empty: a transaction has no category until a rule gives it one.</p>
 </div></details>
 <details class="rung"><summary>Rung 3 · pointer</summary><div>
-<p>Chapter 12, section 5 sets Alembic up, section 6 has the two worked migrations and section 8 the new <code>conftest.py</code>. Keep its check that refuses to run against anything but the test database, changed to your test database's name: that fixture deletes every table.</p>
+<p>Lesson 12, section 5 sets Alembic up, section 6 has the two worked migrations and section 8 the new <code>conftest.py</code>. Keep its check that refuses to run against anything but the test database, changed to your test database's name: that fixture deletes every table.</p>
 </div></details>
 </section>
 
 <section class="step" id="s12">
 <div class="num">Step 12</div>
 <h2>Turn a raw message into a transaction</h2>
-<div class="read"><strong>Read first:</strong> <a href="chapters/c13-parsing-raw-text.html">Chapter 13: parsing raw text</a>, then do its faded task.</div>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c13-parsing-raw-text.html">Lesson 13: Parsing raw text</a>, then do its faded task.</div>
 <dl>
 <dt>Outcome</dt><dd>A function <code>parse_message(text)</code> in <code>app/parsing.py</code> that returns a typed record (amount as <code>Decimal</code>, direction, merchant, date, reference number) or a clear "not parsed" result, for at least two message formats. It touches no database and no web request. A table of at least eight test cases, including messages it must refuse. Invent messages with the same shape as real alerts; never commit a real one.</dd>
 <dt>How you know it worked</dt><dd>
@@ -331,20 +335,20 @@ uv run pytest tests/test_parsing.py
 The container must be running because your <code>conftest.py</code> fixtures apply to every test. Add a message you expect to fail, see how it fails, and decide whether the parser or the test is wrong.</dd>
 </dl>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter 13, sections 2 and 3: list what varies and what stays fixed in each message format. Fixed words anchor the pattern; named groups capture what varies.</p>
+<p>Lesson 13, sections 2 and 3: list what varies and what stays fixed in each message format. Fixed words anchor the pattern; named groups capture what varies.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
 <p>One compiled pattern per format, a list of them tried in order, and one function that converts the captured strings into real types. No match, or a value that cannot be converted, gives the "not parsed" result rather than an error.</p>
 </div></details>
 <details class="rung"><summary>Rung 3 · pointer</summary><div>
-<p>Chapter 13, section 6 is the parser for note lines and section 7 the table tests. Your formats, fields and record are your own.</p>
+<p>Lesson 13, section 6 is the parser for note lines and section 7 the table tests. Your formats, fields and record are your own.</p>
 </div></details>
 </section>
 
 <section class="step" id="s13">
 <div class="num">Step 13</div>
 <h2>Ingest endpoint with idempotent duplicate handling</h2>
-<div class="read"><strong>Read first:</strong> <a href="chapters/c14-ingest-and-duplicates.html">Chapter 14: ingest and duplicate handling</a> (step through the SVG diagram and draw the Copy Card from memory), then do its faded task.</div>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c14-ingest-and-duplicates.html">Lesson 14: Ingest and duplicates</a> (step through the SVG diagram and draw the Copy Card from memory), then do its faded task.</div>
 <dl>
 <dt>Outcome</dt><dd><code>POST /ingest</code> parses a raw bank alert using <code>parse_message</code> (step 12), inserts both the raw message and the parsed transaction inside one database transaction, uses PostgreSQL's <code>ON CONFLICT (ref_no) DO NOTHING RETURNING</code> to handle duplicates atomically, returns <code>201</code> on first insert (<code>duplicate: false</code>) and <code>200</code> with the existing ID on repeat (<code>duplicate: true</code>). Unparseable text returns <code>422</code>.</dd>
 <dt>How you know it worked</dt><dd>
@@ -353,20 +357,20 @@ The container must be running because your <code>conftest.py</code> fixtures app
 Then send the same curl payload twice against the running server and confirm <code>SELECT count(*) FROM transactions;</code> equals <code>1</code>.</dd>
 </dl>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter 14, sections 1 and 2: never check existence with <code>SELECT</code> before inserting — use <code>ON CONFLICT</code> so the database constraint is atomic.</p>
+<p>Lesson 14, sections 1 and 2: never check existence with <code>SELECT</code> before inserting — use <code>ON CONFLICT</code> so the database constraint is atomic.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
 <p>Parse first (return 422 if <code>None</code>). Open <code>with conn.transaction():</code>. Insert with <code>ON CONFLICT (...) DO NOTHING RETURNING id</code>. If <code>None</code>, fetch the existing row and return <code>200</code> with <code>duplicate: true</code>; else insert the child row and return <code>201</code>.</p>
 </div></details>
 <details class="rung"><summary>Rung 3 · pointer</summary><div>
-<p>Chapter 14, section 3 is the complete notes-API version (<code>POST /ingest</code> on <code>raw_clips</code> and <code>notes</code>).</p>
+<p>Lesson 14, section 3 is the complete notes-API version (<code>POST /ingest</code> on <code>raw_clips</code> and <code>notes</code>).</p>
 </div></details>
 </section>
 
 <section class="step" id="s14">
 <div class="num">Step 14</div>
 <h2>Rule-based categories, filtered list and monthly summary</h2>
-<div class="read"><strong>Read first:</strong> <a href="chapters/c15-categories-listing-and-summaries.html">Chapter 15: categories, listing and summaries</a> (with SVG stepper and Copy Card), then do its faded task.</div>
+<div class="read"><strong>Read first:</strong> <a href="chapters/c15-categories-listing-and-summaries.html">Lesson 15: Categories, listing and summaries</a> (with SVG stepper and Copy Card), then do its faded task.</div>
 <dl>
 <dt>Outcome</dt><dd>A pure <code>pick_category(merchant_or_text)</code> helper wired into ingest (no LLM yet), <code>GET /transactions</code> accepting optional <code>?category=</code> and <code>?month=YYYY-MM</code> filters using parameterised SQL only, and <code>GET /summary?month=YYYY-MM</code> returning per-category totals computed by PostgreSQL (<code>LEFT JOIN</code> + <code>COALESCE</code> + <code>GROUP BY</code> + <code>SUM</code>).</dd>
 <dt>How you know it worked</dt><dd>
@@ -375,20 +379,20 @@ Then send the same curl payload twice against the running server and confirm <co
 Verify that a transaction with no matching rule still shows up in the summary total under <code>uncategorised</code>.</dd>
 </dl>
 <details class="rung"><summary>Rung 1 · hint</summary><div>
-<p>Chapter 15, section 1: use <code>LEFT JOIN</code> so uncategorised rows never vanish from totals, and pass user filter values via <code>params</code> with <code>%s</code> placeholders.</p>
+<p>Lesson 15, section 1: use <code>LEFT JOIN</code> so uncategorised rows never vanish from totals, and pass user filter values via <code>params</code> with <code>%s</code> placeholders.</p>
 </div></details>
 <details class="rung"><summary>Rung 2 · design sketch</summary><div>
 <p>Pure keyword rules list → <code>clauses</code> and <code>params</code> lists for optional query params → one <code>GROUP BY 1</code> summary query using <code>COALESCE</code> and <code>SUM</code>.</p>
 </div></details>
 <details class="rung"><summary>Rung 3 · pointer</summary><div>
-<p>Chapter 15, sections 2 and 3 show the complete notes-API tagger, filtered listing and summary route.</p>
+<p>Lesson 15, sections 2 and 3 show the complete notes-API tagger, filtered listing and summary route.</p>
 </div></details>
 </section>
 
 <h2>End of week 1</h2>
 <ol>
 <li>Say aloud, for two minutes with no notes: <em>what happens, step by step, between running the curl command in step 4 and seeing the 201 response?</em> Stuck points are walls too; add them to <code>walls.md</code>.</li>
-<li>Give your teacher: <code>walls.md</code>, your <code>design.md</code> and the output of <code>uv run pytest</code>. Say which steps you finished. That decides the next chapters.</li>
+<li>Give your teacher: <code>walls.md</code>, your <code>design.md</code> and the output of <code>uv run pytest</code>. Say which steps you finished. That decides the next lessons.</li>
 </ol>
 <h2>End of week 2</h2>
 <ol>
@@ -402,7 +406,7 @@ Verify that a transaction with no matching rule still shows up in the summary to
 <li>Give your teacher your migration files, <code>app/parsing.py</code> with its tests, and <code>walls.md</code>.</li>
 </ol>
 
-<div class="box"><strong>What I checked.</strong> Every command in the chapters this guide points to was run on 19 Dec 2026; each chapter lists the versions and anything that could not be run. The step outcomes and checks here use only commands taught in those chapters. Chapters 12 and 13 were checked on 22 Dec 2026.</div>
-<p class="side">If anything here is unclear, ask your teacher in the terminal. Asking is part of the method, and what confused you goes into the next chapters.</p>
+<div class="box"><strong>What I checked.</strong> Every command in the lessons this guide points to was run on 19 Dec 2026; each lesson lists the versions and anything that could not be run. The step outcomes and checks here use only commands taught in those lessons. Lessons 12 and 13 were checked on 22 Dec 2026.</div>
+<p class="side">If anything here is unclear, ask your teacher in the terminal. Asking is part of the method, and what confused you goes into the next lessons.</p>
 <p><a href="../../weeks/week-01.html">Week 1 plan</a> · <a href="../../weeks/week-02.html">Week 2 plan</a> · <a href="../../weeks/week-03.html">Week 3 plan</a> · <a href="../../start.html">Dashboard</a> · <a href="../../NOTES.md">Teaching rules</a></p>
 </main><script src="../../assets/checklist.js"></script></body></html>

@@ -1,12 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Control Flow and Comprehensions</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">Python · Lesson 0007 · P4</div>
+<title>Python, Lesson 7: Control flow and comprehensions</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python, Lesson 7: Control flow and comprehensions</div>
 <h1>Python loops walk over values, and comprehensions build a collection in one expression</h1>
-<p class="lede">You have seen <code>for x in xs:</code> and a stray list comprehension in <a href="0005-python-toolkit.html">0005</a>, and truthiness in <a href="0006-core-types.html">0006</a>. This lesson covers the rest of Python's control flow: branches, <code>match</code>, loops and their odd <code>else</code> clause, then comprehensions and generator expressions. Each section ends with the part most likely to surprise you. The last two sections explain how comprehensions run, and why they read like set-builder notation from your maths track.</p>
+<p class="lede">You have seen <code>for x in xs:</code> and a stray list comprehension in <a href="0005-python-toolkit.html">Lesson 5</a>, and truthiness in <a href="0006-core-types.html">Lesson 6</a>. This lesson covers the rest of Python's control flow: branches, <code>match</code>, loops and their odd <code>else</code> clause, then comprehensions and generator expressions. Each section ends with the part most likely to surprise you. The last two sections explain how comprehensions run, and why they read like set-builder notation from your maths track.</p>
 <div class="box win"><strong>Your win:</strong> you can filter, group, batch and dedupe a list of retrieval hits or tool calls with a comprehension, choose a generator when the data should stream, and predict where a loop variable is still visible afterwards.</div>
 
 <h2>1 · Branches: <code>if</code>/<code>elif</code>/<code>else</code> and the conditional expression</h2>
-<p>An <code>if</code> statement has the shape <code>if</code> … <code>elif</code> … <code>else</code>. <code>elif</code> is short for "else if". Python tests each condition in order and runs the first block whose condition is true. The colon ends the condition, and the indented lines below it form the block. The condition goes through the <a href="../reference/glossary.html#truthiness">truthiness</a> rules from <a href="0006-core-types.html">0006</a>, so <code>if hits:</code> means "if the list is non-empty".</p>
+<p>An <code>if</code> statement has the shape <code>if</code> … <code>elif</code> … <code>else</code>. <code>elif</code> is short for "else if". Python tests each condition in order and runs the first block whose condition is true. The colon ends the condition, and the indented lines below it form the block. The condition goes through the <a href="../reference/glossary.html#truthiness">truthiness</a> rules from <a href="0006-core-types.html">Lesson 6</a>, so <code>if hits:</code> means "if the list is non-empty".</p>
 <p>The expression form is <code>a if cond else b</code>. It gives <code>a</code> when <code>cond</code> is true and <code>b</code> otherwise, so you can pick a value in one line: <code>label = "pass" if score &gt; 0.5 else "fail"</code>. The usual value comes first, so it reads like English. You can chain it, but past two levels an <code>if</code> statement is easier to read.</p>
 <p>The boolean operators are words: <code>and</code>, <code>or</code>, <code>not</code>. <code>and</code> and <code>or</code> short-circuit: they stop as soon as the answer is known. They also return one of their operands, which is not always <code>True</code> or <code>False</code>. The reference says they <em>"return the last evaluated argument"</em>. <a href="https://docs.python.org/3/reference/expressions.html#boolean-operations">[reference: boolean operations]</a> <code>not</code> always returns a <code>bool</code>. So <code>x or default</code> gives <code>default</code> whenever <code>x</code> is falsy. That covers <code>None</code>, and also <code>0</code> and <code>""</code>. When those are valid values, write <code>x if x is not None else default</code>.</p>
 <p>Comparisons chain: <code>0 &lt;= score &lt;= 1</code> means <code>0 &lt;= score and score &lt;= 1</code>, with <code>score</code> evaluated once. It reads the same way you write a range in maths.</p>
@@ -48,7 +48,7 @@ match reason:
 <p class="side">If another <code>case</code> followed <code>case STOP:</code>, Python would refuse to compile it, because a capture pattern makes every later case unreachable. With a single case there is no error, so the bug runs silently.</p>
 
 <h2>3 · <code>for</code> walks an iterable, never an index</h2>
-<p>A Python <code>for</code> loop takes the items of a collection one at a time. It never counts positions for you. The reference says the <code>for</code> statement <em>"is used to iterate over the elements of a sequence (such as a string, tuple or list) or other iterable object"</em>. <a href="https://docs.python.org/3/reference/compound_stmts.html#the-for-statement">[reference: for]</a> Looping over a dict gives its keys; use <code>d.items()</code> for key and value pairs. Lesson P7 covers what "iterable" means under the hood.</p>
+<p>A Python <code>for</code> loop takes the items of a collection one at a time. It never counts positions for you. The reference says the <code>for</code> statement <em>"is used to iterate over the elements of a sequence (such as a string, tuple or list) or other iterable object"</em>. <a href="https://docs.python.org/3/reference/compound_stmts.html#the-for-statement">[reference: for]</a> Looping over a dict gives its keys; use <code>d.items()</code> for key and value pairs. A later lesson covers what "iterable" means under the hood.</p>
 <p>Built-ins handle the jobs an index usually does:</p>
 <table>
 <tr><th>You want</th><th>Python</th><th>Small example: what the loop sees</th></tr>
@@ -60,7 +60,7 @@ match reason:
 </table>
 <p><code>range</code> doesn't build a list. It is a small object that computes each number on demand, so <code>range(10**9)</code> costs almost no memory. <code>for i in range(len(xs)):</code> works, but it is longer and easier to get wrong. Use <code>enumerate</code> when you need the position.</p>
 <p><code>zip</code> stops at the shortest input without a word. If your ids and embedding vectors get out of step, the extras vanish. Pass <code>strict=True</code> (3.10+) and a length mismatch raises <code>ValueError: zip() argument 2 is shorter than argument 1</code>. <a href="https://docs.python.org/3/library/functions.html#zip">[functions: zip]</a></p>
-<p>This part surprises people: a <code>for</code> or <code>if</code> doesn't create a new scope, so the loop variable is still there after the loop, holding the last item. <em>"Names in the target list are not deleted when the loop is finished."</em> <a href="https://docs.python.org/3/reference/compound_stmts.html#the-for-statement">[reference: for]</a> Lesson P6 covers scope in full.</p>
+<p>This part surprises people: a <code>for</code> or <code>if</code> doesn't create a new scope, so the loop variable is still there after the loop, holding the last item. <em>"Names in the target list are not deleted when the loop is finished."</em> <a href="https://docs.python.org/3/reference/compound_stmts.html#the-for-statement">[reference: for]</a> Lesson 9 covers scope in full.</p>
 <div class="py box" data-py data-predict><textarea>chunks = ["intro", "setup", "usage"]
 scores = [0.91, 0.40, 0.77]
 for i, c in enumerate(chunks, start=1):
@@ -105,7 +105,7 @@ out = []
 while (piece := next(stream)):
     out.append(piece)
 print("".join(out), piece == "")</textarea></div>
-<p class="side"><code>iter()</code> and <code>next()</code> step through any iterable by hand; P7 covers them. Use <code>:=</code> sparingly, where it removes a repeated call. A bare <code>x := 1</code> as a statement is a syntax error on purpose. <a href="https://peps.python.org/pep-0572/">[PEP 572]</a></p>
+<p class="side"><code>iter()</code> and <code>next()</code> step through any iterable by hand; a later lesson covers them. Use <code>:=</code> sparingly, where it removes a repeated call. A bare <code>x := 1</code> as a statement is a syntax error on purpose. <a href="https://peps.python.org/pep-0572/">[PEP 572]</a></p>
 
 <h2>5 · Comprehensions: list, dict and set in one expression</h2>
 <p>A comprehension builds a new collection from an iterable: <code>[expr for x in xs if cond]</code>. It keeps the items where <code>cond</code> is true, works out <code>expr</code> for each one, and collects the results, all in one pass. Change the brackets to change the result: <code>[…]</code> gives a list, <code>{k: v for …}</code> a dict, <code>{…}</code> a set. <a href="https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions">[tutorial: list comprehensions]</a></p>
@@ -137,7 +137,7 @@ print(len(unique), [name for name, args in unique])</textarea></div>
 size = 3
 batches = [texts[i:i + size] for i in range(len(texts))]
 print(batches)</textarea></div>
-<p><strong>When a comprehension hurts.</strong> Google's style guide allows comprehensions but says <em>"multiple for clauses or filter expressions are not permitted. Optimize for readability, not conciseness."</em> <a href="https://google.github.io/styleguide/pyguide.html#27-comprehensions--generator-expressions">[Google Python style guide]</a> Use a plain loop when you need more than one <code>for</code> plus a filter, when the body has side effects (<code>[print(x) for x in xs]</code> builds a list of <code>None</code>s for nothing), or when you need <code>try</code>/<code>except</code> per item. Watch the cost too: <code>[c for c in chunks if c in seen_list]</code> is O(n·m), because <code>in</code> on a list scans it (<a href="0004-python-cost-model.html">0004</a>). Make <code>seen</code> a set and it's O(n).</p>
+<p><strong>When a comprehension hurts.</strong> Google's style guide allows comprehensions but says <em>"multiple for clauses or filter expressions are not permitted. Optimize for readability, not conciseness."</em> <a href="https://google.github.io/styleguide/pyguide.html#27-comprehensions--generator-expressions">[Google Python style guide]</a> Use a plain loop when you need more than one <code>for</code> plus a filter, when the body has side effects (<code>[print(x) for x in xs]</code> builds a list of <code>None</code>s for nothing), or when you need <code>try</code>/<code>except</code> per item. Watch the cost too: <code>[c for c in chunks if c in seen_list]</code> is O(n·m), because <code>in</code> on a list scans it (<a href="0004-python-cost-model.html">Lesson 4</a>). Make <code>seen</code> a set and it's O(n).</p>
 
 <h2>6 · How comprehensions run: their own scope, and lazy generators</h2>
 <p><strong>Own scope.</strong> A comprehension's loop variable doesn't leak, unlike the <code>for</code> loop in section 3. The reference says <em>"the comprehension is executed in a separate implicitly nested scope. This ensures that names assigned to in the target list don't 'leak' into the enclosing scope."</em> <a href="https://docs.python.org/3/reference/expressions.html#displays-for-lists-sets-and-dictionaries">[reference: displays]</a> Before 3.12, CPython ran each comprehension as a hidden function call. Python 3.12 inlined them for speed (PEP 709) and kept the behaviour: <em>"Comprehension iteration variables remain isolated and don't overwrite a variable of the same name in the outer scope, nor are they visible after the comprehension."</em> <a href="https://docs.python.org/3/whatsnew/3.12.html#pep-709-comprehension-inlining">[What's New 3.12]</a></p>
@@ -185,7 +185,7 @@ results = [{"pass": True}, {"pass": False}, {"pass": True}, {"pass": True}]
 print(sum(r["pass"] for r in results) / len(results), all(r["pass"] for r in results))</textarea></div>
 <p class="side">The habit to build: when you write a loop that accumulates, ask which notation it is. Collecting is set-builder, adding up is Σ, "is there one" is ∃, "do all" is ∀. If you can write the maths, the comprehension is one line.</p>
 
-<p class="side"><strong>Covered later:</strong> how <code>for</code> calls <code>iter()</code> and <code>next()</code>, and generator functions with <code>yield</code> for streaming LLM output (P7). Scope rules, closures and <code>nonlocal</code> (P6). Class patterns on your own classes and dataclasses in <code>match</code> (P9). <code>itertools</code> (<code>batched</code>, <code>chain</code>, <code>islice</code>) and <code>try</code>/<code>except</code> inside loops.</p>
+<p class="side"><strong>Covered later:</strong> how <code>for</code> calls <code>iter()</code> and <code>next()</code>, and generator functions with <code>yield</code> for streaming LLM output (a later lesson). Scope rules, closures and <code>nonlocal</code> (Lesson 9). Class patterns on your own classes and dataclasses in <code>match</code> (Lesson 10). <code>itertools</code> (<code>batched</code>, <code>chain</code>, <code>islice</code>) and <code>try</code>/<code>except</code> inside loops.</p>
 
 <h2>8 · Retrieval practice</h2>
 <div class="q" data-answer="1"><p>1. When does the <code>else</code> block of a <code>for</code> loop run?</p>
@@ -230,7 +230,7 @@ print(sum(r["pass"] for r in results) / len(results), all(r["pass"] for r in res
 <label>The generator stops calling judge at the first true</label>
 <div class="why">The list comprehension calls <code>judge</code> on every chunk before <code>any</code> starts. <code>any</code> itself short-circuits in both cases, but only the generator stops the work.</div></div>
 
-<h2>Spaced review · from 0002 and 0004</h2>
+<h2>Spaced review · from Lessons 2 and 4</h2>
 <div class="q" data-answer="0"><p>You want three empty batches. Why is <code>[[] for _ in range(3)]</code> right and <code>[[]] * 3</code> wrong?</p>
 <label>* repeats references to one list object</label>
 <label>* makes three tuples instead of three lists</label>
@@ -250,5 +250,5 @@ print(sum(r["pass"] for r in results) / len(results), all(r["pass"] for r in res
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> the tutorial's <a href="https://docs.python.org/3/tutorial/controlflow.html">More Control Flow Tools</a> (from <code>if</code> through <code>match</code>) and <a href="https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions">List Comprehensions</a> (5.1.3–5.1.4, nested comprehensions). Then <a href="https://peps.python.org/pep-0636/">PEP 636</a>, the <code>match</code> tutorial, which builds a small command parser step by step.</div>
 <p class="side">Questions, such as "why does Python put <code>else</code> on loops at all?" or "when should a pipeline be generators end to end?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0006-core-types.html">← 0006 Core types</a><a href="../reference/glossary.html">Glossary</a><a href="0008-functions.html">0008 Functions →</a></nav>
+<nav class="foot"><a href="0006-core-types.html">← Python, Lesson 6: Core types</a><a href="../reference/glossary.html">Glossary</a><a href="0008-functions.html">Python, Lesson 8: Functions →</a></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

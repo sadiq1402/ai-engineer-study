@@ -1,12 +1,34 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter P4: retries, timeouts and repair</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 1 · Chapter 4 · Before step 6</div>
+<title>Project 1, Lesson 4: Retries, timeouts and repair</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 1, Lesson 4: Retries, timeouts and repair · Before step 6</div>
 <h1>Retries, timeouts and repair</h1>
-<p class="lede">The analyser of <a href="p03-structured-output-and-validation.html">chapter 3</a> gives up at the first problem. Some problems go away if you try again—especially on a shared free trial endpoint like NVIDIA Build. Others never will, and trying again only wastes time. This chapter teaches which is which, what the <code>openai</code> SDK already does for you, how to repair a bad reply, and how to stop after a fixed number of tries with a named failure. Then do <a href="../guide.html#q6">step 6</a>.</p>
+<div class="box goal"><strong>Project 1 goal: Call analyser</strong>
+<p><strong>Goes in:</strong> a conversation between a caller and an assistant.</p>
+<p><strong>Comes out:</strong> checked data: what the caller wanted, what the assistant did, how it ended, what went wrong.</p>
+<p><strong>This lesson gives you:</strong> an analyser that survives bad calls and fails with a clear name.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Which failures are worth another try</h3>
+<ul><li>Retry only if the same request could succeed a moment later.</li><li>SDK retries: 429, 500 and above, connection errors, timeouts.</li><li>Never retry 400, 401, 404 or a refusal.</li><li>Cut off: bigger limit. Wrong shape: tell the model why.</li></ul>
+<h3>2. What the SDK already retries</h3>
+<ul><li>By default the SDK makes 3 tries (2 are retries).</li><li><code>max_retries=0</code> turns retries off.</li><li>Do not stack loops: 3 × 3 = 9 requests.</li><li>SDK retries network trouble; your loop retries bad replies.</li></ul>
+<h3>3. Timeouts</h3>
+<ul><li>Timeout: how long you wait before giving up.</li><li>The default read timeout is 600 seconds; set <code>timeout=30.0</code>.</li><li>Worst case: your 2 attempts × 3 tries × 30 seconds.</li></ul>
+<h3>4. Backoff and jitter</h3>
+<ul><li>Backoff: double the pause after each failure.</li><li>The pause goes 0.5, 1, 2 seconds, at most 8.</li><li>Jitter: small random change, so clients do not retry together.</li></ul>
+<h3>5. Bad replies: repair, raise the limit, or stop</h3>
+<ul><li>Repair: add the bad reply and the error, ask again.</li><li>Cut off: send the same messages with bigger <code>max_tokens</code>.</li><li>Always set a hard cap: <code>MAX_ATTEMPTS = 2</code>.</li></ul>
+<h3>6. A named failure</h3>
+<ul><li><code>AnalysisError</code> keeps the failure kind and the attempt count.</li><li>Python runs the first <code>except</code> line that matches.</li><li>So put <code>APITimeoutError</code> before <code>APIConnectionError</code>.</li><li>400, 401, 404 are not caught, so the program stops.</li></ul>
+<h3>8. Proving it with fakes</h3>
+<ul><li>A fake client returns replies or errors you chose.</li><li>Tests need no API key and no network.</li><li><code>MockTransport</code> fakes only the network, so real SDK retries run.</li></ul>
+</section>
+<p class="lede">The analyser of <a href="p03-structured-output-and-validation.html">Lesson 3</a> gives up at the first problem. Some problems go away if you try again—especially on a shared free trial endpoint like NVIDIA Build. Others never will, and trying again only wastes time. This lesson teaches which is which, what the <code>openai</code> SDK already does for you, how to repair a bad reply, and how to stop after a fixed number of tries with a named failure. Then do <a href="../guide.html#q6">step 6</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> an <code>analyse</code> that survives a slow, rate-limited or invalid reply, gives up after a capped number of attempts with a named failure, and tests that prove it without a key or a network. About 60 minutes of reading, then your build.</div>
 
-<div class="box"><strong>Checked 27 Dec 2026.</strong> Python 3.12.16, uv 0.13.9, <code>openai</code> 3.76.1, <code>pydantic</code> 2.14.4, <code>pytest</code> 9.2.0, <code>httpx2</code> 2.18.2. Every listing and test ran (12 passed in 1.58 s across P4 and P5 tests). Retry and timeout defaults were read directly from the installed SDK's source (<code>_constants.py</code> and <code>_base_client.py</code>). <strong>I had no <code>NVIDIA_API_KEY</code> and never called the live API.</strong> The tests use fake objects or <code>httpx2.MockTransport</code>. The in-browser cell was run with ordinary Python.</div>
+<div class="box"><strong>Checked 27 Dec 2026.</strong> Python 3.12.16, uv 0.13.9, <code>openai</code> 3.76.1, <code>pydantic</code> 2.14.4, <code>pytest</code> 9.2.0, <code>httpx2</code> 2.18.2. Every listing and test ran (12 passed in 1.58 s across Lesson 4 and Lesson 5 tests). Retry and timeout defaults were read directly from the installed SDK's source (<code>_constants.py</code> and <code>_base_client.py</code>). <strong>I had no <code>NVIDIA_API_KEY</code> and never called the live API.</strong> The tests use fake objects or <code>httpx2.MockTransport</code>. The in-browser cell was run with ordinary Python.</div>
 
 <h2>1 · Which failures are worth another try</h2>
 <p>A failure is worth retrying when <strong>the same request could succeed a moment later</strong>. A <strong>retry</strong> is sending it again.</p>
@@ -68,7 +90,7 @@ for retry_number in range(6):
 <p><strong>Order of <code>except</code> lines matters:</strong> <code>openai.APITimeoutError</code> is a subclass of <code>openai.APIConnectionError</code>, so Python picks the first matching branch. Errors such as 400, 401 and 404 are deliberately not caught—they fail for every ticket, so the program should stop and show you.</p>
 
 <h2>7 · Worked example: the whole analyser</h2>
-<p>Notice one upgrade from chapter 3: instead of creating <code>openai.OpenAI(...)</code> when the file is imported, we put it in <code>make_client()</code> and call it only when <code>client is None</code>. That lets <code>pytest</code> import <code>analyser</code> safely even when no <code>NVIDIA_API_KEY</code> is set in the environment.</p>
+<p>Notice one upgrade from Lesson 3: instead of creating <code>openai.OpenAI(...)</code> when the file is imported, we put it in <code>make_client()</code> and call it only when <code>client is None</code>. That lets <code>pytest</code> import <code>analyser</code> safely even when no <code>NVIDIA_API_KEY</code> is set in the environment.</p>
 <pre class="cmd">import os
 from typing import Literal
 
@@ -408,7 +430,7 @@ def test_always_cut_off_stops_at_the_cap():
 <label>To avoid paying twice</label>
 <div class="why">Programs that failed together would otherwise return together. A random part in each pause spreads them out.</div></div>
 
-<div class="q" data-answer="2"><p>5. (Chapter 3) A repaired reply passes validation. What do you now know?</p>
+<div class="q" data-answer="2"><p>5. (Lesson 3) A repaired reply passes validation. What do you now know?</p>
 <label>The category is correct</label>
 <label>No tokens were used</label>
 <label>It fits the schema</label>
@@ -417,6 +439,6 @@ def test_always_cut_off_stops_at_the_cap():
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>The <a href="https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317">NVIDIA NIM FAQ</a> explains rate limits and latency on the free trial endpoints. Neither is required.</p>
-<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which chapters get a second look.</p>
-<nav class="foot"><a href="p03-structured-output-and-validation.html">← Chapter P3: structured output and validation</a><a href="../guide.html#q6">Project 1 guide, step 6</a><a href="p05-prompt-versions-and-call-logging.html">Chapter P5: prompt versions and call logging →</a></nav>
+<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which lessons get a second look.</p>
+<nav class="foot"><a href="p03-structured-output-and-validation.html">← Project 1, Lesson 3: Structured output</a><a href="../guide.html#q6">Project 1 guide, step 6</a><a href="p05-prompt-versions-and-call-logging.html">Project 1, Lesson 5: Prompt versions and logging →</a></nav>
 </main><script src="../../../assets/pyrunner.js"></script><script src="../../../assets/quiz.js"></script></body></html>

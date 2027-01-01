@@ -1,14 +1,28 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter E3: building and calibrating an LLM judge</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"><link rel="stylesheet" href="../../../assets/visuals.css"></head><body><main>
-<div class="kicker">Project 2 · Chapter E3 · Before step 3</div>
+<title>Project 2, Lesson 3: LLM as a judge</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"><link rel="stylesheet" href="../../../assets/visuals.css"></head><body><main>
+<div class="kicker">Project 2, Lesson 3: LLM as a judge · Before step 3</div>
 <h1>Build and calibrate a binary LLM judge</h1>
-<p class="lede">Code checks (<a href="e02-checks-and-the-golden-set.html">chapter E2</a>) catch exact rules — tool names, IDs, latency. They cannot tell whether an answer actually resolved a customer's question or stayed grounded in the tool output. For semantic failures you use a second model as a <strong>judge</strong> — but an uncalibrated judge is just guesswork with extra latency. This chapter teaches how to build a binary <code>pass</code>/<code>fail</code> judge on NVIDIA Build's free API (<code>openai</code> 3.76.1) and measure how well it agrees with <em>your</em> human labels using <strong>TPR</strong> and <strong>TNR</strong>. Example domain: the shop's order-lookup assistant. Then build <a href="../guide.html#h3">Project 2 step 3</a>.</p>
+<div class="box goal"><strong>Project 2 goal: Eval harness</strong>
+<p><strong>Goes in:</strong> saved conversations from the assistant.</p>
+<p><strong>Comes out:</strong> which ones failed, and whether a change made the assistant worse.</p>
+<p><strong>This lesson gives you:</strong> an AI judge for meaning, checked against your own labels.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. The judge calibration loop</h3>
+<ul><li>Judge: a stronger second model; critique first, then pass/fail.</li><li>First label by hand: pass or fail, with the reason.</li><li>One judge checks only one kind of failure.</li><li>Tune on dev, freeze the prompt, run test once.</li></ul>
+<h3>2. Confusion matrix and train, dev, test splits</h3>
+<ul><li>Positive means fail: TP caught, FN missed, FP false alarm.</li><li><code>TPR = TP / (TP + FN)</code>: share of real failures caught.</li><li><code>TNR = TN / (TN + FP)</code>: share of good traces passed.</li><li>Train 10–20% (prompt examples); dev and test 40–45% each.</li></ul>
+<h3>3. Why raw agreement lies</h3>
+<ul><li>Raw agreement: how often judge and human give the same label.</li><li>If 5% fail, always saying <code>pass</code> still scores 95%.</li><li>That judge has TPR 0: it catches no failures.</li><li>Always report TPR and TNR separately.</li></ul>
+</section>
+<p class="lede">Code checks (<a href="e02-checks-and-the-golden-set.html">Lesson 2</a>) catch exact rules — tool names, IDs, latency. They cannot tell whether an answer actually resolved a customer's question or stayed grounded in the tool output. For semantic failures you use a second model as a <strong>judge</strong> — but an uncalibrated judge is just guesswork with extra latency. This lesson teaches how to build a binary <code>pass</code>/<code>fail</code> judge on NVIDIA Build's free API (<code>openai</code> 3.76.1) and measure how well it agrees with <em>your</em> human labels using <strong>TPR</strong> and <strong>TNR</strong>. Example domain: the shop's order-lookup assistant. Then build <a href="../guide.html#h3">Project 2 step 3</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> a strict binary judge prompt (with critique-before-label output), a clean train/dev/test split of your human labels, and a script printing the confusion matrix, TPR, TNR, and why raw agreement lies. About 60 minutes reading, then your build.</div>
 
 <div class="box"><strong>Checked 27 Dec 2026.</strong> Python 3.12.16, <code>openai</code> 3.76.1, <code>pydantic</code> 2.14.4, <code>pytest</code> 9.2.0. Judge module and metrics tested with <code>uv run pytest -q test_judge_demo.py</code> (2 passed in 1.04 s) using a fake client. Calibration workflow grounded in Hamel Husain's <a href="https://hamel.dev/blog/posts/llm-judge/">LLM-as-a-Judge guide</a> (modified Sep 2026). <strong>I had no <code>NVIDIA_API_KEY</code> and did not call the live API.</strong></div>
 
-<h2>1 · The Critique Shadowing loop (step through it)</h2>
+<h2>1 · The judge calibration loop</h2>
 <p>Before touching ML metrics, build one clear visual model of the whole loop. Notice we keep <strong>binary <code>pass</code>/<code>fail</code> + written critique</strong> for <em>one</em> specific failure mode — never a vague 1–5 rating scale [<a href="https://hamel.dev/blog/posts/llm-judge/">Husain guide</a>].</p>
 
 <div class="flow-stepper" aria-label="LLM judge calibration loop">
@@ -76,7 +90,7 @@
   </div>
 </div>
 
-<h2>2 · Confusion matrix and Train/Dev/Test (everything you need here)</h2>
+<h2>2 · Confusion matrix and train, dev, test splits</h2>
 <p>You do not need to leave this page to understand how a binary judge is scored. Treat the judge like a smoke alarm where <strong>positive = <code>"fail"</code></strong> (the real bug you want the alarm to catch):</p>
 <table>
 <tr><th></th><th>Judge says <code>fail</code> (alarm rings)</th><th>Judge says <code>pass</code> (silent)</th></tr>
@@ -234,7 +248,7 @@ pass:      FP            TN        → TNR = TN / (TN + FP)</pre>
 <label>Schemas reject strings placed last</label>
 <div class="why">Generating step-by-step reasoning first grounds the binary decision in evidence from the trace before the model picks <code>pass</code> or <code>fail</code>.</div></div>
 
-<div class="q" data-answer="2"><p>5. (Chapter E2) When should you write a code check instead of an LLM judge?</p>
+<div class="q" data-answer="2"><p>5. (Lesson 2) When should you write a code check instead of an LLM judge?</p>
 <label>When answers sound slightly warmer</label>
 <label>When human experts disagree often</label>
 <label>When objective rules decide pass</label>
@@ -242,7 +256,7 @@ pass:      FP            TN        → TNR = TN / (TN + FP)</pre>
 <div class="why">Use cheap, deterministic code checks whenever an objective rule decides pass or fail; reserve LLM judges for semantic criteria.</div></div>
 
 <h2>Go deeper (optional)</h2>
-<p>Hamel Husain's <a href="https://hamel.dev/blog/posts/llm-judge/">Using LLM-as-a-Judge For Evaluation</a> (primary source for this chapter) and <a href="https://mlu-explain.github.io/precision-recall/">MLU-Explain: Precision &amp; Recall</a>.</p>
+<p>Hamel Husain's <a href="https://hamel.dev/blog/posts/llm-judge/">Using LLM-as-a-Judge For Evaluation</a> (primary source for this lesson) and <a href="https://mlu-explain.github.io/precision-recall/">MLU-Explain: Precision &amp; Recall</a>.</p>
 <p class="side">Anything unclear? Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="e02-checks-and-the-golden-set.html">← Chapter E2: checks &amp; golden set</a><a href="../guide.html#h3">Project 2 guide, step 3 →</a></nav>
+<nav class="foot"><a href="e02-checks-and-the-golden-set.html">← Project 2, Lesson 2: Checks and the golden set</a><a href="../guide.html#h3">Project 2 guide, step 3 →</a></nav>
 </main><script src="../../../assets/stepper.js"></script><script src="../../../assets/quiz.js"></script></body></html>

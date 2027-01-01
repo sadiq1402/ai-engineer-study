@@ -1,7 +1,20 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>What an LLM Is</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
-<div class="kicker">Lesson 0001 · Module 1.1</div>
+<title>LLM Foundations, Lesson 1: What an LLM is</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">LLM Foundations, Lesson 1: What an LLM is</div>
 <h1>An LLM is a loop around one guess</h1>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> name which part of the model's loop causes an odd behaviour.</p>
+<p><strong>Why it matters:</strong> As an AI engineer, you will have to debug these behaviours.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. The loop: predict → choose → append → repeat</h3>
+<ul><li>A token is a chunk of text, about ¾ of a word.</li><li>The model gives a probability for every possible next token.</li><li>Loop: predict, choose one token, add it, repeat.</li><li>Temperature changes only the choose step. Low means less random.</li></ul>
+<h3>2. What an LLM is not</h3>
+<ul><li>Not a database: it can state false facts fluently (hallucination).</li><li>Not a search engine: its knowledge stops at the training cutoff.</li><li>Not deterministic: the same prompt can give different answers.</li><li>For fresh or private data, put it in the prompt.</li></ul>
+<h3>3. Why one model does many tasks</h3>
+<ul><li>Pretraining has one goal: predict the next token.</li><li>To predict well, it must learn grammar, facts, translation, code.</li><li>Skill comes from data, compute, model size and training stages.</li><li>Post-training turns a text continuer (base model) into an assistant.</li></ul>
+</section>
 <p class="lede">Your AI tutor seems to explain, reason and recall facts. Underneath, it does one thing over and over: it guesses the next token. If you understand that loop, you can explain most odd LLM behaviour you will debug as an AI engineer.</p>
 
 <div class="box win"><strong>Your win for this lesson:</strong> given any LLM behaviour (a hallucination, two different answers to the same prompt, a model translating text it was never "programmed" to translate), you can name which part of the loop causes it.</div>
@@ -72,7 +85,7 @@ while True:
 <label>Temperature controls which task it performs</label>
 <div class="why">Summaries appear throughout internet text ("TL;DR: …"). Predicting them accurately forces the model to learn how to summarize.</div></div>
 
-<div class="q" data-answer="2"><p>5. You want the bot to answer questions about this term's new syllabus. What does lesson 0001 suggest?</p>
+<div class="q" data-answer="2"><p>5. You want the bot to answer questions about this term's new syllabus. What does Lesson 1 suggest?</p>
 <label>Raise the temperature for more creativity</label>
 <label>Ask the model to search its own memory</label>
 <label>Put the syllabus text into the context window</label>
@@ -83,5 +96,5 @@ while True:
 <div class="box"><strong>Primary source:</strong> Andrej Karpathy, <a href="https://www.youtube.com/watch?v=zjkBMFhNj_g"><em>Intro to Large Language Models</em></a> (first 20 minutes cover this whole lesson). For a visual 8-minute version, watch <a href="https://www.youtube.com/watch?v=LPZh9BOjkQs">3Blue1Brown</a>.</div>
 <p class="side">Something unclear, or want to push on an edge case (for example, "if it only predicts tokens, how does it do math?")? Ask your teacher, the agent in your terminal. Asking questions is part of the lesson.</p>
 
-<nav class="foot"><a href="../reference/glossary.html">Glossary →</a><a href="0002-tokenization.html">Next: 0002 Tokenization →</a></nav>
+<nav class="foot"><a href="../reference/glossary.html">Glossary →</a><a href="0002-tokenization.html">Next: LLM Foundations, Lesson 2: Tokenization →</a></nav>
 </main><script src="../assets/nexttoken.js"></script><script src="../assets/quiz.js"></script></body></html>

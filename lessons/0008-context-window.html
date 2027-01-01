@@ -1,8 +1,21 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>The context window</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
-<div class="kicker">Lesson 0008 · Module 1.8</div>
+<title>LLM Foundations, Lesson 8: Context window</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">LLM Foundations, Lesson 8: Context window</div>
 <h1>The context window is the model's whole world for one request</h1>
-<p class="lede">In <a href="0001-what-an-llm-is.html">0001</a> the model predicted the next token from "everything so far". In <a href="0002-tokenization.html">0002</a> you saw that everything is counted in tokens, and in <a href="0007-reasoning-models.html">0007</a> that thinking tokens add up fast. This lesson covers the box that all of it has to fit into.</p>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> list what fills the context window and say what breaks first.</p>
+<p><strong>Why it matters:</strong> The model only remembers what you put back into the window.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. What occupies the window</h3>
+<ul><li>Context window: maximum tokens in one request, answer included.</li><li>Inside: system prompt, history, documents, tool outputs.</li><li>Reserve room for the answer with <code>max_tokens</code>.</li><li>Your app resends history every time, so it grows.</li></ul>
+<h3>3. Context vs knowledge vs memory</h3>
+<ul><li>Model knowledge is in the weights, frozen at the cutoff.</li><li>Context is this request's tokens, gone after it.</li><li>Long-term memory is your database, outside the model.</li><li>Memory works by putting stored facts back into context.</li></ul>
+<h3>4. Three ways long context fails</h3>
+<ul><li>Truncation: too long, so rejected or old turns dropped.</li><li>Lost in the middle: the start and end are used best.</li><li>Context dilution: more tokens can make answers worse.</li></ul>
+</section>
+<p class="lede">In <a href="0001-what-an-llm-is.html">Lesson 1</a> the model predicted the next token from "everything so far". In <a href="0002-tokenization.html">Lesson 2</a> you saw that everything is counted in tokens, and in <a href="0007-reasoning-models.html">Lesson 7</a> that thinking tokens add up fast. This lesson covers the box that all of it has to fit into.</p>
 <div class="box win"><strong>Your win:</strong> given a tutor request (system prompt, history, retrieved chapters, tool results), sketch its token budget and say what breaks first when it grows.</div>
 
 <h2>1 · What occupies the window</h2>
@@ -18,7 +31,7 @@
 <h2>2 · Fill it yourself</h2>
 <p>A toy 32k window (real ones are much bigger; check current docs for your model). Push the sliders until it overflows, then switch the overflow policy. Before you do, <em>guess</em> which part runs out first in a 60-turn Hindi chat.</p>
 <div class="cb box" data-cb data-window="32000"></div>
-<p class="side">Hindi turns cost more tokens than English ones (0002), so the same chat overflows sooner for your Hindi users.</p>
+<p class="side">Hindi turns cost more tokens than English ones (Lesson 2), so the same chat overflows sooner for your Hindi users.</p>
 
 <h2>3 · Context vs knowledge vs memory</h2>
 <table>
@@ -70,7 +83,7 @@
 <label>The tokenizer merges chunks into fewer tokens</label>
 <div class="why">Context dilution, or context rot: more tokens isn't automatically better. Curate rather than stuff.</div></div>
 
-<h2>Spaced review · from 0002</h2>
+<h2>Spaced review · from Lesson 2</h2>
 <div class="q" data-answer="1"><p>Why does the same tutoring chat fill the window faster in Hindi?</p>
 <label>Models always write longer answers in Hindi</label>
 <label>Devanagari text splits into many more tokens</label>
@@ -81,5 +94,5 @@
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> Liu et al., <a href="https://arxiv.org/abs/2307.03172"><em>Lost in the Middle: How Language Models Use Long Contexts</em></a> (2023). Look at the U-shaped position plots. Then read Anthropic's <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Effective context engineering for AI agents</a> for the practitioner's version.</div>
 <p class="side">Questions, such as "should I summarize old turns or use retrieval over history?" or "how does prompt caching interact with the window?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0007-reasoning-models.html">← 0007 Reasoning models</a><a href="../reference/glossary.html">Glossary</a><a href="0009-capabilities-and-failures.html">Next: 0009 Capabilities and failures →</a></nav>
+<nav class="foot"><a href="0007-reasoning-models.html">← LLM Foundations, Lesson 7: Reasoning models</a><a href="../reference/glossary.html">Glossary</a><a href="0009-capabilities-and-failures.html">Next: LLM Foundations, Lesson 9: Capabilities and failures →</a></nav>
 </main><script src="../assets/context-budget.js"></script><script src="../assets/quiz.js"></script></body></html>

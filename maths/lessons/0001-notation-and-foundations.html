@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Notation and Foundations</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">Maths · Lesson M01 · Track D week 2</div>
+<title>Maths, Lesson 1: Notation and foundations</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Maths, Lesson 1: Notation and foundations</div>
 <h1>Machine learning turns data into vectors, models into functions, and learning into a search for good parameters</h1>
 <p class="lede">This page sits beside chapter 1 of <em>Mathematics for Machine Learning</em> (MML), "Introduction and Motivation". The chapter is short and has no equations to speak of. It tells you what the rest of the book is for. This lesson adds the school maths the book assumes you already have: functions, exponents and logarithms, Σ and Π, sets, and derivatives. Each one comes with an LLM example and a check. Plan on 60 to 75 minutes after you have read the chapter.</p>
 <div class="box win"><strong>Your win:</strong> you can say in two minutes what MML chapter 1 claims about data, models and learning, and you can read a line like <em>f</em>: ℝ<sup>768</sup> → ℝ, log <em>p</em>(<b>x</b>) = Σ<sub><em>i</em></sub> log <em>p</em>(<em>x</em><sub><em>i</em></sub>) or <em>w</em> ← <em>w</em> − η <em>L</em>′(<em>w</em>) and turn it into a Python loop.</div>
@@ -52,7 +52,7 @@ def over_budget(ms):
 latencies = [0.42, 0.95, 0.8]
 print([over_budget(to_ms(s)) for s in latencies])
 print(to_ms(over_budget(900)))</textarea></div>
-<p class="side">The second line is <em>f</em> ∘ <em>g</em> where only <em>g</em> ∘ <em>f</em> makes sense. Maths forbids it, because {True, False} is not a set of durations. Python runs it anyway, because <code>True</code> is the integer 1 (<a href="../../python/lessons/0006-core-types.html">Python P3</a>). Checking domains by hand catches bugs the interpreter won't.</p>
+<p class="side">The second line is <em>f</em> ∘ <em>g</em> where only <em>g</em> ∘ <em>f</em> makes sense. Maths forbids it, because {True, False} is not a set of durations. Python runs it anyway, because <code>True</code> is the integer 1 (<a href="../../python/lessons/0006-core-types.html">Python, Lesson 6</a>). Checking domains by hand catches bugs the interpreter won't.</p>
 <p><strong>Self-check.</strong> An embedding similarity scorer takes two vectors of 768 numbers and returns one number. Write its signature as <em>s</em>: ? → ?. (Answer: <em>s</em>: ℝ<sup>768</sup> × ℝ<sup>768</sup> → ℝ. The × means "a pair of".)</p>
 
 <h2>4 · Exponents and logarithms: why you add log-probabilities</h2>
@@ -276,5 +276,5 @@ If either one fails, reread the matching section here and try again tomorrow, be
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> MML chapter 1 (§1.1 to §1.3) and the Table of Symbols in the front matter, from <a href="https://mml-book.github.io/">mml-book.github.io</a>. Then skim the headings of chapter 2 so next week's reading (vectors, matrices and matrix multiplication) has a map.</div>
 <p class="side">Questions, such as "why does the chain rule multiply?" or "when is ln better than log<sub>2</sub>?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="../index.html">← Maths course</a><a href="https://mml-book.github.io/">MML book</a><span>Next: M02 MML ch 2 Vectors and matrices</span></nav>
+<nav class="foot"><a href="../index.html">← Maths course</a><a href="https://mml-book.github.io/">MML book</a><span>Next: Maths, Lesson 2: MML ch 2, vectors and matrices</span></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

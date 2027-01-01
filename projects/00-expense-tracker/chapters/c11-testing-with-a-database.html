@@ -1,14 +1,34 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter 11: testing with a database</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 0 · Chapter 11 · Serves step 10</div>
+<title>Project 0, Lesson 11: Testing with a database</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0, Lesson 11: Testing with a database · Serves step 10</div>
 <h1>Testing an API that has a database</h1>
-<p class="lede">Your tests in <a href="c07-testing-with-pytest.html">chapter 7</a> ran against a dictionary that started empty every time. Now the API writes to Postgres, and a database remembers. This chapter shows what goes wrong if tests share your development database, then builds the standard fix: a separate test database, fixtures that rebuild and empty it, and tests that pass every time you run them. The example is the notes API from <a href="c10-database-in-fastapi.html">chapter 10</a>. Then do <a href="../guide.html#s10">step 10</a> for your own project.</p>
+<div class="box goal"><strong>Project 0 goal: Expense tracker</strong>
+<p><strong>Goes in:</strong> a bank alert text message.</p>
+<p><strong>Comes out:</strong> a clean transaction with a category, duplicates spotted, and spending summaries.</p>
+<p><strong>This lesson gives you:</strong> tests that use their own database and pass every time.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Why tests must never use the development database</h3>
+<ul><li>A database remembers data between test runs.</li><li>Leftover rows can make the next run fail.</li><li>Tests get their own database, emptied before each test.</li></ul>
+<h3>2. A separate test database</h3>
+<ul><li>One PostgreSQL server can hold many databases.</li><li>Make one: <code>CREATE DATABASE notes_test</code></li></ul>
+<h3>3. Pointing the app at it</h3>
+<ul><li>Set <code>DATABASE_URL</code> before <code>import app.main</code>.</li><li>A guard checks the URL ends in <code>/notes_test</code>.</li><li>Other way: <code>app.dependency_overrides</code> swaps the connection function.</li></ul>
+<h3>4. Fixtures: build, empty, client</h3>
+<ul><li><code>schema</code> fixture: builds the table once per run.</li><li><code>clean_table</code>: empties the table before every test.</li><li><code>autouse=True</code>: every test uses it without asking.</li><li><code>RESTART IDENTITY</code>: ids start at 1 again.</li></ul>
+<h3>6. Fixture scope: how often to rebuild</h3>
+<ul><li>Scope: how long one fixture result lives.</li><li><code>function</code>: every test. <code>session</code>: once per run.</li><li>Build the table once. Empty the data every test.</li><li>No test may depend on another test's data.</li></ul>
+<h3>7. Changing the schema</h3>
+<ul><li>An old table stays, even after you change the code.</li><li>Tests drop and rebuild the table, so it is current.</li><li>Edited <code>schema.sql</code>? Recreate the dev table by hand.</li></ul>
+</section>
+<p class="lede">Your tests in <a href="c07-testing-with-pytest.html">Lesson 7</a> ran against a dictionary that started empty every time. Now the API writes to Postgres, and a database remembers. This lesson shows what goes wrong if tests share your development database, then builds the standard fix: a separate test database, fixtures that rebuild and empty it, and tests that pass every time you run them. The example is the notes API from <a href="c10-database-in-fastapi.html">Lesson 10</a>. Then do <a href="../guide.html#s10">step 10</a> for your own project.</p>
 
 <div class="box win"><strong>Your win:</strong> you can explain why tests must never touch the development database, set up <code>notes_test</code>, write a <code>conftest.py</code> that points the app at it and empties the table between tests, choose a fixture scope, and test the 404, 409 and rollback paths against real Postgres. About 75 minutes.</div>
 
 <div class="box"><strong>Checked 19 Dec 2026.</strong> Everything was run on Linux with uv 0.13.10, Python 3.12.16, pytest 9.2.0, FastAPI 0.168.3, httpx 0.29.0, psycopg 3.3.10, PostgreSQL 18.7 in Docker 29.9.2. Because port 5432 was taken on my machine, I ran Postgres on host port 5433 (container <code>scratch-e-notes-db</code>) and set <code>TEST_DATABASE_URL</code> to port 5433 for my runs; the text below uses your convention, port 5432, where the default in <code>conftest.py</code> works unchanged. The timings in section 6 are from my laptop and will differ on yours. I did not run on macOS or Windows.</div>
 
-<p>You need from earlier: the notes API from chapter 10 (with <code>schema.sql</code> where <code>title</code> is <code>UNIQUE</code>), the container <code>notes-db</code> running, fixtures and <code>pythonpath = ["."]</code> from chapter 7.</p>
+<p>You need from earlier: the notes API from Lesson 10 (with <code>schema.sql</code> where <code>title</code> is <code>UNIQUE</code>), the container <code>notes-db</code> running, fixtures and <code>pythonpath = ["."]</code> from Lesson 7.</p>
 
 <h2>1 · Why tests must never use the development database</h2>
 <p>A function test starts from a known state and checks one thing. A database is state that survives between runs. So a test that writes to it changes the starting state of the next run. Here is the proof. I pointed a normal-looking test at the dev database (<code>DATABASE_URL</code> exported to <code>.../notes</code>) and ran it twice on a fresh table:</p>
@@ -21,7 +41,7 @@
 uv run pytest -q
 <span class="exp"># E       assert 409 == 201
 # FAILED tests/test_notes.py::test_create_note - assert 409 == 201</span></pre>
-<p>The second run fails because "Groceries" already exists from the first run (the 409 from chapter 10). The tempting repair is a random title each run, <code>uuid4().hex</code>. Look at what that does:</p>
+<p>The second run fails because "Groceries" already exists from the first run (the 409 from Lesson 10). The tempting repair is a random title each run, <code>uuid4().hex</code>. Look at what that does:</p>
 <pre class="cmd">uv run pytest -q
 <span class="exp"># 1 passed in 0.39s</span>
 uv run pytest -q
@@ -41,7 +61,7 @@ docker exec notes-db psql -U postgres -d notes -c "SELECT count(*) FROM notes"
 <p>Its URL is the dev URL with a different last part: <code>postgresql://postgres:devpass@localhost:5432/notes_test</code>.</p>
 
 <h2>3 · Pointing the app at it</h2>
-<p>The app reads <code>DATABASE_URL</code> once, when <code>app/main.py</code> is imported (chapter 10). There are two simple ways to redirect it in tests:</p>
+<p>The app reads <code>DATABASE_URL</code> once, when <code>app/main.py</code> is imported (Lesson 10). There are two simple ways to redirect it in tests:</p>
 <table>
 <tr><th>Mechanism</th><th>How</th><th>Honest trade-off</th></tr>
 <tr><td>Set the variable before the import</td><td>In <code>conftest.py</code>, assign <code>os.environ["DATABASE_URL"]</code> before <code>import app.main</code>.</td><td>The real <code>get_conn</code> is tested, nothing is swapped. But it only works if your assignment really runs first, and an import-order slip silently aims tests at the dev database.</td></tr>
@@ -50,11 +70,12 @@ docker exec notes-db psql -U postgres -d notes -c "SELECT count(*) FROM notes"
 <p>I ran both and both work (with the override, the unset variable still gave <code>KeyError: 'DATABASE_URL'</code> at import). We use the first, plus a guard that makes a mistake loud: before any test runs, the suite asserts the app's URL ends in <code>/notes_test</code>.</p>
 
 <h2>4 · Fixtures: build, empty, client</h2>
-<p>Three fixtures, all in <code>tests/conftest.py</code> so every test file sees them (pytest finds that file by name):</p>
+<p>Four fixtures, all in <code>tests/conftest.py</code> so every test file sees them (pytest finds that file by name):</p>
 <ol>
 <li><code>schema</code>: once per test run, drop the <code>notes</code> table if it exists and create it fresh from <code>schema.sql</code>. Dropping first means a stale table from an older schema never survives.</li>
 <li><code>clean_table</code>: before every test, <code>TRUNCATE notes RESTART IDENTITY</code>. <code>TRUNCATE</code> deletes all rows quickly; <code>RESTART IDENTITY</code> also resets the counter behind <code>BIGSERIAL</code>, so the first note of each test has id 1. Without it ids keep counting (I checked: 2, then 3 after plain <code>TRUNCATE</code>; 1 with the option).</li>
-<li><code>client</code>: the <code>TestClient</code> from chapter 7.</li>
+<li><code>test_url</code>: hands the test database address to a test that opens its own connection.</li>
+<li><code>client</code>: the <code>TestClient</code> from Lesson 7.</li>
 </ol>
 <p><code>autouse=True</code> makes every test request a fixture without naming it <a href="https://docs.pytest.org/en/stable/how-to/fixtures.html">[source]</a>. <code>clean_table(schema)</code> names <code>schema</code> as a parameter, which forces the table to exist first.</p>
 <pre class="cmd"># tests/conftest.py
@@ -150,7 +171,7 @@ def test_list_respects_limit(client):
         make(client, title=title)
     assert len(client.get("/notes").json()) == 3
     assert [n["title"] for n in client.get("/notes?limit=2").json()] == ["a", "b"]</pre>
-<p>(<code>test_list_respects_limit</code> uses the <code>GET /notes?limit=</code> endpoint from chapter 10's exercise; skip it if you have not added that.) <code>test_create_note</code> asserts <code>id == 1</code>, the very assertion that failed in section 1; it is safe now because the table restarts. The 409 test also checks that <code>/notes/2</code> is a 404: the rejected insert stored nothing.</p>
+<p>(<code>test_list_respects_limit</code> uses the <code>GET /notes?limit=</code> endpoint from Lesson 10's exercise; skip it if you have not added that.) <code>test_create_note</code> asserts <code>id == 1</code>, the very assertion that failed in section 1; it is safe now because the table restarts. The 409 test also checks that <code>/notes/2</code> is a 404: the rejected insert stored nothing.</p>
 <p>Run it, twice:</p>
 <pre class="cmd">uv run pytest -v
 <span class="exp"># tests/test_notes.py::test_health PASSED                                  [ 14%]
@@ -175,12 +196,12 @@ uv run pytest -q
 <p>I measured it with 100 tiny tests that each insert one note: schema once plus truncate per test took about 3.1 s; dropping and recreating the table before every test took about 3.5 s. The gap is small here because the table is tiny and most of the time is opening connections. It grows with big schemas and thousands of tests, so the default is: structure once, data every test. Never share <em>data</em> across tests to save time; a test that depends on a row another test created breaks when run alone or in a different order.</p>
 
 <h2>7 · Changing the schema</h2>
-<p>The <code>DROP TABLE IF EXISTS</code> in the <code>schema</code> fixture exists because tables outlive code. If it said <code>CREATE TABLE IF NOT EXISTS</code> instead, an old table without <code>UNIQUE</code> would survive and the 409 test would fail with a message about status codes, not about the schema (see section 9). The development database has the same issue: after you edit <code>schema.sql</code>, drop and recreate the dev table by hand as in chapter 10. (Tools called migrations automate this later; you do not need one yet.)</p>
+<p>The <code>DROP TABLE IF EXISTS</code> in the <code>schema</code> fixture exists because tables outlive code. If it said <code>CREATE TABLE IF NOT EXISTS</code> instead, an old table without <code>UNIQUE</code> would survive and the 409 test would fail with a message about status codes, not about the schema (see section 9). The development database has the same issue: after you edit <code>schema.sql</code>, drop and recreate the dev table by hand as in Lesson 10. (Tools called migrations automate this later; you do not need one yet.)</p>
 
 <h2>8 · Your turn: faded task</h2>
 <ol>
 <li><strong>Completed example:</strong> sections 4 and 5.</li>
-<li><strong>Half-completed, notes API:</strong> chapter 10 claimed that a failing request rolls back. Prove it with a test. A tiny second app, <code>mini</code>, has a route that inserts a note and then raises. Fill the gaps (<code>___</code>); the route reuses the real <code>get_conn</code>:
+<li><strong>Half-completed, notes API:</strong> Lesson 10 claimed that a failing request rolls back. Prove it with a test. A tiny second app, <code>mini</code>, has a route that inserts a note and then raises. Fill the gaps (<code>___</code>); the route reuses the real <code>get_conn</code>:
 <pre class="cmd"># tests/test_rollback.py
 import psycopg
 from fastapi import Depends, FastAPI
@@ -262,7 +283,7 @@ def test_failed_request_rolls_back(test_url):
 <label>Docker reports no errors</label>
 <div class="why">The guard plus the separate database mean the dev table is never written; counting its rows before and after shows it (3 and 3 in my run).</div></div>
 
-<div class="q" data-answer="2"><p>5. (Chapter 10 revisited.) A POST fails with a duplicate title. What state is the transaction left in?</p>
+<div class="q" data-answer="2"><p>5. (Lesson 10 revisited.) A POST fails with a duplicate title. What state is the transaction left in?</p>
 <label>Committed with new row</label>
 <label>Committed with empty row</label>
 <label>Rolled back, nothing stored</label>
@@ -271,5 +292,5 @@ def test_failed_request_rolls_back(test_url):
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>pytest's <a href="https://docs.pytest.org/en/stable/how-to/fixtures.html">fixtures guide</a> and FastAPI's <a href="https://fastapi.tiangolo.com/advanced/testing-dependencies/">overriding dependencies in tests</a>.</p>
-<nav class="foot"><a href="c10-database-in-fastapi.html">← Chapter 10: database in FastAPI</a><a href="../guide.html#s10">Step 10</a><a href="../guide.html">Project 0 guide →</a></nav>
+<nav class="foot"><a href="c10-database-in-fastapi.html">← Project 0, Lesson 10: Database in FastAPI</a><a href="../guide.html#s10">Step 10</a><a href="../guide.html">Project 0 guide →</a></nav>
 </main><script src="../../../assets/quiz.js"></script></body></html>

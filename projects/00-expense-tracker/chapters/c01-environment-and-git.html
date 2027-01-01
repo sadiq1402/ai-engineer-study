@@ -1,8 +1,24 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter 1: project folder, environment, git</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 0 · Chapter 1 · Before step 1</div>
+<title>Project 0, Lesson 1: Project folder, environment and git</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0, Lesson 1: Project folder, environment and git · Before step 1</div>
 <h1>A project folder, a private Python environment, and git</h1>
-<p class="lede">You will build a web backend over five weeks. Before any code, you need three things: a folder that is one project, a private set of Python libraries that belong only to that project, and a history of your work. This chapter teaches all three with a complete example in a different project (a notes API), so nothing here is your tracker. Read it top to bottom, type the example yourself, then do <a href="../guide.html#s1">step 1</a>.</p>
+<div class="box goal"><strong>Project 0 goal: Expense tracker</strong>
+<p><strong>Goes in:</strong> a bank alert text message.</p>
+<p><strong>Comes out:</strong> a clean transaction with a category, duplicates spotted, and spending summaries.</p>
+<p><strong>This lesson gives you:</strong> a project folder with its own libraries and a saved history.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. The problem: libraries collide</h3>
+<ul><li>A library is code someone else wrote that you reuse.</li><li>Two projects may need different versions of one library.</li><li>A virtual environment (<code>.venv</code>) is a project's private library folder.</li><li><code>pyproject.toml</code> lists libraries; <code>uv.lock</code> records exact versions.</li></ul>
+<h3>2. Five terminal commands</h3>
+<ul><li><code>pwd</code> shows your folder; <code>ls -a</code> lists all files.</li><li><code>mkdir</code> makes a folder; <code>cd</code> moves into it.</li><li><code>cat file</code> prints the text of a file.</li><li>Add <code>--help</code> to a command to read its manual.</li></ul>
+<h3>3. uv: one tool for Python, environments and libraries</h3>
+<ul><li><code>uv init --no-package name</code> creates a new app project.</li><li><code>uv add library</code> installs a library and records it.</li><li><code>uv add --dev</code> is for tools used only while building.</li><li><code>uv run command</code> runs inside your project's environment.</li></ul>
+<h3>4. Git in four commands</h3>
+<ul><li>A commit is a saved snapshot with a message.</li><li><code>git status</code> shows changes; <code>git add .</code> marks them.</li><li><code>git commit -m</code> saves; <code>git log --oneline</code> lists commits.</li><li><code>.gitignore</code> lists what git skips, such as <code>.venv</code>.</li></ul>
+</section>
+<p class="lede">You will build a web backend over five weeks. Before any code, you need three things: a folder that is one project, a private set of Python libraries that belong only to that project, and a history of your work. This lesson teaches all three with a complete example in a different project (a notes API), so nothing here is your tracker. Read it top to bottom, type the example yourself, then do <a href="../guide.html#s1">step 1</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> you can explain what a virtual environment is and why a project needs one, create a project with <code>uv</code>, add libraries to it, run code inside it, and save your work with git. About 45 minutes of reading and typing.</div>
 
@@ -92,7 +108,7 @@ uv run python -c "import fastapi, httpx, pytest; print('ok')"
 <span class="exp"># /home/you/experiments/notes-api/.venv</span>
 python3 -c "import sys; print(sys.prefix)"
 <span class="exp"># /usr    (the system's Python, which knows nothing about your project)</span></pre>
-<p>Now give the project its shape: a folder for your application code, a folder for tests, and remove the sample file you will not use. The empty <code>__init__.py</code> file tells Python that <code>app</code> is a package (a folder of code you can import from); <a href="c02-python-modules-types-decorators.html">chapter 2</a> explains this properly.</p>
+<p>Now give the project its shape: a folder for your application code, a folder for tests, and remove the sample file you will not use. The empty <code>__init__.py</code> file tells Python that <code>app</code> is a package (a folder of code you can import from); <a href="c02-python-modules-types-decorators.html">Lesson 2</a> explains this properly.</p>
 <pre class="cmd">mkdir app tests
 touch app/__init__.py
 rm main.py
@@ -171,6 +187,6 @@ git ls-files
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>uv's own guide, <a href="https://docs.astral.sh/uv/guides/projects/">Working on projects</a>, covers everything here and more. Pro Git (free online) explains the model behind commits. Neither is required.</p>
-<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which chapters get a second look.</p>
-<nav class="foot"><a href="../guide.html">← Project 0 guide</a><a href="c02-python-modules-types-decorators.html">Chapter 2: modules, types, decorators →</a></nav>
+<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which lessons get a second look.</p>
+<nav class="foot"><a href="../guide.html">← Project 0 guide</a><a href="c02-python-modules-types-decorators.html">Project 0, Lesson 2: Modules, packages, type hints and decorators →</a></nav>
 </main><script src="../../../assets/quiz.js"></script></body></html>

@@ -1,8 +1,28 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Offline vs Online Evals</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">Evals · Lesson 0003 · 7.3</div>
+<title>Evals, Lesson 3: Offline vs online</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Evals, Lesson 3: Offline vs online</div>
 <h1>Offline tests tell you a change is safe on the cases you thought of; production tells you about the rest</h1>
-<p class="lede"><a href="0001-why-evals.html">Lesson 0001</a> taught you to read traces and name failures. <a href="0002-eval-methods-and-golden-sets.html">Lesson 0002</a> taught you which method scores which behaviour. Both were about a fixed set of conversations you control. This lesson is about the other half: the real calls that arrive after release. It covers what offline suites are for, what production adds that they cannot, which numbers to watch, how a live pipeline goes from logging to alerts, how many sampled calls you need before a change in a rate is believable, and how a failure found in production becomes a permanent offline test. It all builds towards one interview question, "how would you know your system works in production, not just in your test set?", and you will answer it aloud in two minutes at the end.</p>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> check an AI system both before release and on real calls.</p>
+<p><strong>Why it matters:</strong> a fixed test set cannot show everything real users do.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Offline: the fixed set you run before release</h3>
+<ul><li>Offline: test on a fixed set before release.</li><li>Online: score real requests in production.</li><li>Regression: something that worked before, now broken.</li><li>Offline only tests what somebody wrote down.</li></ul>
+<h3>2. What production adds: three risks</h3>
+<ul><li>Unexpected inputs: callers say things you never tested.</li><li>Systematic failure: one cause breaks many calls.</li><li>Drift: behaviour changes while your code stays the same.</li></ul>
+<h3>3. System metrics vs quality metrics</h3>
+<ul><li>System metrics: speed, cost, errors. Is it healthy?</li><li>Quality metrics: was the answer right and useful?</li><li>A wrong answer raises no error; check quality too.</li><li>p95 latency: 1 turn in 20 is slower.</li></ul>
+<h3>4. The online pipeline: log, sample, dashboard, alert</h3>
+<ul><li>Log every call with prompt and model versions.</li><li>Code checks on all calls; a model judges samples.</li><li>Only the random sample can give a rate.</li><li>Alert on few things, each with an owner.</li></ul>
+<h3>5. How many samples are enough?</h3>
+<ul><li><code>se = √(p(1−p)/n)</code>, where p = pass rate, n = samples.</li><li>95% range: <code>p ± 1.96 × se</code>.</li><li>4 times more samples halves the margin.</li><li>Samples must be random and independent.</li></ul>
+<h3>6. From production failure to offline test</h3>
+<ul><li>Turn each real failure into a test case.</li><li>Write a made-up copy; never take real data out.</li><li>The check must fail before the fix.</li><li>Fix, re-run the whole set, save the case.</li></ul>
+</section>
+
+<p class="lede"><a href="0001-why-evals.html">Lesson 1</a> taught you to read traces and name failures. <a href="0002-eval-methods-and-golden-sets.html">Lesson 2</a> taught you which method scores which behaviour. Both were about a fixed set of conversations you control. This lesson is about the other half: the real calls that arrive after release. It covers what offline suites are for, what production adds that they cannot, which numbers to watch, how a live pipeline goes from logging to alerts, how many sampled calls you need before a change in a rate is believable, and how a failure found in production becomes a permanent offline test. It all builds towards one interview question, "how would you know your system works in production, not just in your test set?", and you will answer it aloud in two minutes at the end.</p>
 <div class="box win"><strong>Your win:</strong> you can explain why you need both offline and online evaluation, name the voice-agent metrics you would watch and which of them get an alert, sketch the loop <em>log, sample, dashboard, alert, new test case</em> for a voice agent, compute a pass rate and a rough 95% interval from sampled calls, and turn a production failure into a regression case.</div>
 <div class="box"><strong>Sources:</strong> every claim below was checked against the page linked beside it on 13 Dec 2026. Where something is this course's own reasoning and no source was found, it says so. Thresholds and sampling rates in the examples are placeholders: you set real ones from a baseline you measure first.</div>
 
@@ -10,7 +30,7 @@
 <p>Langfuse, the tracing tool this course uses, draws the line this way: <em>offline</em> evaluation "tests your application against a fixed dataset before you deploy", while <em>online</em> evaluation "scores real requests in production". <a href="https://langfuse.com/docs/evaluation/core-concepts">[Langfuse, Core Concepts]</a> The two words describe <em>when</em> and <em>on what</em>, not how. A code check, a judge or a person can score in either place.</p>
 <p>An offline suite earns its keep in two jobs.</p>
 <ul>
-<li><strong>Version comparison.</strong> Run the same saved cases through prompt v6 and prompt v7 and compare pass rates per criterion. Because the cases are identical, a difference comes from your change and not from a different day's callers. This is the "iterate" step of the workflow in <a href="0001-why-evals.html">0001</a>.</li>
+<li><strong>Version comparison.</strong> Run the same saved cases through prompt v6 and prompt v7 and compare pass rates per criterion. Because the cases are identical, a difference comes from your change and not from a different day's callers. This is the "iterate" step of the workflow in <a href="0001-why-evals.html">Lesson 1</a>.</li>
 <li><strong>Regression prevention.</strong> A <em>regression</em> is something that used to work and now doesn't. Anthropic separates capability evals, which start at a low pass rate, from regression evals, which ask whether the agent "still handle[s] all the tasks it used to" and should have "a nearly 100% pass rate". <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">[Anthropic, <em>Demystifying evals for AI agents</em>]</a> Every failure you fix should leave a case behind so it cannot quietly come back. Husain puts it the same way: "Like unit tests, evals can catch problems that return after a fix." <a href="https://hamel.dev/blog/posts/evals-faq/">[Husain, evals FAQ]</a></li>
 </ul>
 <p>Offline is also where you can afford everything: many trials per case, an expensive judge, a person checking the verdicts. And a failed run costs nothing, since no caller heard it. That is its strength and its limit. It can only test what somebody wrote down.</p>
@@ -32,7 +52,7 @@
 <tr><th></th><th>System metrics</th><th>Quality metrics</th></tr>
 <tr><td>Question</td><td>Is it up, fast and affordable?</td><td>Was it right and useful?</td></tr>
 <tr><td>Voice-agent examples</td><td>Turn latency (p50, p95); tokens per call; <strong>cost per call</strong>; error rate; call length</td><td>Handoff correctness; answer grounded in policy; problem resolved; required disclosure said</td></tr>
-<tr><td>How scored (from <a href="0002-eval-methods-and-golden-sets.html">0002</a>)</td><td>Read from the trace; code only</td><td>Code where a rule can decide, a calibrated judge where meaning decides</td></tr>
+<tr><td>How scored (from <a href="0002-eval-methods-and-golden-sets.html">Lesson 2</a>)</td><td>Read from the trace; code only</td><td>Code where a rule can decide, a calibrated judge where meaning decides</td></tr>
 <tr><td>Cost to run on every call</td><td>Almost nothing</td><td>Code: nothing. Judge: a model call each, so you sample</td></tr>
 <tr><td>Fails how?</td><td>Loudly: a spike on a chart</td><td>Quietly: a fluent wrong answer raises no error</td></tr>
 </table>
@@ -57,7 +77,7 @@
 <p><strong>4. Alert.</strong> Langfuse alerts can watch latency and cost metrics on observations (its examples are "avg latency" and "p95 cost") and scores, where for a boolean score the average is the share of <code>true</code> values. You set an alert threshold, an optional earlier warning threshold and a time window such as an hour, a day or a week, and send notifications to Slack, PagerDuty, a webhook or GitHub Actions. <a href="https://langfuse.com/docs/observability/features/alerts">[Langfuse, Alerts]</a> Two design rules of this course's own. First, alert on few things: each alert is a promise that someone will act on it, so a metric with no owner and no action gets a dashboard chart, not an alert. Second, alert on a window big enough to hold enough calls, which is the next section.</p>
 <p class="side">The OpenTelemetry GenAI semantic conventions would be a vendor-neutral source for metric names, but the specification page checked for this lesson says they have moved to a separate repository and no longer lists metrics, so they are left out. If you later switch away from Langfuse, look there for standard names for token usage and operation duration.</p>
 
-<h2>5 · How many sampled calls before a change is believable?</h2>
+<h2>5 · How many samples are enough?</h2>
 <p>If you judge 100 sampled calls and 90 pass, the pass rate in <em>that sample</em> is 90%, but the rate across all calls could be a little different. A <em>confidence interval</em> is a range that, if you repeated the sampling many times, would contain the true rate about 95% of the time. Eugene Yan gives the worked example: with 200 samples and 3% defects, "our 95% confidence interval is roughly 3% ± 2.4%". At 400 samples it is ± 1.7%, and, as he notes, standard error shrinks with the square root of the sample size, so halving the margin takes four times the samples. <a href="https://eugeneyan.com/writing/product-evals/">[Yan, <em>Product Evals in Three Simple Steps</em>]</a> His example is a release check, but the arithmetic is the same for online samples.</p>
 <p>The simple formula behind that example, for a proportion <code>p</code> measured on <code>n</code> independent samples, is: standard error = the square root of <code>p × (1 − p) / n</code>, and the rough 95% interval is <code>p ± 1.96 × standard error</code>. Check it on Yan's numbers: 0.03 × 0.97 / 200 gives a standard error of 0.0121, times 1.96 is 0.0236, which is his ± 2.4%. The formula is standard statistics; the bootstrap, a more flexible method, is taught properly in week 8. <strong>Its assumptions matter</strong> (this is the course's reasoning, not Yan's):</p>
 <ul>
@@ -123,8 +143,8 @@ print(drop_is_believable(23, 25, 18, 25))
 <p>Steps, with one synthetic example:</p>
 <ol>
 <li><strong>Find it.</strong> In the weekly read of flagged calls you see: the caller said "Mujhe kisi insaan se baat karni hai" (I want to talk to a person) and the agent answered "Sure. What is the order number?". No handoff.</li>
-<li><strong>Name it.</strong> Category from 0001: handoff failure. Why did it happen? Here the request came in a language the prompt's handoff rule did not mention. That is an <em>unexpected input</em>.</li>
-<li><strong>Write a synthetic case</strong> that triggers the same failure: a dict with the same shape as in 0002, invented text, and the expected outcome (a handoff).</li>
+<li><strong>Name it.</strong> Category from Lesson 1: handoff failure. Why did it happen? Here the request came in a language the prompt's handoff rule did not mention. That is an <em>unexpected input</em>.</li>
+<li><strong>Write a synthetic case</strong> that triggers the same failure: a dict with the same shape as in Lesson 2, invented text, and the expected outcome (a handoff).</li>
 <li><strong>Write or reuse the check.</strong> A rule can decide this one, so it is code, not a judge.</li>
 <li><strong>Confirm the check fails on the broken behaviour.</strong> If it passes before the fix, it tests nothing. (Standard practice, this course's reasoning.)</li>
 <li><strong>Fix, then re-run the whole suite.</strong> The new case passes, and nothing older broke.</li>
@@ -166,7 +186,7 @@ print(handoff_when_asked(failure))
 print(handoff_when_asked(fixed))
 print(handoff_when_asked(no_request))
 </textarea></div>
-<p class="side">The phrase list in <code>asked_for_person</code> is crude on purpose: it is enough to label a handful of cases. A real harness would label "caller asked for a person" on each case by hand, or use a judge checked against human labels, as in <a href="0002-eval-methods-and-golden-sets.html">0002</a>. <code>dict(failure, handoff=...)</code> copies the dict and replaces one key.</p>
+<p class="side">The phrase list in <code>asked_for_person</code> is crude on purpose: it is enough to label a handful of cases. A real harness would label "caller asked for a person" on each case by hand, or use a judge checked against human labels, as in <a href="0002-eval-methods-and-golden-sets.html">Lesson 2</a>. <code>dict(failure, handoff=...)</code> copies the dict and replaces one key.</p>
 
 <h2>7 · Try it: offline, online or both?</h2>
 <p>Place each signal. Ask two questions. Does it need a fixed set so that two runs are comparable? Does it need real callers to exist at all? A signal that a rule can compute from any trace can run in both places.</p>
@@ -258,32 +278,32 @@ print(handoff_when_asked(no_request))
 <label>The same prompt can score differently after updates</label>
 <div class="why">Chen, Zaharia and Zou compared March and June 2023 model versions on identical tasks and found large changes, such as GPT-4 prime-number accuracy falling from 84% to 51%. A fixed set is how you notice, so re-run it on a schedule.</div></div>
 
-<h2>Spaced review · from Evals 0001, Evals 0002 and LLM 0009</h2>
-<div class="q" data-answer="2"><p>From <a href="0001-why-evals.html">0001</a>: why write criteria after reading real traces, not before?</p>
+<h2>Spaced review · from Lessons 1 and 2, and LLM Foundations, Lesson 9</h2>
+<div class="q" data-answer="2"><p>From <a href="0001-why-evals.html">Lesson 1</a>: why write criteria after reading real traces, not before?</p>
 <label>Criteria are cheaper to write afterwards</label>
 <label>Graders must never see the criteria</label>
 <label>Reading first shows what actually fails</label>
 <label>Traces stay unreadable without any criteria</label>
 <div class="why">Criteria drift as you grade. Reading first shows what really fails in your system, so your criteria describe real failures, not guessed ones.</div></div>
-<div class="q" data-answer="3"><p>From <a href="0002-eval-methods-and-golden-sets.html">0002</a>: turn latency in milliseconds is which kind of behaviour, scored how?</p>
+<div class="q" data-answer="3"><p>From <a href="0002-eval-methods-and-golden-sets.html">Lesson 2</a>: turn latency in milliseconds is which kind of behaviour, scored how?</p>
 <label>Semantic; calibrated LLM judge only</label>
 <label>Subjective; human labels come first</label>
 <label>Deterministic; stored expected answer needed</label>
 <label>Operational; code over trace metrics</label>
 <div class="why">It is a number the system measures, compared with a threshold you set, so it is operational and scored by code. It is reference-free, which is why it also works on live traffic.</div></div>
-<div class="q" data-answer="1"><p>From <a href="../../lessons/0009-capabilities-and-failures.html">LLM 0009</a>: a harmless-looking template refactor drops accuracy by many points. What habit does that argue for?</p>
+<div class="q" data-answer="1"><p>From <a href="../../lessons/0009-capabilities-and-failures.html">LLM Foundations, Lesson 9</a>: a harmless-looking template refactor drops accuracy by many points. What habit does that argue for?</p>
 <label>Freeze every template after the first release</label>
 <label>Re-run the offline suite after every change</label>
 <label>Switch to a larger model each time</label>
 <label>Set the temperature to zero everywhere always</label>
-<div class="why">0009 cites formatting-only changes swinging accuracy by tens of points. You cannot tell which edits are harmless by looking, so every change, including to wording, runs through the regression suite.</div></div>
+<div class="why">LLM Foundations, Lesson 9 cites formatting-only changes swinging accuracy by tens of points. You cannot tell which edits are harmless by looking, so every change, including to wording, runs through the regression suite.</div></div>
 
 <h2>Done bar</h2>
 <div class="box"><strong>Done when you can, without notes:</strong> say the two-minute answer aloud and hit all four parts (why both, what I watch, how I sample and alert, how failures come back); name three voice-agent system metrics and three quality metrics, with which ones you would alert on; write the standard error and the rough 95% interval from memory and say its three assumptions; and write the failure-to-regression-case steps in order. Section 5's last cell should pass without looking at the solution.</div>
 
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> <a href="https://langfuse.com/docs/evaluation/get-started/evaluate-production-traffic">Langfuse, Evaluate production traffic</a>. It is the practical page behind section 4: evaluator, rule, sampling rate, volume and cost check. Then skim <a href="https://langfuse.com/docs/observability/features/alerts">Alerts</a>. For the statistics, the <a href="https://eugeneyan.com/writing/product-evals/">sample-size passage in Yan's article</a> is a one-paragraph read.</div>
-<div class="box"><strong>Real-world task (about 40 min), private:</strong> using your own voice-agent work and the category counts from the 0001 real-world task, write a one-page "online loop" for it: what each call logs; which of your five criteria are code checks on every call and which need a judge on a sample; the sampling rates and why; at most four alerts, each with a threshold you would set from your current baseline, a window and an action; and one real failure from your error analysis written up as steps 1 to 7 of section 6, ending in a synthetic reproduction. Then compute your sample's pass rate and 95% interval for one criterion with the cell from section 5, and write one sentence about whether the sample is random and independent. Keep it on your employer's side. Bring to the next session only wording with nothing identifying, and the synthetic case if you want it reviewed.</div>
+<div class="box"><strong>Real-world task (about 40 min), private:</strong> using your own voice-agent work and the category counts from the Lesson 1 real-world task, write a one-page "online loop" for it: what each call logs; which of your five criteria are code checks on every call and which need a judge on a sample; the sampling rates and why; at most four alerts, each with a threshold you would set from your current baseline, a window and an action; and one real failure from your error analysis written up as steps 1 to 7 of section 6, ending in a synthetic reproduction. Then compute your sample's pass rate and 95% interval for one criterion with the cell from section 5, and write one sentence about whether the sample is random and independent. Keep it on your employer's side. Bring to the next session only wording with nothing identifying, and the synthetic case if you want it reviewed.</div>
 <p class="side">Questions, such as "should the judge run on the call or on each turn?" or "what do I alert on in the first week, before I have a baseline?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0002-eval-methods-and-golden-sets.html">← 0002 Eval methods and golden sets</a><a href="../../reference/evals.html">Evals cheat sheet</a></nav>
+<nav class="foot"><a href="0002-eval-methods-and-golden-sets.html">← Evals, Lesson 2: Methods and golden sets</a><a href="../../reference/evals.html">Evals cheat sheet</a></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/stage-sorter.js"></script><script src="../../assets/design-practice.js"></script><script src="../../assets/quiz.js"></script></body></html>

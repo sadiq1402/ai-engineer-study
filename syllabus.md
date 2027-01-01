@@ -531,7 +531,7 @@ A small build that replaces the L2 and L3 gap-check practice. Its output feeds p
 - [ ] Online pipeline: logging → sampling → dashboards → alerts
 - [ ] Feeding production failures back into the offline set
 
-Benchmarks (7.4–7.5) and custom model evaluation (7.6) are covered by lessons 1.11 and 1.12, so they have no separate topics here.
+Benchmarks (7.4–7.5) and custom model evaluation (7.6) are covered by LLM Foundations, Lessons 11 and 12, so they have no separate topics here.
 
 ### 7.7 Eval suites and regression testing
 
@@ -1268,7 +1268,7 @@ Build every piece of a language model yourself, from an autograd engine to a GPT
 | 4 | makemore 3–4: activations and gradients, initialisation, BatchNorm; backprop through the whole net by hand | Steps 1–3 | Ioffe & Szegedy 2015 (BatchNorm) |
 | 5 | makemore 5 (Light): a WaveNet-style hierarchy; reading PyTorch layers | | van den Oord et al. 2016 |
 | 6 | Let's build GPT: self-attention, multi-head attention, a transformer trained on your own text | Linear algebra, softmax, all builds above | Vaswani et al. 2017 |
-| 7 | The tokenizer video: byte-pair encoding from scratch | LLM lesson 1.2 | Sennrich et al. 2016; Radford et al. 2019 (GPT-2) |
+| 7 | The tokenizer video: byte-pair encoding from scratch | LLM Foundations, Lesson 2 | Sennrich et al. 2016; Radford et al. 2019 (GPT-2) |
 | 8 | **Capstone:** train a small GPT on a dataset you care about, with your own tokenizer, a loss curve, samples, and a README in the Track C format | Everything above | |
 
 - [ ] micrograd rebuilt from a blank file
@@ -1406,7 +1406,7 @@ The chapters after week 2, in the order planned before the cut.
 | Step | Chapter | Pairs with |
 | --- | --- | --- |
 | 1 | Ch 3 Solving problems with arrays | Arrays & hashing, sliding window |
-| 2 | Ch 4 Pointers and dynamic memory | Linked lists; in Python, references and aliasing (Python lesson 0002) |
+| 2 | Ch 4 Pointers and dynamic memory | Linked lists; in Python, references and aliasing (Python, Lesson 2) |
 | 3 | Ch 6 Recursion | Trees; proof by induction |
 | 4 | Ch 5 Classes | Designing LRU Cache, Min Stack, Trie |
 | 5 | Ch 7 Code reuse | The practical coding round |

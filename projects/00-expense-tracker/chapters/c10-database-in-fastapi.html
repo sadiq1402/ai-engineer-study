@@ -1,14 +1,34 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter 10: a database behind FastAPI</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 0 · Chapter 10 · Serves step 9</div>
+<title>Project 0, Lesson 10: Database in FastAPI</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0, Lesson 10: Database in FastAPI · Serves step 9</div>
 <h1>A database behind FastAPI: configuration, connections per request, and clean errors</h1>
-<p class="lede">So far your API keeps its data in a Python dictionary, which vanishes when the server restarts. In <a href="c08-docker-and-postgres.html">chapter 8</a> you started Postgres and in <a href="c09-sql-and-psycopg.html">chapter 9</a> you talked to it from Python. This chapter joins the two: the API reads its database address from the environment, opens one connection per request, runs SQL, and turns database failures into proper HTTP answers. The example is the notes API again, so nothing here is your tracker. Read, type the example, then do <a href="../guide.html#s9">step 9</a>.</p>
+<div class="box goal"><strong>Project 0 goal: Expense tracker</strong>
+<p><strong>Goes in:</strong> a bank alert text message.</p>
+<p><strong>Comes out:</strong> a clean transaction with a category, duplicates spotted, and spending summaries.</p>
+<p><strong>This lesson gives you:</strong> a notes API that keeps data in PostgreSQL and gives clear errors.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Configuration comes from the environment</h3>
+<ul><li>Read the database address from an environment variable.</li><li><code>os.environ[&quot;DATABASE_URL&quot;]</code> fails at once if it is missing.</li><li>Keep <code>.env</code> out of git: it holds passwords.</li><li>Load it: <code>uv run --env-file .env ...</code></li></ul>
+<h3>2. Dependencies and <code>yield</code></h3>
+<ul><li>Dependency: a function FastAPI calls before your endpoint.</li><li>Ask for it with <code>Depends(get_conn)</code>.</li><li>Code after <code>yield</code> is cleanup.</li><li>A <code>with</code> block commits, or rolls back on error.</li></ul>
+<h3>3. Exactly when does the cleanup run?</h3>
+<ul><li>Default: cleanup runs after the response is sent.</li><li>So the client can hear success before the commit.</li><li>For database connections, use <code>scope=&quot;function&quot;</code>.</li></ul>
+<h3>4. Replacing the dictionary with SQL</h3>
+<ul><li><code>RETURNING</code> hands back the new row, no second query.</li><li><code>fetchone()</code> gives <code>None</code>: answer 404.</li><li>Pass values separately, never inside the SQL string.</li></ul>
+<h3>5. How a <code>datetime</code> reaches the client</h3>
+<ul><li>JSON has no date type.</li><li>FastAPI sends a <code>datetime</code> as ISO 8601 text.</li></ul>
+<h3>6. A database rule becomes a 409</h3>
+<ul><li>Let a <code>UNIQUE</code> rule stop duplicates, not Python.</li><li>Two requests can both pass a Python check.</li><li>Catch <code>UniqueViolation</code>, then raise <code>HTTPException(409)</code>.</li><li>409 Conflict: the request clashes with the current state.</li></ul>
+</section>
+<p class="lede">So far your API keeps its data in a Python dictionary, which vanishes when the server restarts. In <a href="c08-docker-and-postgres.html">Lesson 8</a> you started Postgres and in <a href="c09-sql-and-psycopg.html">Lesson 9</a> you talked to it from Python. This lesson joins the two: the API reads its database address from the environment, opens one connection per request, runs SQL, and turns database failures into proper HTTP answers. The example is the notes API again, so nothing here is your tracker. Read, type the example, then do <a href="../guide.html#s9">step 9</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> you can explain why the database address must come from the environment and must fail loudly when missing; write a <code>yield</code> dependency that gives each request its own connection; say exactly when its cleanup runs and what that means for commit and rollback; and map "not found" and "duplicate" to 404 and 409. About 75 minutes.</div>
 
 <div class="box"><strong>Checked 19 Dec 2026.</strong> Everything below was run on Linux with uv 0.13.10, Python 3.12.16, FastAPI 0.168.3, Starlette 1.11.1, psycopg 3.3.10, pytest 9.2.0, PostgreSQL 18.7 in Docker 29.9.2. <strong>One difference:</strong> another process was using port 5432 on my machine, so I ran Postgres on host port 5433 (container <code>scratch-e-notes-db</code>) and my <code>DATABASE_URL</code> said <code>:5433</code>. This page uses your convention (<code>notes-db</code>, port 5432); nothing else changes. I ran the dev server on port 8012; you will see 8000. I did not test on macOS or Windows.</div>
 
-<p>This chapter assumes what chapters 8 and 9 gave you: the container <code>notes-db</code> is running (<code>docker start notes-db</code> if not), the database <code>notes</code> has the table below, <code>psycopg[binary]</code> is installed in the project, and you know <code>%s</code> placeholders and <code>dict_row</code> (a setting that makes each row a dictionary keyed by column name).</p>
+<p>This lesson assumes what Lessons 8 and 9 gave you: the container <code>notes-db</code> is running (<code>docker start notes-db</code> if not), the database <code>notes</code> has the table below, <code>psycopg[binary]</code> is installed in the project, and you know <code>%s</code> placeholders and <code>dict_row</code> (a setting that makes each row a dictionary keyed by column name).</p>
 <pre class="cmd">CREATE TABLE notes (
     id         BIGSERIAL PRIMARY KEY,
     title      TEXT NOT NULL,
@@ -59,7 +79,7 @@ def hello(name=Depends(get_name)):
 <pre class="cmd">def get_conn():
     with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
         yield conn</pre>
-<p>Read it slowly. <code>with psycopg.connect(...)</code> opens a connection and, when the <code>with</code> block ends, <strong>commits</strong> if all went well, <strong>rolls back</strong> if an exception left the block, and closes the connection <a href="https://www.psycopg.org/psycopg3/docs/basic/transactions.html">[source]</a>. A <strong>transaction</strong> is a group of SQL statements that either all take effect (commit) or none do (rollback). Postgres starts one automatically at your first statement, so nothing you insert is visible to other connections until the commit. Because the <code>yield</code> sits inside the <code>with</code>, the endpoint runs inside the block. If the endpoint raises an exception, FastAPI throws that exception into the dependency at the <code>yield</code> line, the <code>with</code> block sees it and rolls back.</p>
+<p>Read it slowly. <code>with psycopg.connect(...)</code> opens a connection and, when the <code>with</code> block ends, <strong>commits</strong> if all went well, <strong>rolls back</strong> if an exception left the block, and closes the connection <a href="https://www.psycopg.org/psycopg3/docs/basic/transactions.html">[source]</a>. A <strong>transaction</strong> is a group of SQL statements that either all take effect (commit) or none do (rollback). psycopg starts one automatically at your first statement, so nothing you insert is visible to other connections until the commit. Because the <code>yield</code> sits inside the <code>with</code>, the endpoint runs inside the block. If the endpoint raises an exception, FastAPI throws that exception into the dependency at the <code>yield</code> line, the <code>with</code> block sees it and rolls back.</p>
 
 <h2>3 · Exactly when does the cleanup run?</h2>
 <p>The docs say the code after <code>yield</code> runs "after the response" is sent, unless you pass <code>scope="function"</code> to <code>Depends</code>, which closes the dependency "before the response is sent" <a href="https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/">[source]</a>. For a database that decides whether the commit happens before or after the client hears "201 Created". Do not take my word; here is an experiment with a 2-second sleep in the cleanup:</p>
@@ -111,7 +131,7 @@ curl -s -o /dev/null -w "client got status %{http_code} after %{time_total}s\n" 
 docker exec notes-db psql -U postgres -d notes -tc "SELECT count(*) FROM notes WHERE title='slow'"
 <span class="exp">#      0          &lt;- the client was told "done", the row is not committed yet</span>
 <span class="exp">#      1          &lt;- the same query 2.5 s later</span></pre>
-<p>That is the danger of the default scope: <strong>the client can be told success before the commit happens</strong>, and if the commit then fails, nobody can tell the client. So for database connections, use <code>scope="function"</code>: the connection closes, and commits, right after your endpoint returns and before the response is sent. In this chapter every endpoint uses <code>Depends(get_conn, scope="function")</code>. (The <code>scope</code> argument exists in the FastAPI version I used, 0.168.3; if yours rejects it, update FastAPI with <code>uv add -U fastapi</code>.)</p>
+<p>That is the danger of the default scope: <strong>the client can be told success before the commit happens</strong>, and if the commit then fails, nobody can tell the client. So for database connections, use <code>scope="function"</code>: the connection closes, and commits, right after your endpoint returns and before the response is sent. In this lesson every endpoint uses <code>Depends(get_conn, scope="function")</code>. (The <code>scope</code> argument exists in the FastAPI version I used, 0.168.3; if yours rejects it, update FastAPI with <code>uv add -U fastapi</code>.)</p>
 
 <h3>Proof that a failed request rolls back</h3>
 <pre class="cmd">@app.post("/boom")
@@ -292,7 +312,7 @@ def list_notes(limit: int = 10, conn=Depends(get_conn, scope="function")):
 <label>In the status text</label>
 <div class="why">Two concurrent requests can both pass a Python check. The database constraint cannot be raced; the endpoint just translates its <code>UniqueViolation</code> into a 409.</div></div>
 
-<div class="q" data-answer="0"><p>5. (Chapter 6 revisited.) <code>GET /notes/abc</code> returns 422 and never reaches your SQL. Why?</p>
+<div class="q" data-answer="0"><p>5. (Lesson 6 revisited.) <code>GET /notes/abc</code> returns 422 and never reaches your SQL. Why?</p>
 <label>The parameter is typed int</label>
 <label>Postgres rejected the SQL text</label>
 <label>The note was not found</label>
@@ -301,5 +321,5 @@ def list_notes(limit: int = 10, conn=Depends(get_conn, scope="function")):
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>FastAPI's page on <a href="https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/">dependencies with yield</a> and psycopg's page on <a href="https://www.psycopg.org/psycopg3/docs/basic/transactions.html">transactions</a>. Neither is required.</p>
-<nav class="foot"><a href="c09-sql-and-psycopg.html">← Chapter 9: SQL and psycopg</a><a href="../guide.html#s9">Step 9</a><a href="c11-testing-with-a-database.html">Chapter 11: testing with a database →</a></nav>
+<nav class="foot"><a href="c09-sql-and-psycopg.html">← Project 0, Lesson 9: SQL and psycopg</a><a href="../guide.html#s9">Step 9</a><a href="c11-testing-with-a-database.html">Project 0, Lesson 11: Testing with a database →</a></nav>
 </main><script src="../../../assets/quiz.js"></script></body></html>

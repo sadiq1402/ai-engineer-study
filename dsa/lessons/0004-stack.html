@@ -1,8 +1,28 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Stack</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">DSA · Pattern 04 · Stack</div>
+<title>DSA, Lesson 4: Stack</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">DSA, Lesson 4: Stack</div>
 <h1>A stack keeps the closest unresolved item on top</h1>
-<p class="lede">In <a href="0003-sliding-window.html">0003 Sliding window</a> you kept a summary of a stretch of the input. Here you keep a pile of things you have seen but not finished with, and the item you need next is always the one you added last. That is a <em>stack</em>: you add to the top, you remove from the top, and nothing underneath is touched. It solves three families of problem: nesting (every opener needs its matching closer), undo-style processing, and "for each item, find the nearest item to its left or right that is bigger or smaller". A Python list is already a stack. Keep the <a href="../reference/patterns.html">pattern cheat sheet</a> open. Sources checked 13 Dec 2026.</p>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> use a stack for nesting, undo and "next bigger" problems.</p>
+<p><strong>Why it matters:</strong> many interview questions need the most recent unfinished item.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. The pattern, and why last-in-first-out fits</h3>
+<ul><li>Stack: last in, first out (LIFO).</li><li>Add and remove only at the top.</li><li>Nesting: what opened last must close first.</li><li>The top holds the closest unfinished item.</li></ul>
+<h3>2. A list is a stack, and the cost</h3>
+<ul><li>Push: <code>append(x)</code>. Pop: <code>pop()</code>.</li><li>Look at the top: <code>stack[-1]</code>.</li><li>All work at the list's end, in O(1).</li><li>Never use <code>pop(0)</code>: it shifts every item.</li></ul>
+<h3>3. Where it shows up in AI-engineer work</h3>
+<ul><li>Undo: remove the latest action first.</li><li>Brackets: push openers, pop on each closer.</li><li>Openers left on the stack are still open.</li></ul>
+<h3>5. Why it is O(n) with a loop inside a loop</h3>
+<ul><li>Each index is pushed once, popped at most once.</li><li>So total work is O(n).</li><li>Monotonic stack: values stay in one order.</li><li>Next greater: waiting values decrease towards the top.</li></ul>
+<h3>6. Other stack problem shapes</h3>
+<ul><li>Matching: a closer must match the top opener.</li><li>Empty stack on close, or leftovers, means failure.</li><li>A second stack can remember facts about items below.</li><li>Postfix: numbers wait on the stack for their operator.</li></ul>
+<h3>8. The monotonic deque: Sliding Window Maximum</h3>
+<ul><li>Deque stores indices; their values decrease front to back.</li><li>New item: pop back values that are not bigger.</li><li>Pop the front index when it leaves the window.</li><li>The front is the window's maximum. Total O(n).</li></ul>
+</section>
+
+<p class="lede">In <a href="0003-sliding-window.html">Lesson 3</a> you kept a summary of a stretch of the input. Here you keep a pile of things you have seen but not finished with, and the item you need next is always the one you added last. That is a <em>stack</em>: you add to the top, you remove from the top, and nothing underneath is touched. It solves three families of problem: nesting (every opener needs its matching closer), undo-style processing, and "for each item, find the nearest item to its left or right that is bigger or smaller". A Python list is already a stack. Keep the <a href="../reference/patterns.html">pattern cheat sheet</a> open. Sources checked 13 Dec 2026.</p>
 <div class="box win"><strong>Your win:</strong> say why last-in-first-out fits nesting, use a list as a stack, explain why a monotonic stack is O(n) even with a loop inside a loop, and solve the seven stack problems this week on paper first and in a plain editor second.</div>
 
 <p class="side"><strong>Syntax notes.</strong> <code>stack[-1]</code> is the last item of a list, so it is the top of the stack; on an empty list it raises <code>IndexError</code>. <code>stack.pop()</code> with no number removes <em>and returns</em> the last item. <code>while stack and a[stack[-1]] &gt;= x:</code> reads "while the stack is not empty and its top is at least x"; the <code>stack and</code> part must come first, because Python stops reading at the first false part and so never evaluates <code>stack[-1]</code> on an empty list. An empty list counts as false.</p>
@@ -19,7 +39,7 @@
 <tr><td>things ahead of you that block or merge with you</td><td>groups that are still separate</td><td>Car Fleet</td></tr></table>
 
 <h2>2 · A list is a stack, and the cost</h2>
-<p>You need three operations and a list has all of them: <code>stack.append(x)</code> pushes, <code>stack.pop()</code> pops, <code>stack[-1]</code> peeks at the top without removing it. All three work on the <em>end</em> of the list, and the end is the cheap side. In <a href="../../python/lessons/0004-python-cost-model.html">Python 0004</a> you saw that <code>append</code> is O(1) amortised, and that only the front of a list is expensive, because <code>pop(0)</code> shifts every other item. <code>pop()</code> on the end shifts nothing, so it is O(1) too (this course's reasoning from that lesson, not a quoted table). <strong>Never take from the front of a list</strong> when you want a stack. Predict the whole output of this cell, typing the lines one after another and separating them with " / ".</p>
+<p>You need three operations and a list has all of them: <code>stack.append(x)</code> pushes, <code>stack.pop()</code> pops, <code>stack[-1]</code> peeks at the top without removing it. All three work on the <em>end</em> of the list, and the end is the cheap side. In <a href="../../python/lessons/0004-python-cost-model.html">Python, Lesson 4</a> you saw that <code>append</code> is O(1) amortised, and that only the front of a list is expensive, because <code>pop(0)</code> shifts every other item. <code>pop()</code> on the end shifts nothing, so it is O(1) too (this course's reasoning from that lesson, not a quoted table). <strong>Never take from the front of a list</strong> when you want a stack. Predict the whole output of this cell, typing the lines one after another and separating them with " / ".</p>
 <div class="py box" data-py data-predict><textarea>stack = []
 stack.append("a")
 stack.append("b")
@@ -84,7 +104,7 @@ print(prev_smaller([]), prev_smaller([7, 7, 7]))</textarea></div>
 <p><strong>8 · Log it.</strong> One row in <code>../log.md</code>. For your own problems write the same: <em>problem · stack · cue · mistake · time</em>.</p>
 
 <h2>5 · Why it is O(n) with a loop inside a loop</h2>
-<p>This is the same argument as in <a href="0003-sliding-window.html">0003 section 7</a>, counted per element. Each index is pushed exactly once, when the <code>for</code> reaches it. Each index is popped at most once, because after a pop it is gone. So the <code>while</code> loop's pops over the <em>whole</em> run total at most n, even though a single step may pop many. That is O(n) overall, amortised (<a href="../../python/reference/glossary.html#amortised">glossary</a>). Measure it:</p>
+<p>This is the same argument as in <a href="0003-sliding-window.html">Lesson 3, section 7</a>, counted per element. Each index is pushed exactly once, when the <code>for</code> reaches it. Each index is popped at most once, because after a pop it is gone. So the <code>while</code> loop's pops over the <em>whole</em> run total at most n, even though a single step may pop many. That is O(n) overall, amortised (<a href="../../python/reference/glossary.html#amortised">glossary</a>). Measure it:</p>
 <div class="py box" data-py><textarea>import random
 
 random.seed(1)
@@ -101,7 +121,7 @@ print(len(xs), pushes, pops, len(stack))</textarea></div>
 <p>1000 items gave 1000 pushes and 996 pops, with 4 left on the stack. The pops can never exceed the pushes, so the work is bounded by 2n.</p>
 <p><strong>The same idea, three directions.</strong> "Previous smaller" scans left to right and keeps increasing values. "Next greater" is the mirror: you keep items that are <em>still waiting</em> for a bigger value, in decreasing order, and each new bigger value <em>resolves</em> everything it beats by popping them. Whether you record the answer when you pop or when you peek is the one thing that differs. Decide that from the question: "who is waiting for me?" or "who is the closest one behind me?".</p>
 
-<h2>6 · The other shapes, without the answers</h2>
+<h2>6 · Other stack problem shapes</h2>
 <p><strong>Matching pairs.</strong> The stack holds openers. A closer is legal only if the top is its own opener. Two ways it can fail: a closer arrives on an empty stack, or the stack is non-empty when the text ends. A counter is not enough as soon as there is more than one kind of bracket, because the counter forgets <em>which</em> kind is open.</p>
 <p><strong>An auxiliary stack.</strong> A stack hands you only its top. If you also need a fact about <em>everything underneath</em> (the smallest value so far, say), the top alone cannot tell you. Ask what a second structure would have to hold so that the answer is still right after every pop.</p>
 <p><strong>Expression evaluation.</strong> Reverse Polish Notation, also called postfix, writes <code>2 + 3</code> as <code>2 3 +</code>: the operator comes after its operands. A stack holds numbers that have been read but not yet consumed. What an operator needs from the stack, and in which order it takes it, is the whole problem. Watch the order for subtraction and division, and how this problem defines division.</p>
@@ -110,7 +130,7 @@ print(len(xs), pushes, pops, len(stack))</textarea></div>
 <p><strong>Largest Rectangle in Histogram.</strong> For each bar, the widest rectangle that uses its full height reaches left and right until it meets a shorter bar. So you need the previous smaller and the next smaller of every bar. The stack from section 4 finds one of those; deciding how to get both in one pass is the hard part and the reason this problem is rated Hard.</p>
 
 <h2>7 · Which pattern?</h2>
-<p>The block so far has four patterns: hashing (0001), two pointers (0002), sliding window (0003) and stack. Read each card and choose the pattern you would try first. Some cards are old patterns on purpose.</p>
+<p>The block so far has four patterns: hashing (Lesson 1), two pointers (Lesson 2), sliding window (Lesson 3) and stack. Read each card and choose the pattern you would try first. Some cards are old patterns on purpose.</p>
 <div class="classify box" data-classify='[
 {"title":"Tool-call blocks","text":"A transcript has tool-call blocks that open and close and may be nested. Check that every block closes in the right order.","qs":[{"q":"Which pattern first?","opts":["Stack","Sliding window","Two pointers","Hashing"],"answer":0,"why":"Nesting with closers matching the most recent opener is the textbook stack cue."}]},
 {"title":"Duplicate keys","text":"Do any two incoming requests share the same idempotency key?","qs":[{"q":"Which pattern first?","opts":["Stack","Sliding window","Two pointers","Hashing"],"answer":3,"why":"\"Seen before?\" is a set lookup. Nothing is nested and no stretch of the input is measured."}]},
@@ -123,8 +143,8 @@ print(len(xs), pushes, pops, len(stack))</textarea></div>
 {"title":"Rollback","text":"An agent applies edits to a draft and the user can step back one edit at a time, repeatedly.","qs":[{"q":"Which pattern first?","opts":["Stack","Sliding window","Two pointers","Hashing"],"answer":0,"why":"Undo-style processing: the most recent action is the first to be reversed."}]}]'></div>
 
 <h2 id="deque">8 · The monotonic deque: Sliding Window Maximum</h2>
-<p>Week 4 also holds Sliding Window Maximum, which <a href="0003-sliding-window.html">0003 section 8</a> only previewed. It is a stack idea with one extra move, so it belongs here. The task: given <code>nums</code> and a window size <code>k</code>, report the maximum of every window of k consecutive items. A running sum cannot do this, because when the biggest item leaves the window you need the next biggest.</p>
-<p><strong>The idea.</strong> Keep a <code>collections.deque</code> (a double-ended queue, cheap at both ends: <a href="https://docs.python.org/3/library/collections.html#collections.deque">[Source: Python docs, deque]</a>, and see <a href="../../python/lessons/0005-python-toolkit.html">Python 0005</a>) of <strong>indices</strong> into <code>nums</code>. The <em>invariant</em> is: the indices are in arrival order from front to back, and their values are <strong>decreasing</strong> from front to back. So the front always holds the index of the current window's maximum.</p>
+<p>Week 4 also holds Sliding Window Maximum, which <a href="0003-sliding-window.html">Lesson 3, section 8</a> only previewed. It is a stack idea with one extra move, so it belongs here. The task: given <code>nums</code> and a window size <code>k</code>, report the maximum of every window of k consecutive items. A running sum cannot do this, because when the biggest item leaves the window you need the next biggest.</p>
+<p><strong>The idea.</strong> Keep a <code>collections.deque</code> (a double-ended queue, cheap at both ends: <a href="https://docs.python.org/3/library/collections.html#collections.deque">[Source: Python docs, deque]</a>, and see <a href="../../python/lessons/0005-python-toolkit.html">Python, Lesson 5</a>) of <strong>indices</strong> into <code>nums</code>. The <em>invariant</em> is: the indices are in arrival order from front to back, and their values are <strong>decreasing</strong> from front to back. So the front always holds the index of the current window's maximum.</p>
 <p>Three rules keep that true. Why each is safe:</p>
 <table><tr><th>Rule</th><th>Why it is safe</th></tr>
 <tr><td>New item x arrives: pop from the <em>back</em> while the back's value is at most x, then push the new index at the back.</td><td>An older item that is not bigger than a newer one can never be a maximum again: the newer one is in every window the older one is in, and stays longer. This is the same "useless from now on" popping as the stack in section 4.</td></tr>
@@ -153,7 +173,7 @@ for r, x in enumerate(nums):
     if dq[0] <= r - k:
         dq.popleft()
 print(list(dq), [nums[i] for i in dq])</textarea></div>
-<p>The cost is O(n), for the same reason as before: every index is appended once and removed at most once, from one end or the other. The code is in <a href="0003-sliding-window.html">0003 section 8</a>, where you ran it as a preview. You write your own version this week. One thing to check on your own: why does the front-expiry rule use an <code>if</code> and not a <code>while</code>? (Hint: how many indices can leave the window when it slides by one?)</p>
+<p>The cost is O(n), for the same reason as before: every index is appended once and removed at most once, from one end or the other. The code is in <a href="0003-sliding-window.html">Lesson 3, section 8</a>, where you ran it as a preview. You write your own version this week. One thing to check on your own: why does the front-expiry rule use an <code>if</code> and not a <code>while</code>? (Hint: how many indices can leave the window when it slides by one?)</p>
 
 <h2>9 · Fix it</h2>
 <p><strong>Fix 1.</strong> This function should return the most recent unclosed opener, or <code>None</code>. It crashes on the second call because a stray closer pops an empty list. Change the one line so it prints <code>(</code> then <code>None</code>:</p>
@@ -223,22 +243,22 @@ print(prev_smaller([7, 7, 7]))</textarea></div>
 <label>It is copied straight into the output list</label>
 <div class="why">The newer, bigger value is in every future window the older one is in, and it leaves later. The older value can never be the maximum again, so it is removed.</div></div>
 
-<h2>Spaced review · Python 0004 &amp; 0005, DSA 0001</h2>
-<div class="q" data-answer="3"><p>Spaced review · Python 0004: why is <code>list.append</code> O(1) amortised?</p>
+<h2>Spaced review · Python, Lessons 4 and 5; Lesson 1</h2>
+<div class="q" data-answer="3"><p>Spaced review · Python, Lesson 4: why is <code>list.append</code> O(1) amortised?</p>
 <label>It writes into a fixed array that never fills</label>
 <label>It stores new items in a separate hash table</label>
 <label>It copies the whole array on every single call</label>
 <label>It reserves spare room so copies happen only rarely</label>
 <div class="why">CPython over-allocates when the array grows, so the O(n) copy happens only now and then. Spread over many appends, each costs O(1) on average.</div></div>
 
-<div class="q" data-answer="1"><p>Spaced review · Python 0005: what does <code>deque(maxlen=3)</code> do on a fourth append?</p>
+<div class="q" data-answer="1"><p>Spaced review · Python, Lesson 5: what does <code>deque(maxlen=3)</code> do on a fourth append?</p>
 <label>It raises an error since the deque is full</label>
 <label>It quietly drops an item from the opposite end</label>
 <label>It grows to hold the new item as well</label>
 <label>It ignores the new item and keeps the rest</label>
 <div class="why">With maxlen, a full deque discards items from the opposite end, so it keeps only the latest three. That makes it a ready-made sliding window.</div></div>
 
-<div class="q" data-answer="0"><p>Spaced review · 0001: in two-sum with a dict, why look up <code>target - x</code> before storing <code>x</code>?</p>
+<div class="q" data-answer="0"><p>Spaced review · Lesson 1: in two-sum with a dict, why look up <code>target - x</code> before storing <code>x</code>?</p>
 <label>Otherwise x could be paired with itself</label>
 <label>Otherwise the dict would grow without limit</label>
 <label>Otherwise the lookup would be O(n) instead</label>
@@ -267,5 +287,5 @@ print(prev_smaller([7, 7, 7]))</textarea></div>
 <h2>Real-world task</h2>
 <div class="box">Write an undo and redo history for edits to your expense-tracker's records, from a blank file, in about 30 to 45 minutes. Use two lists as stacks: one for actions you can undo, one for actions you can redo. An action is a small dict such as <code>{"op": "add", "id": 7}</code>. Decide what a new action must do to the redo stack, then print both stacks after a sequence of five adds, two undos, one redo and one fresh add. Finish by writing in two sentences why a queue would be the wrong structure here.</div>
 <p class="side">Questions, such as "why must the stack check come first in the while condition?" or "how do I decide between a stack and a window?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0003-sliding-window.html">← 0003 Sliding window</a><a href="../reference/patterns.html">Pattern sheet</a><span>Next: Binary search (weeks 5–6)</span></nav>
+<nav class="foot"><a href="0003-sliding-window.html">← DSA, Lesson 3: Sliding window</a><a href="../reference/patterns.html">Pattern sheet</a><span>Next: Binary search (weeks 5–6)</span></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script><script src="../../assets/pointer-viz.js"></script><script src="../../assets/classify.js"></script></body></html>

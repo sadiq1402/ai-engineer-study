@@ -1,8 +1,21 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tokenization</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
-<div class="kicker">Lesson 0002 · Module 1.2</div>
+<title>LLM Foundations, Lesson 2: Tokenization</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">LLM Foundations, Lesson 2: Tokenization</div>
 <h1>The model never sees your text</h1>
-<p class="lede">In <a href="0001-what-an-llm-is.html">lesson 0001</a> the loop ran on tokens. This lesson covers what tokens actually are, and why they set your bill, your context budget and some of the model's strangest mistakes.</p>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> guess how costly and how weak an input will be for a model.</p>
+<p><strong>Why it matters:</strong> Tokens set your bill, your space limit and some strange mistakes.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Characters → tokens → IDs</h3>
+<ul><li>A tokenizer cuts text into chunks called tokens.</li><li>Each token becomes a number (ID). The model sees only numbers.</li><li>BPE builds tokens by joining the most frequent neighbour pairs.</li><li>Each model family counts the same text differently.</li></ul>
+<h3>3. How different inputs become tokens</h3>
+<ul><li>English is cheapest: about one token per common word.</li><li>Hindi and Hinglish need more tokens than English.</li><li>Numbers split badly, so use a calculator tool for maths.</li><li>The model sees chunks, not letters, so letter counting fails.</li></ul>
+<h3>4. Why tokens drive everything</h3>
+<ul><li>Cost: you pay for input and output tokens.</li><li>Context: the size limit is counted in tokens.</li><li>Latency (waiting time): more output tokens means slower answers.</li></ul>
+</section>
+<p class="lede">In <a href="0001-what-an-llm-is.html">Lesson 1</a> the loop ran on tokens. This lesson covers what tokens actually are, and why they set your bill, your context budget and some of the model's strangest mistakes.</p>
 <div class="box win"><strong>Your win:</strong> look at any input (English, Hindi, Hinglish, code, numbers) and predict roughly how expensive it is and which tasks on it will be fragile.</div>
 
 <h2>1 · Characters → tokens → IDs</h2>
@@ -21,7 +34,7 @@
 "Spelling":"How many r letters are in strawberry?"}'></div>
 <p class="side">If the box stays empty, the tokenizer library didn't load from the CDN. Check your connection, or use <a href="https://tiktokenizer.vercel.app/">Tiktokenizer</a>.</p>
 
-<h2>3 · What you should have noticed</h2>
+<h2>3 · How different inputs become tokens</h2>
 <table>
 <tr><th>Input</th><th>What happens</th><th>Engineering consequence</th></tr>
 <tr><td>English</td><td>Roughly one token per common word, because the training data is mostly English.</td><td>The cheapest case. "~¾ word per token" rules of thumb apply only here.</td></tr>
@@ -36,8 +49,8 @@
 <h2>4 · Why tokens drive everything</h2>
 <ul>
 <li><strong>Cost</strong>: APIs bill per input and output token, usually at different rates.</li>
-<li><strong>Context</strong>: the window limit is in tokens, not characters or words. (More in 1.8.)</li>
-<li><strong>Latency</strong>: each output token is one turn of the 0001 loop, so more tokens means a slower answer. (More in 1.5.)</li>
+<li><strong>Context</strong>: the window limit is in tokens, not characters or words. (More in Lesson 8.)</li>
+<li><strong>Latency</strong>: each output token is one turn of the Lesson 1 loop, so more tokens means a slower answer. (More in Lesson 5.)</li>
 </ul>
 
 <h2>5 · Retrieval practice</h2>
@@ -46,7 +59,7 @@
 <label>A sequence of integer token IDs</label>
 <label>A sequence of whitespace-split words</label>
 <label>A sequence of UTF-8 encoded sentences</label>
-<div class="why">The tokenizer maps text to IDs. The network sees only integers (which it then turns into embeddings, as you'll see in 1.3).</div></div>
+<div class="why">The tokenizer maps text to IDs. The network sees only integers (which it then turns into embeddings, as you'll see in Lesson 3).</div></div>
 
 <div class="q" data-answer="3"><p>2. You move from GPT to Claude, and the same prompts now use a different number of tokens. Why?</p>
 <label>Claude counts whitespace as separate tokens</label>
@@ -76,7 +89,7 @@
 <label>Switch to a model with a larger context</label>
 <div class="why">Digit chunking makes arithmetic inside the model fragile. Hand exact computation to deterministic code.</div></div>
 
-<h2>Spaced review · from 0001</h2>
+<h2>Spaced review · from Lesson 1</h2>
 <div class="q" data-answer="3"><p>Which step of the generation loop does temperature change?</p>
 <label>Predict, by changing the model weights</label>
 <label>Append, by reordering the generated tokens</label>
@@ -88,5 +101,5 @@
 <div class="box"><strong>Primary source:</strong> Andrej Karpathy, <a href="https://www.youtube.com/watch?v=zduSFxRajkE"><em>Let's build the GPT Tokenizer</em></a>. Watch the first ~20 minutes for motivation, and the end for the list of failures that tokenization causes. For data on languages: <a href="https://arxiv.org/abs/2305.15425">Petrov et al. 2023</a>.</div>
 <div class="box"><strong>Real-world task (5 min):</strong> take 20 real messages from your tutor's chat logs and paste them into <a href="https://tiktokenizer.vercel.app/">Tiktokenizer</a>. Work out the average tokens per message for English versus Hindi/Hinglish users. That ratio is your cost multiplier.</div>
 <p class="side">Questions, such as "why don't they just make the vocabulary bigger?" or "how does Claude's tokenizer handle Hindi?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0001-what-an-llm-is.html">← 0001 What an LLM is</a><a href="../reference/glossary.html">Glossary</a><a href="0003-inside-the-model.html">Next: 0003 Inside the model →</a></nav>
+<nav class="foot"><a href="0001-what-an-llm-is.html">← LLM Foundations, Lesson 1: What an LLM is</a><a href="../reference/glossary.html">Glossary</a><a href="0003-inside-the-model.html">Next: LLM Foundations, Lesson 3: Inside the model →</a></nav>
 </main><script src="../assets/tokenizer.js"></script><script src="../assets/quiz.js"></script></body></html>

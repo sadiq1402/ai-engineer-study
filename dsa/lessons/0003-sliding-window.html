@@ -1,8 +1,28 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sliding Window</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">DSA · Pattern 03 · Sliding window</div>
+<title>DSA, Lesson 3: Sliding window</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">DSA, Lesson 3: Sliding window</div>
 <h1>A window that only moves forward turns "longest stretch where…" into one pass</h1>
-<p class="lede">In <a href="0002-two-pointers.html">0002 Two pointers</a> the two indices started at opposite ends and walked inward. Here both start at the left and walk right together, and the stretch between them, the <em>window</em>, is the thing you are measuring. The right edge grows the window one element at a time. Whenever the window breaks a rule, the left edge shrinks it until the rule holds again. It looks like a loop inside a loop, but it is O(n), because the left edge never goes backwards. Counts of what is inside the window live in a <code>Counter</code> from <a href="0001-arrays-and-hashing.html">0001 Arrays &amp; hashing</a>. Keep the <a href="../reference/patterns.html">pattern cheat sheet</a> open.</p>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> solve "longest or shortest stretch" problems in one pass.</p>
+<p><strong>Why it matters:</strong> checking every stretch one by one is too slow.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. The pattern and its cues</h3>
+<ul><li>A window is an unbroken run of items, <code>s[l..r]</code>.</li><li>Right edge grows it; left edge shrinks it.</li><li>Fixed: always size <code>k</code>. Variable: grows and shrinks.</li><li>Cue: longest or shortest stretch with a rule.</li></ul>
+<h3>2. Why shrinking from the left is safe: the invariant</h3>
+<ul><li>Invariant: a fact kept true after every step.</li><li>The left edge only moves right.</li><li>Works if widening never fixes a broken window.</li><li>Sums with negative numbers break this; use prefix sums.</li></ul>
+<h3>3. How it differs from two pointers</h3>
+<ul><li>Two pointers: start at opposite ends, walk inward.</li><li>Window: both start left and walk right.</li><li>Two pointers pick elements; a window measures a stretch.</li></ul>
+<h3>6. Where it shows up in AI-engineer work</h3>
+<ul><li>Rolling average: add the new value, subtract the old.</li><li>Token budget: shrink while total is over budget.</li><li>Rate limit: drop old timestamps, then check the count.</li><li><code>deque.popleft()</code> removes from the front in O(1).</li></ul>
+<h3>7. Why it is O(n) even though a loop sits inside a loop</h3>
+<ul><li>Each element enters the window once.</li><li>Each element leaves at most once.</li><li>So total work is O(n).</li></ul>
+<h3>8. The two templates</h3>
+<ul><li>Longest: shrink while invalid, then record.</li><li>Shortest: while valid, record, then remove.</li><li>Window maximum: a deque of indices, values decreasing.</li></ul>
+</section>
+
+<p class="lede">In <a href="0002-two-pointers.html">Lesson 2</a> the two indices started at opposite ends and walked inward. Here both start at the left and walk right together, and the stretch between them, the <em>window</em>, is the thing you are measuring. The right edge grows the window one element at a time. Whenever the window breaks a rule, the left edge shrinks it until the rule holds again. It looks like a loop inside a loop, but it is O(n), because the left edge never goes backwards. Counts of what is inside the window live in a <code>Counter</code> from <a href="0001-arrays-and-hashing.html">Lesson 1</a>. Keep the <a href="../reference/patterns.html">pattern cheat sheet</a> open.</p>
 <div class="box win"><strong>Your win:</strong> spot a sliding-window problem from its cue, state the property that makes shrinking from the left safe, write the expand-then-shrink loop from a blank file, and solve the first three NeetCode sliding-window problems this week.</div>
 
 <p class="side"><strong>Syntax notes.</strong> A <code>Counter</code> returns <code>0</code> for a key it has never seen, so <code>window[ch] += 1</code> works on the first sight of a character (<a href="https://docs.python.org/3/library/collections.html#collections.Counter">Python docs</a>). <code>s[l]</code> is the character at index <code>l</code>. <code>s[l:r+1]</code> is the slice from <code>l</code> up to <em>and including</em> <code>r</code>, because the end of a slice is excluded. A window from index <code>l</code> to index <code>r</code> inclusive holds <code>r - l + 1</code> items.</p>
@@ -23,10 +43,10 @@
 <p>Take the first problem: the length of the longest substring with no repeated character. After processing index <code>r</code>, you keep this <a href="../../python/reference/glossary.html#invariant">invariant</a>:</p>
 <div class="box"><strong>Invariant:</strong> <code>s[l..r]</code> has no repeated character, and <code>l</code> is as far left as that allows.</div>
 <p>Here is the argument that lets <code>l</code> only move right. Let <code>L(r)</code> be the smallest start for which <code>s[l..r]</code> has no repeat. Suppose <code>s[l..r+1]</code> is valid. Then its prefix <code>s[l..r]</code> is valid too, since removing a character cannot create a repeat. So any valid start for <code>r+1</code> is also a valid start for <code>r</code>, which means <code>L(r) ≤ L(r+1)</code>: <strong>the best left edge never moves left as <code>r</code> grows</strong>. That is the whole reason the left pointer can be forgotten about and only pushed forward.</p>
-<p>The property you need, in general, is: <em>if a window is invalid, every wider window containing it is invalid too</em> (equivalently, narrowing a valid window keeps it valid). Repeated characters, "sum over budget" with non-negative numbers, "more than k distinct letters" all behave this way. Token counts are never negative, so a turn you add can only push the total up. With numbers that can be negative, adding an element can <em>lower</em> a total, narrowing no longer behaves, and a plain window fails. That case is solved with prefix sums from <a href="0001-arrays-and-hashing.html">0001</a>.</p>
+<p>The property you need, in general, is: <em>if a window is invalid, every wider window containing it is invalid too</em> (equivalently, narrowing a valid window keeps it valid). Repeated characters, "sum over budget" with non-negative numbers, "more than k distinct letters" all behave this way. Token counts are never negative, so a turn you add can only push the total up. With numbers that can be negative, adding an element can <em>lower</em> a total, narrowing no longer behaves, and a plain window fails. That case is solved with prefix sums from <a href="0001-arrays-and-hashing.html">Lesson 1</a>.</p>
 
 <h2>3 · How it differs from two pointers</h2>
-<table><tr><th></th><th>Two pointers (0002)</th><th>Sliding window</th></tr>
+<table><tr><th></th><th>Two pointers (Lesson 2)</th><th>Sliding window</th></tr>
 <tr><td>Start</td><td>opposite ends, walk inward</td><td>both at the left, walk right</td></tr>
 <tr><td>What the pointers mean</td><td>two candidate elements</td><td>the two edges of a stretch, and everything between</td></tr>
 <tr><td>What you remember</td><td>nothing, only <code>a[l]</code> and <code>a[r]</code></td><td>a summary of the window: counts, a running sum</td></tr>
@@ -38,7 +58,7 @@
 <p>This is <a href="https://leetcode.com/problems/longest-substring-without-repeating-characters/">LeetCode 3</a>, a Medium. The eight steps from the syllabus, once, in full.</p>
 <p><strong>1 · Restate and examples.</strong> Given a string <code>s</code>, return the length of the longest substring with no repeated character. Examples: <code>"abcabcbb" → 3</code> (<code>"abc"</code>), <code>"bbbbb" → 1</code>, <code>"pwwkew" → 3</code> (<code>"wke"</code>: a <em>substring</em>, so <code>"pwke"</code> doesn't count). Edge cases: empty string → 0, one character → 1, and <code>"abba"</code> → 2, where the second <code>a</code> must not drag the left edge backwards.</p>
 <p><strong>2 · Write it as maths.</strong> For each <code>r</code>, let <code>L(r) = min { l : s[l..r] has no repeat }</code>. The answer is max over r of <code>r − L(r) + 1</code>. The section 2 argument shows <code>L</code> never decreases, so a single <code>l</code> that only increases computes it.</p>
-<p><strong>3 · A simpler version and an analogy.</strong> Simpler: is there a window of length 3 with no repeat? Slide a window of exactly 3 along <code>"abcabcbb"</code> and check each. Analogy: Contains Duplicate from 0001 asked "any repeat in the whole array?" with a set. This asks the same question about a <em>moving range</em>, so the set becomes a counter you can also subtract from.</p>
+<p><strong>3 · A simpler version and an analogy.</strong> Simpler: is there a window of length 3 with no repeat? Slide a window of exactly 3 along <code>"abcabcbb"</code> and check each. Analogy: Contains Duplicate from Lesson 1 asked "any repeat in the whole array?" with a set. This asks the same question about a <em>moving range</em>, so the set becomes a counter you can also subtract from.</p>
 <p><strong>4 · Brute force aloud.</strong> "Try every start <code>i</code>. Extend <code>j</code> to the right, tracking a set, and stop at the first repeat. That is O(n²) time. Re-checking every substring from scratch would be O(n³)."</p>
 <p><strong>5 · Pattern, then optimisation.</strong> "Longest contiguous stretch, and a repeat stays a repeat when I widen the window, so this is a variable sliding window. A Counter of the window's characters tells me when it is invalid. When <code>s[r]</code> would make a count reach 2, I shrink from the left until the count is back to 1."</p>
 <p><strong>6 · Code it.</strong></p>
@@ -158,7 +178,7 @@ for r, ch in enumerate(s):
 print(len(s), enters, leaves, best)</textarea></div>
 <p>1000 characters gave 1000 entries and at most 1000 exits. The inner loop never undoes work it has already paid for.</p>
 
-<h2>8 · The two templates, and a preview of the sixth problem</h2>
+<h2>8 · The two templates</h2>
 <p>Everything in this block is one of these. The difference between <em>longest</em> and <em>shortest</em> is only where you record:</p>
 <table><tr><th>Longest window</th><th>Shortest window</th></tr>
 <tr><td><pre>for r in range(n):
@@ -258,14 +278,14 @@ print(longest_fit(turns, 100))</textarea></div>
 <div class="why">A window has both edges moving right and cares about everything between them. Two pointers on pairs start at opposite ends and look only at the two end values.</div></div>
 
 <h2>Spaced review · two pointers, arrays &amp; hashing</h2>
-<div class="q" data-answer="2"><p>Spaced review · 0002: what do two pointers on a pair-sum need?</p>
+<div class="q" data-answer="2"><p>Spaced review · Lesson 2: what do two pointers on a pair-sum need?</p>
 <label>Every value must be unique</label>
 <label>All values must be positive</label>
 <label>Values must be in order</label>
 <label>The length must be even</label>
 <div class="why">The argument "a[k] ≥ a[l], so that sum is also too big" only holds when the array is sorted.</div></div>
 
-<div class="q" data-answer="0"><p>Spaced review · 0001: what does <code>Counter("hello")["z"]</code> give?</p>
+<div class="q" data-answer="0"><p>Spaced review · Lesson 1: what does <code>Counter("hello")["z"]</code> give?</p>
 <label>0, with no error</label>
 <label>None, with no error</label>
 <label>KeyError, the key's missing</label>
@@ -289,5 +309,5 @@ print(longest_fit(turns, 100))</textarea></div>
 <h2>Real-world task</h2>
 <div class="box">Take the longest-run function from section 6 and write it again from a blank file, then use it on a list of per-message token counts for a conversation of your choice. Print the start and end index of the longest run, not just its length. Change the loop to return the <em>indices</em> by tracking where the best window began.</div>
 <p class="side">Questions, such as "why does the while loop not make this O(n²)?" or "when do I use a window and when two pointers?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0002-two-pointers.html">← 0002 Two pointers</a><a href="../reference/patterns.html">Pattern sheet</a><span>Next: Stack (weeks 3–4)</span></nav>
+<nav class="foot"><a href="0002-two-pointers.html">← DSA, Lesson 2: Two pointers</a><a href="../reference/patterns.html">Pattern sheet</a><span>Next: DSA, Lesson 4: Stack</span></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script><script src="../../assets/pointer-viz.js"></script></body></html>

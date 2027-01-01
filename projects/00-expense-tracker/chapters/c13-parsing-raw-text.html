@@ -1,8 +1,28 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter 13: parsing raw text</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 0 · Chapter 13 · Serves step 12</div>
+<title>Project 0, Lesson 13: Parsing raw text</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0, Lesson 13: Parsing raw text · Serves step 12</div>
 <h1>Turning a line of text into a typed record</h1>
-<p class="lede">Your API stores raw text, and nothing in it can be sorted or added up. <strong>Parsing</strong> means reading text by rules and producing values with proper types: a date as a date, a number as a number. This chapter teaches the string methods, then regular expressions from zero, then a parser with table tests. The example parses forwarded note lines in the notes project. Then do <a href="../guide.html#s12">step 12</a>.</p>
+<div class="box goal"><strong>Project 0 goal: Expense tracker</strong>
+<p><strong>Goes in:</strong> a bank alert text message.</p>
+<p><strong>Comes out:</strong> a clean transaction with a category, duplicates spotted, and spending summaries.</p>
+<p><strong>This lesson gives you:</strong> a parser that turns one line of text into a typed record.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. The job, and why the parser stands alone</h3>
+<ul><li>Parsing: read text by rules, get typed values.</li><li>Pure function: the result depends only on its input.</li><li>No database or web, so testing is easy.</li></ul>
+<h3>2. String methods first</h3>
+<ul><li><code>strip()</code> removes spaces at both ends.</li><li><code>split()</code> cuts text into a list at spaces.</li><li><code>&quot; &quot;.join(line.split())</code> squeezes repeated spaces.</li><li><code>split</code> cannot tell you the shape is wrong.</li></ul>
+<h3>3. Regular expressions from zero</h3>
+<ul><li>Regex: a pattern for the shape of text.</li><li><code>search</code> looks anywhere. <code>fullmatch</code> needs the whole text.</li><li><code>(?P&lt;ref&gt;...)</code> is a named group. No match: <code>None</code>.</li><li><code>+</code> takes as much as it can, <code>+?</code> as little.</li></ul>
+<h3>4. From strings to real types</h3>
+<ul><li>Exact numbers: <code>Decimal</code>, built from a string.</li><li>Remove commas first: <code>Decimal</code> rejects <code>1,250</code>.</li><li><code>strptime(text, format).date()</code> turns text into a date.</li><li>A wrong or impossible date raises <code>ValueError</code>.</li></ul>
+<h3>5. A record type for the result</h3>
+<ul><li>Dataclass: a class where you list fields and types.</li><li><code>frozen=True</code> makes the record read-only.</li><li>Records with equal fields are equal.</li><li>It does not check types. Convert values first.</li></ul>
+<h3>7. Table tests with parametrize</h3>
+<ul><li>One test function runs once for each (input, expected) pair.</li><li><code>@pytest.mark.parametrize(&quot;line, expected&quot;, CASES)</code></li><li>Also test lines that must give <code>None</code>.</li></ul>
+</section>
+<p class="lede">Your API stores raw text, and nothing in it can be sorted or added up. <strong>Parsing</strong> means reading text by rules and producing values with proper types: a date as a date, a number as a number. This lesson teaches the string methods, then regular expressions from zero, then a parser with table tests. The example parses forwarded note lines in the notes project. Then do <a href="../guide.html#s12">step 12</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> you can write and read a regular expression with named groups, convert the captured pieces into dates and exact numbers, try several formats in order, treat "I cannot read this" as a normal answer, and test it all from one table. About 90 minutes.</div>
 
@@ -95,7 +115,7 @@ print(re.fullmatch(lazy, line).groupdict())</textarea></div>
 <p>The greedy title swallows <code>(1.5h)</code>, the optional group matches nothing, and no error appears. A group that took no part has the value <code>None</code>.</p>
 
 <h2>4 · From strings to real types</h2>
-<p><strong><code>Decimal</code></strong> (from <code>decimal</code>) is Python's exact decimal number, what psycopg returns for <code>NUMERIC</code> (<a href="c12-tables-keys-and-migrations.html">chapter 12</a>). Build it from a <em>string</em>. It rejects thousands separators, so remove commas first.</p>
+<p><strong><code>Decimal</code></strong> (from <code>decimal</code>) is Python's exact decimal number, what psycopg returns for <code>NUMERIC</code> (<a href="c12-tables-keys-and-migrations.html">Lesson 12</a>). Build it from a <em>string</em>. It rejects thousands separators, so remove commas first.</p>
 <p><strong><code>datetime.strptime(s, format)</code></strong> reads a date string using a format you describe, and raises <code>ValueError</code> if the string does not fit or the date does not exist <a href="https://docs.python.org/3.12/library/datetime.html#strftime-and-strptime-behavior">[format codes]</a>. <code>.date()</code> keeps the day and drops the time.</p>
 <table>
 <tr><th>Code</th><th>Means</th><th>Example</th></tr>
@@ -120,7 +140,7 @@ except ValueError as err:
     print("ValueError:", err)</textarea></div>
 
 <h2>5 · A record type for the result</h2>
-<p>A dictionary would work, but a misspelled key fails late. A <strong>dataclass</strong> is a class where you list the fields with their types and Python writes the constructor, the printed form and <code>==</code> for you <a href="https://docs.python.org/3.12/library/dataclasses.html">[dataclasses]</a>. <code>@dataclass</code> is a decorator (<a href="c02-python-modules-types-decorators.html">chapter 2</a>). <code>frozen=True</code> makes the record read-only. Before you run it, guess what the last line does:</p>
+<p>A dictionary would work, but a misspelled key fails late. A <strong>dataclass</strong> is a class where you list the fields with their types and Python writes the constructor, the printed form and <code>==</code> for you <a href="https://docs.python.org/3.12/library/dataclasses.html">[dataclasses]</a>. <code>@dataclass</code> is a decorator (<a href="c02-python-modules-types-decorators.html">Lesson 2</a>). <code>frozen=True</code> makes the record read-only. Before you run it, guess what the last line does:</p>
 <div class="py box" data-py><textarea>from dataclasses import dataclass
 
 
@@ -135,7 +155,7 @@ second = Tag("food", 2)
 print(first)
 print(first == second)
 first.uses = 3</textarea></div>
-<p>Two records with equal fields are equal, which makes tests one line long. A dataclass does not check the types you pass in; your parser is responsible for converting first. (A Pydantic model from <a href="c05-request-bodies-and-pydantic.html">chapter 5</a> would also work, and does check.)</p>
+<p>Two records with equal fields are equal, which makes tests one line long. A dataclass does not check the types you pass in; your parser is responsible for converting first. (A Pydantic model from <a href="c05-request-bodies-and-pydantic.html">Lesson 5</a> would also work, and does check.)</p>
 
 <h2>6 · Worked example: the note-line parser</h2>
 <p>A new module in the notes project, <code>app/parsing.py</code>. It imports nothing from FastAPI or psycopg.</p>
@@ -334,7 +354,7 @@ PATTERNS = [
 <label>A literal question mark</label>
 <div class="why"><code>(?:</code> groups without capturing, and the <code>?</code> after the closing parenthesis allows zero or one of them. A literal question mark is written <code>\?</code>.</div></div>
 
-<div class="q" data-answer="1"><p>5. (Chapter 12.) Which column type should hold a parsed <code>Decimal</code> amount?</p>
+<div class="q" data-answer="1"><p>5. (Lesson 12.) Which column type should hold a parsed <code>Decimal</code> amount?</p>
 <label>A floating-point type column</label>
 <label>A NUMERIC type column</label>
 <label>A plain TEXT column</label>
@@ -343,5 +363,5 @@ PATTERNS = [
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>Python's <a href="https://docs.python.org/3.12/howto/regex.html">regular expression how-to</a> covers more of the pattern language.</p>
-<nav class="foot"><a href="c12-tables-keys-and-migrations.html">← Chapter 12: tables, keys and migrations</a><a href="../guide.html#s12">Step 12</a><a href="../guide.html">Project 0 guide →</a></nav>
+<nav class="foot"><a href="c12-tables-keys-and-migrations.html">← Project 0, Lesson 12: Tables and migrations</a><a href="../guide.html#s12">Step 12</a><a href="../guide.html">Project 0 guide →</a></nav>
 </main><script src="../../../assets/quiz.js"></script><script src="../../../assets/pyrunner.js"></script></body></html>

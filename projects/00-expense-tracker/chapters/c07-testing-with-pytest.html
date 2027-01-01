@@ -1,8 +1,32 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter 7: testing with pytest</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 0 · Chapter 7 · Before step 6</div>
+<title>Project 0, Lesson 7: Testing with pytest</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0, Lesson 7: Testing with pytest · Before step 6</div>
 <h1>Automated tests with pytest, and the import wall</h1>
-<p class="lede">Until now you checked your API by typing curl commands and reading the answers. That does not scale: every new endpoint means retyping old checks, and you will forget some. A <strong>test</strong> is a small Python function that does the check for you and says pass or fail. This chapter teaches pytest (the test runner), FastAPI's test client, fixtures, and the first wall almost everyone hits: <code>ModuleNotFoundError: No module named 'app'</code>. The example is the notes API from chapter 1. Then you do <a href="../guide.html#s6">step 6</a> on your own project.</p>
+<div class="box goal"><strong>Project 0 goal: Expense tracker</strong>
+<p><strong>Goes in:</strong> a bank alert text message.</p>
+<p><strong>Comes out:</strong> a clean transaction with a category, duplicates spotted, and spending summaries.</p>
+<p><strong>This lesson gives you:</strong> tests that check your API for you.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Why write tests at all</h3>
+<ul><li>A test is code that checks your code.</li><li>A regression: it worked before, and now it is broken.</li><li>Tests say exactly what the API should do.</li></ul>
+<h3>2. pytest: the rules and your first test</h3>
+<ul><li>Test files: <code>test_*.py</code> or <code>*_test.py</code></li><li>Test function names start with <code>test_</code>.</li><li>A false <code>assert</code> makes the test fail.</li><li>A badly named test is silently skipped.</li></ul>
+<h3>3. The wall: No module named 'app'</h3>
+<ul><li><code>TestClient</code> calls your app without starting a server.</li><li>Plain <code>pytest</code> does not add the project root to <code>sys.path</code>.</li><li>Fix: <code>pythonpath = ["."]</code> under <code>[tool.pytest.ini_options]</code>.</li><li>That section lives in <code>pyproject.toml</code>.</li></ul>
+<h3>4. Running tests: the flags you need</h3>
+<ul><li><code>-v</code> shows names; <code>-q</code> is short; <code>-s</code> shows prints.</li><li><code>-x</code> stops at first failure; <code>--lf</code> reruns failed.</li><li><code>-k "word"</code> runs tests whose names contain it.</li><li><code>file.py::test_name</code> runs one test.</li></ul>
+<h3>5. Reading a red failure</h3>
+<ul><li>Red means failed; green means passed.</li><li>The <code>&gt;</code> mark shows the line that failed.</li><li><code>E</code> lines show why, with the real values.</li></ul>
+<h3>6. Arrange, Act, Assert</h3>
+<ul><li>Arrange: set up what the test needs.</li><li>Act: do the one thing you are testing.</li><li>Assert: check the result.</li><li>One test checks one behaviour, with a clear name.</li></ul>
+<h3>7. Fixtures, and a bug that makes tests lie</h3>
+<ul><li>Shared data leaks between tests; start each test clean.</li><li>A fixture prepares things; a test asks for it by name.</li><li>Before <code>yield</code> is setup; after it is cleanup.</li><li>Put shared fixtures in <code>conftest.py</code>.</li></ul>
+<h3>8. Prove a test can fail</h3>
+<ul><li>A test that cannot fail proves nothing.</li><li>Break the code on purpose and see red.</li><li>Restore the code and see green.</li></ul>
+</section>
+<p class="lede">Until now you checked your API by typing curl commands and reading the answers. That does not scale: every new endpoint means retyping old checks, and you will forget some. A <strong>test</strong> is a small Python function that does the check for you and says pass or fail. This lesson teaches pytest (the test runner), FastAPI's test client, fixtures, and the first wall almost everyone hits: <code>ModuleNotFoundError: No module named 'app'</code>. The example is the notes API from Lesson 1. Then you do <a href="../guide.html#s6">step 6</a> on your own project.</p>
 
 <div class="box win"><strong>Your win:</strong> you can write tests for an endpoint, run all of them or just one, read a failure, keep tests from leaking data into each other, and fix the import wall by knowing why it happens. About 75 minutes.</div>
 
@@ -13,11 +37,11 @@
 <ul>
 <li><strong>Regression protection.</strong> A <strong>regression</strong> is something that worked yesterday and is broken today because of a change elsewhere. Run all tests after every change and you find it in seconds, not in a week.</li>
 <li><strong>A precise spec.</strong> Writing <code>assert status == 404</code> forces you to decide what the API should do.</li>
-<li><strong>Safe changes.</strong> In chapters 8 to 10 you will replace the in-memory store with a database. If your tests still pass afterwards, the API still behaves the same.</li>
+<li><strong>Safe changes.</strong> In lessons 8 to 10 you will replace the in-memory store with a database. If your tests still pass afterwards, the API still behaves the same.</li>
 </ul>
 
 <h2>2 · pytest: the rules and your first test</h2>
-<p><strong>pytest</strong> is a program that finds your tests, runs each one, and reports. You installed it as a dev dependency in chapter 1. It finds tests by <strong>discovery rules</strong>, which are naming conventions: <a href="https://docs.pytest.org/en/stable/explanation/goodpractices.html">[source: pytest conventions]</a></p>
+<p><strong>pytest</strong> is a program that finds your tests, runs each one, and reports. You installed it as a dev dependency in Lesson 1. It finds tests by <strong>discovery rules</strong>, which are naming conventions: <a href="https://docs.pytest.org/en/stable/explanation/goodpractices.html">[source: pytest conventions]</a></p>
 <table>
 <tr><th>Thing</th><th>Rule (pytest's defaults)</th></tr>
 <tr><td>Test file</td><td>Named <code>test_*.py</code> (such as <code>test_notes.py</code>) or <code>*_test.py</code>. I use the first form everywhere.</td></tr>
@@ -31,7 +55,7 @@
 
 <h2>3 · The wall: <code>No module named 'app'</code></h2>
 <p>Before we test the API, hit the problem on purpose, because you will hit it in step 6. We need the <strong>test client</strong> first. FastAPI provides <code>TestClient</code>: an object that sends requests straight into your app <em>inside the same Python process</em>. No server is started and no network is used; you call <code>client.get("/health")</code> and get a response object back. It is built on <strong>httpx</strong>, an HTTP library, which is why you installed <code>httpx</code> as a dev dependency. <a href="https://fastapi.tiangolo.com/tutorial/testing/">[source: FastAPI testing]</a> The test functions are ordinary <code>def</code> functions.</p>
-<p>The project layout (from chapter 1) has the application package <code>app</code> and a <code>tests</code> folder <strong>with no <code>__init__.py</code> in it</strong>. Create <code>tests/test_notes.py</code>:</p>
+<p>The project layout (from Lesson 1) has the application package <code>app</code> and a <code>tests</code> folder <strong>with no <code>__init__.py</code> in it</strong>. Create <code>tests/test_notes.py</code>:</p>
 <pre class="cmd">from fastapi.testclient import TestClient
 
 from app.main import app
@@ -61,7 +85,7 @@ def test_health():
 # ERROR tests/test_notes.py
 # !!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
 # =============================== 1 error in 0.37s ===============================</span></pre>
-<p>The code is fine and <code>app/main.py</code> exists. The problem is <em>where Python looks</em>. When a file says <code>from app.main import app</code>, Python searches a list of folders called <code><strong>sys.path</strong></code>, in order, for a folder or file named <code>app</code>. <a href="c02-python-modules-types-decorators.html">Chapter 2</a> teaches <code>sys.path</code>; in short, if <code>app</code> is not inside one of those folders, the import fails. So the question is: what is in <code>sys.path</code> while pytest runs? I printed it from inside a test (a throwaway file with <code>print(sys.path[:4])</code> loop, run with <code>-s</code>, which lets <code>print</code> output show):</p>
+<p>The code is fine and <code>app/main.py</code> exists. The problem is <em>where Python looks</em>. When a file says <code>from app.main import app</code>, Python searches a list of folders called <code><strong>sys.path</strong></code>, in order, for a folder or file named <code>app</code>. <a href="c02-python-modules-types-decorators.html">Lesson 2</a> teaches <code>sys.path</code>; in short, if <code>app</code> is not inside one of those folders, the import fails. So the question is: what is in <code>sys.path</code> while pytest runs? I printed it from inside a test (a throwaway file with <code>print(sys.path[:4])</code> loop, run with <code>-s</code>, which lets <code>print</code> output show):</p>
 <pre class="cmd">uv run pytest -s -q tests/test_path.py
 <span class="exp"># /home/you/notes-api/tests
 # /home/you/notes-api/.venv/bin
@@ -107,7 +131,7 @@ uv run pytest -q
 <p>Add more tests (section 7 has the full file), then use these. A <strong>flag</strong> is a word starting with <code>-</code> that changes a command's behaviour.</p>
 <table>
 <tr><th>Command</th><th>What it does</th></tr>
-<tr><td><code>uv run pytest</code></td><td>Runs every collected test. Each <code>.</code> is a pass, <code>F</code> a failure, <code>E</code> an error outside the assert.</td></tr>
+<tr><td><code>uv run pytest</code></td><td>Runs every collected test. Each <code>.</code> is a pass, <code>F</code> a failure, <code>E</code> an error in setup (a fixture), before the test body could run.</td></tr>
 <tr><td><code>-q</code></td><td>Quiet: shorter output.</td></tr>
 <tr><td><code>-v</code></td><td>Verbose: one line per test with its name and PASSED/FAILED.</td></tr>
 <tr><td><code>-x</code></td><td>Stop at the first failure. Useful when one break causes twenty.</td></tr>
@@ -192,7 +216,7 @@ uv run pytest -q tests/test_notes.py::test_list_starts_empty
 <span class="exp"># .                                                                        [100%]
 # 1 passed in 0.31s</span></pre>
 <p>Same test, same code: it fails in the full run and passes alone. This is a <strong>test leak</strong>: earlier tests left notes in the shared dictionary and a later test saw them. It is a real, common bug, and it makes results depend on order, which is the worst kind of unreliable. The cure is that <strong>every test starts from a clean store</strong>.</p>
-<p>A <strong>fixture</strong> is a function that prepares something for tests and hands it over. You mark it with <code>@pytest.fixture</code> (a <em>decorator</em>: a line above a function that changes how it behaves; chapter 2 covers decorators). A test <em>asks</em> for a fixture by naming it as a parameter; pytest runs the fixture and passes in what it produced. Shared fixtures live in a file called <code>conftest.py</code> that pytest loads automatically, so tests never import it. Create <code>tests/conftest.py</code>:</p>
+<p>A <strong>fixture</strong> is a function that prepares something for tests and hands it over. You mark it with <code>@pytest.fixture</code> (a <em>decorator</em>: a line above a function that changes how it behaves; Lesson 2 covers decorators). A test <em>asks</em> for a fixture by naming it as a parameter; pytest runs the fixture and passes in what it produced. Shared fixtures live in a file called <code>conftest.py</code> that pytest loads automatically, so tests never import it. Create <code>tests/conftest.py</code>:</p>
 <pre class="cmd">import pytest
 from fastapi.testclient import TestClient
 
@@ -219,7 +243,7 @@ def client():
 <p>The leak is gone. Each test now gets its own empty store, and tests can run in any order, alone or together.</p>
 
 <h2>8 · Prove a test can fail</h2>
-<p>A test that cannot fail proves nothing. After you write a test, break the code on purpose and watch it go red. I replaced the 404 check in <code>get_note</code> with <code>return notes.get(note_id)</code> (the mistake from chapter 6) and ran everything:</p>
+<p>A test that cannot fail proves nothing. After you write a test, break the code on purpose and watch it go red. I replaced the 404 check in <code>get_note</code> with <code>return notes.get(note_id)</code> (the mistake from Lesson 6) and ran everything:</p>
 <pre class="cmd">uv run pytest -q
 <span class="exp"># ...F..                                                                   [100%]
 # _________________________ test_get_missing_note_is_404 _________________________
@@ -272,7 +296,7 @@ def test_list_starts_empty(client):
 <h2>10 · Your turn: faded task</h2>
 <ol>
 <li><strong>Completed example:</strong> section 9. Type it, run it, break something on purpose, and see red.</li>
-<li><strong>Half-completed:</strong> write a test for the notes API's <code>DELETE /notes/{note_id}</code> (chapter 6: 204 on success, 404 when missing). Fill the gaps:
+<li><strong>Half-completed:</strong> write a test for the notes API's <code>DELETE /notes/{note_id}</code> (Lesson 6: 204 on success, 404 when missing). Fill the gaps:
 <pre class="cmd">def test_delete_note(client):
     created = client.post("/notes", json={"title": "Old", "body": "x"}).json()
 
@@ -299,7 +323,7 @@ Gap 1: the success status. Gap 2: an empty body, as bytes (<code>response.conten
 
 def test_delete_missing_note_is_404(client):
     assert client.delete("/notes/999").status_code == 404</pre>
-<p><code>b""</code> is an empty bytes value. I ran both tests against the chapter 6 endpoint: <code>8 passed</code> for the whole file.</p>
+<p><code>b""</code> is an empty bytes value. I ran both tests against the Lesson 6 endpoint: <code>8 passed</code> for the whole file.</p>
 </div></details></li>
 <li><strong>Your own:</strong> <a href="../guide.html#s6">step 6</a> asks for tests for your own project's endpoints, including the import fix and the clean-store fixture. Use the check at the end of that step.</li>
 </ol>
@@ -348,7 +372,7 @@ def test_delete_missing_note_is_404(client):
 <label>pytest tests/test_notes.py -x test_health</label>
 <div class="why">File path, two colons, then the function name. <code>-k test_health</code> would also work by matching names; <code>-x</code> only stops at the first failure.</div></div>
 
-<div class="q" data-answer="1"><p>5. (Chapter 6) A route is <code>/notes/{note_id}</code> with <code>note_id: int</code>. A test calls <code>client.get("/notes/abc")</code>. Which status results?</p>
+<div class="q" data-answer="1"><p>5. (Lesson 6) A route is <code>/notes/{note_id}</code> with <code>note_id: int</code>. A test calls <code>client.get("/notes/abc")</code>. Which status results?</p>
 <label>404 Not Found</label>
 <label>422 Unprocessable Entity</label>
 <label>500 Server Error</label>
@@ -358,5 +382,5 @@ def test_delete_missing_note_is_404(client):
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>pytest's page <a href="https://docs.pytest.org/en/stable/explanation/pythonpath.html">import mechanisms and sys.path</a> describes the other import modes and why packages with <code>__init__.py</code> behave differently, and <a href="https://docs.pytest.org/en/stable/how-to/fixtures.html">how to use fixtures</a> covers fixture scopes and teardown. FastAPI's <a href="https://fastapi.tiangolo.com/tutorial/testing/">testing tutorial</a> shows the client in more detail.</p>
 <p class="side">Anything unclear? Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="c06-path-parameters-and-errors.html">← Chapter 6: path parameters and errors</a><a href="../guide.html#s6">Step 6 in the guide</a><a href="c08-docker-and-postgres.html">Chapter 8: Docker and Postgres →</a></nav>
+<nav class="foot"><a href="c06-path-parameters-and-errors.html">← Project 0, Lesson 6: Path and query parameters, errors</a><a href="../guide.html#s6">Step 6 in the guide</a><a href="c08-docker-and-postgres.html">Project 0, Lesson 8: Docker and PostgreSQL →</a></nav>
 </main><script src="../../../assets/quiz.js"></script></body></html>

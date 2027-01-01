@@ -1,8 +1,28 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter 8: Docker and PostgreSQL</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 0 · Chapter 8 · Before step 7</div>
+<title>Project 0, Lesson 8: Docker and PostgreSQL</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0, Lesson 8: Docker and PostgreSQL · Before step 7</div>
 <h1>Running a database in Docker</h1>
-<p class="lede">So far your data lived in a Python list and vanished when the server stopped. A <strong>database</strong> keeps data on disk, so it survives restarts, and lets many programs use it safely. You will run PostgreSQL, a popular database, inside Docker, which means you install nothing on your computer except Docker itself. This chapter teaches Docker's commands, PostgreSQL's basics and the <code>psql</code> tool, with a complete example in a different project (a notes API). Type it, then do <a href="../guide.html#s7">step 7</a>.</p>
+<div class="box goal"><strong>Project 0 goal: Expense tracker</strong>
+<p><strong>Goes in:</strong> a bank alert text message.</p>
+<p><strong>Comes out:</strong> a clean transaction with a category, duplicates spotted, and spending summaries.</p>
+<p><strong>This lesson gives you:</strong> a database running in Docker that keeps your data.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. What a container is</h3>
+<ul><li>A container is a program with its own private view.</li><li>It shares your computer's kernel, so it starts fast.</li><li>An image is the package; a container runs from it.</li><li>The daemon does the work; <code>docker</code> asks it.</li></ul>
+<h3>2. What PostgreSQL is</h3>
+<ul><li>PostgreSQL is a database server; programs connect to it.</li><li>A server holds databases; a database holds tables.</li><li>Its default port is 5432.</li><li><code>psql</code> is its text client; <code>\q</code> quits.</li></ul>
+<h3>3. The Docker commands you need</h3>
+<ul><li><code>docker run</code> creates a container; <code>-d</code> runs it behind.</li><li><code>-p 5433:5432</code>: your computer's port, then the container's.</li><li><code>stop</code> keeps the container; <code>rm</code> deletes it.</li><li>Something wrong? Read <code>docker logs</code> first.</li></ul>
+<h3>4. The PostgreSQL image's settings</h3>
+<ul><li><code>POSTGRES_PASSWORD</code> is required; pass it with <code>-e</code>.</li><li><code>POSTGRES_DB</code> creates a database at first start.</li><li>A simple password is only for your own practice database.</li></ul>
+<h3>5. Volumes: why data survives</h3>
+<ul><li>Deleting a container throws away its own files.</li><li>A volume stores data outside the container.</li><li>PostgreSQL 18: mount the volume at <code>/var/lib/postgresql</code>.</li><li><code>docker volume rm</code> deletes your data forever.</li></ul>
+<h3>7. The connection URL</h3>
+<ul><li><code>postgresql://user:password@host:port/database</code></li><li>The URL port is the left number of <code>-p</code>.</li><li>Read it from <code>DATABASE_URL</code>; never commit a real one.</li></ul>
+</section>
+<p class="lede">So far your data lived in a Python dictionary and vanished when the server stopped. A <strong>database</strong> keeps data on disk, so it survives restarts, and lets many programs use it safely. You will run PostgreSQL, a popular database, inside Docker, which means you install nothing on your computer except Docker itself. This lesson teaches Docker's commands, PostgreSQL's basics and the <code>psql</code> tool, with a complete example in a different project (a notes API). Type it, then do <a href="../guide.html#s7">step 7</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> you can start, stop, inspect and delete a PostgreSQL container; explain why your data survives deleting it; open <code>psql</code>; read a connection URL; and diagnose the five errors a beginner hits. About 60 minutes.</div>
 
@@ -18,7 +38,7 @@
 <p>Docker is made of two parts: the <strong>daemon</strong>, a background service that does the work, and the <code>docker</code> command, which asks the daemon to do things. If the daemon is not running, every <code>docker</code> command fails (section 9).</p>
 
 <h2>2 · What PostgreSQL is</h2>
-<p><strong>PostgreSQL</strong> (say "post-gres") is a <strong>server</strong>: a program that waits for other programs to connect and ask questions. One PostgreSQL server holds several <strong>databases</strong>; each database holds <strong>tables</strong>; a table is a grid of rows and named columns (<a href="c09-sql-and-psycopg.html">chapter 9</a> is all about tables). Programs that connect to it are <strong>clients</strong>; your FastAPI app will be one, and <code>psql</code> (section 6) is another.</p>
+<p><strong>PostgreSQL</strong> (say "post-gres") is a <strong>server</strong>: a program that waits for other programs to connect and ask questions. One PostgreSQL server holds several <strong>databases</strong>; each database holds <strong>tables</strong>; a table is a grid of rows and named columns (<a href="c09-sql-and-psycopg.html">Lesson 9</a> is all about tables). Programs that connect to it are <strong>clients</strong>; your FastAPI app will be one, and <code>psql</code> (section 6) is another.</p>
 <p>A server listens on a numbered <strong>port</strong>, like a flat number in a building. PostgreSQL's default is <strong>5432</strong>. A client says "connect to this machine, port 5432".</p>
 
 <h2>3 · The Docker commands you need</h2>
@@ -74,7 +94,7 @@ docker ps
 # ... LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu ...
 # ... LOG:  listening on IPv4 address "0.0.0.0", port 5432
 # ... LOG:  database system is ready to accept connections</span></pre>
-<p><code>pg_isready</code> is a small tool that asks a PostgreSQL server "are you accepting connections?". It exits quietly with a yes or no, which scripts can use:</p>
+<p><code>pg_isready</code> is a small tool that asks a PostgreSQL server "are you accepting connections?". It prints a one-line answer, and also returns a yes or no exit code that scripts can use:</p>
 <pre class="cmd">docker exec notes-db pg_isready -U postgres
 <span class="exp"># /var/run/postgresql:5432 - accepting connections</span></pre>
 <p>Now open <code>psql</code>, the text client that ships inside the image. <code>-U postgres</code> is the user, <code>-d notes</code> the database to open:</p>
@@ -116,7 +136,7 @@ docker exec notes-db pg_isready -U postgres
 <p><code>Exited (0)</code> means it stopped cleanly. Note that <code>docker ps</code> without <code>-a</code> would not have shown it at all.</p>
 
 <h3>The proof that data survives</h3>
-<p>Put a row in a table, delete the container, create a new one on the same volume, and look. (The <code>INSERT</code> and <code>SELECT</code> commands are explained in chapter 9; today only watch whether the row comes back.)</p>
+<p>Put a row in a table, delete the container, create a new one on the same volume, and look. (The <code>INSERT</code> and <code>SELECT</code> commands are explained in Lesson 9; today only watch whether the row comes back.)</p>
 <pre class="cmd">docker exec notes-db psql -U postgres -d notes -c "CREATE TABLE demo(id int, label text); INSERT INTO demo VALUES (1,'survives');"
 <span class="exp"># INSERT 0 1</span>
 docker rm notes-db
@@ -198,7 +218,7 @@ notes=# \q</pre>
 <label>Change the published port number</label>
 <div class="why">The program inside explains why it stopped in its logs (for example a missing password). Run <code>docker logs notes-db</code> before changing anything.</div></div>
 
-<div class="q" data-answer="3"><p>4. (Chapter 1) Why is <code>.venv</code> not committed to git?</p>
+<div class="q" data-answer="3"><p>4. (Lesson 1) Why is <code>.venv</code> not committed to git?</p>
 <label>Git refuses folders with dots</label>
 <label>It stores your git commits</label>
 <label>Libraries are copyrighted code files</label>
@@ -214,6 +234,6 @@ notes=# \q</pre>
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>The <a href="https://docs.docker.com/reference/cli/docker/container/run/"><code>docker run</code> reference</a> lists every flag; the <a href="https://www.postgresql.org/docs/18/app-psql.html">psql manual</a> lists every meta-command. Neither is required.</p>
-<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which chapters get a second look.</p>
-<nav class="foot"><a href="c07-testing-with-pytest.html">← Chapter 7: testing with pytest</a><a href="../guide.html#s7">Guide step 7</a><a href="c09-sql-and-psycopg.html">Chapter 9: SQL and psycopg →</a></nav>
+<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which lessons get a second look.</p>
+<nav class="foot"><a href="c07-testing-with-pytest.html">← Project 0, Lesson 7: Testing with pytest</a><a href="../guide.html#s7">Guide step 7</a><a href="c09-sql-and-psycopg.html">Project 0, Lesson 9: SQL and psycopg →</a></nav>
 </main><script src="../../../assets/quiz.js"></script></body></html>

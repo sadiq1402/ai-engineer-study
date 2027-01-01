@@ -1,22 +1,33 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Choosing a model</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
-<div class="kicker">Lesson 0012 · Module 1.12</div>
+<title>LLM Foundations, Lesson 12: Choosing a model</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">LLM Foundations, Lesson 12: Choosing a model</div>
 <h1>Choose a model with your own tests, not the leaderboard</h1>
-<p class="lede">This is the Module 1 capstone. Each earlier lesson gave you one lens: tokens and cost (<a href="0002-tokenization.html">0002</a>), latency (1.5), sampling and reasoning effort (1.6, 1.7), context (1.8), failure modes (1.9), the landscape (1.10) and benchmarks (<a href="0011-benchmarks.html">0011</a>). This lesson puts them together into one repeatable decision.</p>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> write a one-page model decision that you can defend.</p>
+<p><strong>Why it matters:</strong> Your own tests should choose the model, not a leaderboard.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Eight dimensions</h3>
+<ul><li>Capability, quality, latency, cost.</li><li>Context, modality, privacy and deployment, product features.</li><li>Gate (hard requirement): a model that fails it is out.</li><li>Everything else is a trade-off that you give weights.</li></ul>
+<h3>3. Six steps to choose a model</h3>
+<ul><li>Define the task, then write the gates and targets.</li><li>Shortlist 2–4 models; test on 50–200 real inputs.</li><li>Measure quality, speed and cost; read every failure.</li><li>Choose, pin the version and write it down.</li></ul>
+</section>
+<p class="lede">This is the final lesson of LLM Foundations. Each earlier lesson gave you one lens: tokens and cost (<a href="0002-tokenization.html">Lesson 2</a>), latency (Lesson 5), sampling and reasoning effort (Lessons 6 and 7), context (Lesson 8), failure modes (Lesson 9), the landscape (Lesson 10) and benchmarks (<a href="0011-benchmarks.html">Lesson 11</a>). This lesson puts them together into one repeatable decision.</p>
 <div class="box win"><strong>Your win:</strong> for a real tutor feature, write a one-page model decision you can defend. It lists the hard requirements, the weighted trade-offs, a monthly cost estimate and the evidence from your own test set.</div>
 
 <h2>1 · Eight dimensions</h2>
 <p>Provider guides name the same core axes: capability, speed and cost. <a href="https://platform.claude.com/docs/en/about-claude/models/choosing-a-model">[Anthropic: Choosing a model]</a> <a href="https://developers.openai.com/api/docs/guides/model-selection">[OpenAI: Model selection]</a> For a product decision, split them into eight.</p>
 <table>
 <tr><th>Dimension</th><th>Question for the tutor</th><th>Where you learned it</th></tr>
-<tr><td><strong>Capability</strong></td><td>Can it do the task at all? Examples: multi-step maths, reading a handwritten photo, calling tools.</td><td>1.7, 1.9</td></tr>
-<tr><td><strong>Quality</strong></td><td>How often is it right, well-pitched and in the right tone on <em>your</em> data? Ask "how reliably?", not "can it?".</td><td>1.9, 0011</td></tr>
-<tr><td><strong>Latency</strong></td><td>Time to first token and tokens per second at your typical output length.</td><td>1.5</td></tr>
-<tr><td><strong>Cost</strong></td><td>Price × tokens × volume. Hindi and Hinglish change the token count.</td><td>0002</td></tr>
-<tr><td><strong>Context</strong></td><td>Does the window fit the syllabus, the chat history and the retrieved notes, and does the model actually use them?</td><td>1.8</td></tr>
-<tr><td><strong>Modality</strong></td><td>Image input for photos of homework, audio for voice, and structured output.</td><td>1.10</td></tr>
-<tr><td><strong>Privacy and deployment</strong></td><td>Where the data goes, retention, region, API vs self-hosted open weights, licence.</td><td>1.10</td></tr>
-<tr><td><strong>Product features</strong></td><td>Streaming, tool use, JSON mode, prompt caching, batch API, rate limits, version pinning and the deprecation schedule.</td><td>1.10</td></tr>
+<tr><td><strong>Capability</strong></td><td>Can it do the task at all? Examples: multi-step maths, reading a handwritten photo, calling tools.</td><td>Lessons 7 and 9</td></tr>
+<tr><td><strong>Quality</strong></td><td>How often is it right, well-pitched and in the right tone on <em>your</em> data? Ask "how reliably?", not "can it?".</td><td>Lessons 9 and 11</td></tr>
+<tr><td><strong>Latency</strong></td><td>Time to first token and tokens per second at your typical output length.</td><td>Lesson 5</td></tr>
+<tr><td><strong>Cost</strong></td><td>Price × tokens × volume. Hindi and Hinglish change the token count.</td><td>Lesson 2</td></tr>
+<tr><td><strong>Context</strong></td><td>Does the window fit the syllabus, the chat history and the retrieved notes, and does the model actually use them?</td><td>Lesson 8</td></tr>
+<tr><td><strong>Modality</strong></td><td>Image input for photos of homework, audio for voice, and structured output.</td><td>Lesson 10</td></tr>
+<tr><td><strong>Privacy and deployment</strong></td><td>Where the data goes, retention, region, API vs self-hosted open weights, licence.</td><td>Lesson 10</td></tr>
+<tr><td><strong>Product features</strong></td><td>Streaming, tool use, JSON mode, prompt caching, batch API, rate limits, version pinning and the deprecation schedule.</td><td>Lesson 10</td></tr>
 </table>
 <p>Two of these behave differently from the rest. Some requirements are <a href="../reference/glossary.html#hard-requirement">hard requirements</a>: if student data must stay in a given region, a model that can't do that is out, however good it is. Everything else is a <strong>trade-off</strong> that you weight. Anthropic's eval guide makes the same point: real use cases need criteria that are specific and measurable across several dimensions at once. <a href="https://platform.claude.com/docs/en/test-and-evaluate/define-success">[Anthropic: Define success criteria]</a></p>
 
@@ -48,20 +59,20 @@
  {"key":"hindi","label":"Passes our Hindi quality bar (from tests)","on":false}]}'></div>
 <p class="side">The scores here are made up. In real life, every score in the Quality row comes from <em>your</em> test run (step 5 below), not from a leaderboard. Turn off the region gate and push Latency and Cost weights to 0: A overtakes B. The privacy gate is what keeps A out, so you can now say exactly what that requirement costs you.</p>
 
-<h2>3 · The workflow</h2>
+<h2>3 · Six steps to choose a model</h2>
 <ol>
 <li><strong>Define the task.</strong> Write one sentence, plus 5 real example inputs. "Tutor" is not a task. "Give a Socratic hint for a photographed Class 9 algebra problem" is a task.</li>
 <li><strong>Write the requirements.</strong> Split them into gates (region, modality, licence, minimum context) and weighted targets (for example, "a correct hint in at least 95% of cases, first token under 1.5 s, under ₹X per 1,000 requests").</li>
-<li><strong>Shortlist 2–4 models.</strong> Drop models that fail a gate, then use benchmarks and the landscape to choose candidates (<a href="0011-benchmarks.html">0011</a>). Include at least one cheaper option.</li>
+<li><strong>Shortlist 2–4 models.</strong> Drop models that fail a gate, then use benchmarks and the landscape to choose candidates (<a href="0011-benchmarks.html">Lesson 11</a>). Include at least one cheaper option.</li>
 <li><strong>Test.</strong> Build a small <a href="../reference/glossary.html#eval-set">eval set</a> of 50–200 real, anonymised student inputs, including Hinglish, blurry photos and trick questions. Use the same prompt for every model, adjusted only where a provider's docs require it. Pin the model versions. Anthropic calls a good eval set "the most important step". <a href="https://platform.claude.com/docs/en/about-claude/models/choosing-a-model">[Anthropic]</a></li>
 <li><strong>Measure quality, latency and cost together.</strong> Record the pass rate (from a rubric or an LLM judge spot-checked by a human), p50/p95 TTFT and tokens per second, and the actual tokens used. Then multiply by volume using the estimator below.</li>
 <li><strong>Inspect the failures.</strong> Read every miss and group them: wrong maths, wrong language, gave the full answer instead of a hint, misread the image. A model with 90% accuracy and harmless misses can beat one with 94% and dangerous ones.</li>
 <li><strong>Choose, and write it down.</strong> Record the pinned version, the scores, the cost, the known failure types and a re-test trigger (a new model release, a deprecation notice or a price change). OpenAI's guide frames the rule well: compare on the same inputs and "keep the lightest setting that meets your quality bar". <a href="https://developers.openai.com/api/docs/guides/model-selection">[OpenAI]</a></li>
 </ol>
-<p>Choosing a model is rarely final. Many products <strong>route</strong> requests: a cheap model handles greetings and simple lookups, and a stronger model (or higher reasoning effort, 1.7) handles hard maths. Run the same workflow for each route.</p>
+<p>Choosing a model is rarely final. Many products <strong>route</strong> requests: a cheap model handles greetings and simple lookups, and a stronger model (or higher reasoning effort, Lesson 7) handles hard maths. Run the same workflow for each route.</p>
 
 <h2>4 · Try it: what will it cost?</h2>
-<p>Use the current list prices from your provider's pricing page (prices change, so don't trust numbers you remember). Hindi inputs raise tokens per request (0002), and reasoning tokens count as output.</p>
+<p>Use the current list prices from your provider's pricing page (prices change, so don't trust numbers you remember). Hindi inputs raise tokens per request (Lesson 2), and reasoning tokens count as output.</p>
 <div class="cost box" data-cost='{"req":20000,"inTok":1800,"outTok":500,"inPrice":1,"outPrice":5}'></div>
 <p class="side">Try it: double the output tokens (longer explanations), then halve the input with prompt caching or a shorter system prompt. Which lever moves the monthly bill more for your model?</p>
 
@@ -101,65 +112,65 @@
 <label>Placing the system prompt at end</label>
 <div class="why">Output cost = output tokens × output price. Shorter, capped answers (and lower reasoning effort) reduce it directly.</div></div>
 
-<h2>Capstone review · all of Module 1</h2>
+<h2>Capstone review · all of LLM Foundations</h2>
 <p>These questions mix topics from every earlier lesson. Answer each one before you click.</p>
-<div class="q" data-answer="1"><p>0001/1.6 · A quiz generator needs variety, but JSON grading needs consistency. What fits?</p>
+<div class="q" data-answer="1"><p>Lessons 1 and 6 · A quiz generator needs variety, but JSON grading needs consistency. What fits?</p>
 <label>Use one high temperature for both tasks</label>
 <label>Higher temperature for quizzes, lower for grading</label>
 <label>Use one zero temperature for both tasks</label>
 <label>Lower temperature for quizzes, higher for grading</label>
 <div class="why">Temperature reshapes the choose step. Choose the amount of randomness each task needs.</div></div>
 
-<div class="q" data-answer="3"><p>0002 · Hindi users cost more per conversation. Where does that show up in the cost estimator?</p>
+<div class="q" data-answer="3"><p>Lesson 2 · Hindi users cost more per conversation. Where does that show up in the cost estimator?</p>
 <label>A higher price per token</label>
 <label>Fewer requests per single day</label>
 <label>A lower output token cap</label>
 <label>More tokens for each request</label>
 <div class="why">The price is the same. Devanagari text splits into more tokens, so each request is larger.</div></div>
 
-<div class="q" data-answer="0"><p>1.3 · Why is an MoE model cheaper to run than a dense model with the same total parameters?</p>
+<div class="q" data-answer="0"><p>Lesson 3 · Why is an MoE model cheaper to run than a dense model with the same total parameters?</p>
 <label>Only some experts run per token</label>
 <label>Its weights use fewer storage bits</label>
 <label>It skips attention for most tokens</label>
 <label>It was trained on less data</label>
 <div class="why">A router activates a few experts per token, so active parameters (and compute) are far fewer than the total.</div></div>
 
-<div class="q" data-answer="1"><p>1.4 · Why do chat models sometimes hedge or refuse?</p>
+<div class="q" data-answer="1"><p>Lesson 4 · Why do chat models sometimes hedge or refuse?</p>
 <label>Its pretraining data contained only refusals</label>
 <label>Post-training preference tuning rewarded those behaviours</label>
 <label>The tokenizer blocks certain sensitive words</label>
 <label>Its context window filled up early</label>
 <div class="why">SFT and preference optimisation shape following, refusing and hedging on top of the pretrained base.</div></div>
 
-<div class="q" data-answer="2"><p>1.5 · Students complain that the first word takes too long to appear. Which metric is it?</p>
+<div class="q" data-answer="2"><p>Lesson 5 · Students complain that the first word takes too long to appear. Which metric is it?</p>
 <label>Output tokens per second</label>
 <label>Total tokens per request</label>
 <label>Time to first token</label>
 <label>Context window size limit</label>
 <div class="why">TTFT is mostly prefill and queueing. Tokens per second is the decode speed once text is streaming.</div></div>
 
-<div class="q" data-answer="1"><p>1.7 · High reasoning effort aces maths but makes greetings slow. What is the best design?</p>
+<div class="q" data-answer="1"><p>Lesson 7 · High reasoning effort aces maths but makes greetings slow. What is the best design?</p>
 <label>Use maximum effort for every message</label>
 <label>Route messages, setting effort per task</label>
 <label>Disable reasoning everywhere to save cost</label>
 <label>Add "think carefully" to every prompt</label>
 <div class="why">Thinking helps multi-step problems and wastes time and tokens on easy ones. Match effort to the task.</div></div>
 
-<div class="q" data-answer="3"><p>1.8 · In long chats the tutor starts ignoring the syllabus pasted at the start. What is the likely cause?</p>
+<div class="q" data-answer="3"><p>Lesson 8 · In long chats the tutor starts ignoring the syllabus pasted at the start. What is the likely cause?</p>
 <label>The model's training cutoff was reached</label>
 <label>The temperature drifted upward over time</label>
 <label>The tokenizer changed during the session</label>
 <label>Key context got diluted or truncated</label>
 <div class="why">As the window fills, early content is truncated or loses attention (dilution, lost-in-the-middle).</div></div>
 
-<div class="q" data-answer="0"><p>1.9/1.10 · You pin a model version in production. What does that protect against?</p>
+<div class="q" data-answer="0"><p>Lessons 9 and 10 · You pin a model version in production. What does that protect against?</p>
 <label>Silent behaviour changes from model updates</label>
 <label>Hallucinations on questions about recent events</label>
 <label>Rate limits during exam season peaks</label>
 <label>Token count differences across different languages</label>
 <div class="why">Pinning keeps behaviour stable until you choose to re-test and upgrade. Watch the deprecation dates.</div></div>
 
-<div class="q" data-answer="2"><p>0011 · A new model tops MMLU. What is the right next move for your tutor?</p>
+<div class="q" data-answer="2"><p>Lesson 11 · A new model tops MMLU. What is the right next move for your tutor?</p>
 <label>Switch production to it right away</label>
 <label>Ignore it since benchmarks are meaningless</label>
 <label>Shortlist it and test your data</label>
@@ -169,6 +180,6 @@
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> Anthropic, <a href="https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"><em>Choosing the right model</em></a>, read together with <a href="https://platform.claude.com/docs/en/test-and-evaluate/define-success"><em>Define your success criteria</em></a>. The first covers the start-cheap vs start-strong strategies. The second turns "quality" into measurable criteria. For a provider-neutral view, see OpenAI's <a href="https://developers.openai.com/api/docs/guides/model-selection">model selection guide</a>.</div>
 <div class="box"><strong>Real-world task (45 min):</strong> pick one live tutor feature. Write its gates and weights, collect 50 real inputs, run 2–3 shortlisted models with pinned versions, and fill in the scorecard and cost estimator with your measured numbers. Save it as your model decision record.</div>
-<p class="side">Questions, such as "how do I build an LLM judge I can trust?" or "should I fine-tune instead of switching models?" Ask your teacher in the terminal. Module 2 builds on this.</p>
-<nav class="foot"><a href="0011-benchmarks.html">← 0011 Benchmarks</a><a href="../reference/glossary.html">Glossary</a><span>Module 1 complete</span></nav>
+<p class="side">Questions, such as "how do I build an LLM judge I can trust?" or "should I fine-tune instead of switching models?" Ask your teacher in the terminal. Later lessons build on this.</p>
+<nav class="foot"><a href="0011-benchmarks.html">← LLM Foundations, Lesson 11: Benchmarks</a><a href="../reference/glossary.html">Glossary</a><span>LLM Foundations complete</span></nav>
 </main><script src="../assets/model-scorecard.js"></script><script src="../assets/quiz.js"></script></body></html>

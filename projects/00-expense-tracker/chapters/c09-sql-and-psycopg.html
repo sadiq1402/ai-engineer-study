@@ -1,8 +1,36 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter 9: SQL and the psycopg driver</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 0 · Chapter 9 · Before step 8</div>
+<title>Project 0, Lesson 9: SQL and psycopg</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0, Lesson 9: SQL and psycopg · Before step 8</div>
 <h1>SQL from zero, and talking to PostgreSQL from Python</h1>
-<p class="lede">Your database is running (<a href="c08-docker-and-postgres.html">chapter 8</a>) but empty. <strong>SQL</strong> (say "sequel") is the language you use to create tables and to put data in and get it out. This chapter teaches the SQL you need, run for real in your container, and then <strong>psycopg</strong>, the Python library that sends SQL to PostgreSQL. The worked example is a notes table. Type it, then do <a href="../guide.html#s8">step 8</a>, where you design your own table.</p>
+<div class="box goal"><strong>Project 0 goal: Expense tracker</strong>
+<p><strong>Goes in:</strong> a bank alert text message.</p>
+<p><strong>Comes out:</strong> a clean transaction with a category, duplicates spotted, and spending summaries.</p>
+<p><strong>This lesson gives you:</strong> tables in PostgreSQL, and safe SQL from Python.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Tables, rows and SQL</h3>
+<ul><li>A table has typed columns, and rows of records.</li><li>The schema is the set of table definitions.</li><li>SQL statements end with <code>;</code>. Text uses <code>'single quotes'</code>.</li></ul>
+<h3>2. Creating a table</h3>
+<ul><li>Write each column as <code>name TYPE rules</code>.</li><li>Money uses <code>NUMERIC</code>. Floats are not exact.</li><li>A constraint is a rule the database always enforces.</li><li><code>IF NOT EXISTS</code>: no error if the table already exists.</li></ul>
+<h3>3. Putting rows in: INSERT</h3>
+<ul><li><code>INSERT INTO table (columns) VALUES (values)</code></li><li><code>RETURNING id</code> gives back the new row's id.</li><li>A broken rule rejects the whole statement.</li><li>Ids only go up. Gaps are normal.</li></ul>
+<h3>4. Reading rows: SELECT</h3>
+<ul><li><code>WHERE</code> filters rows. <code>LIMIT n</code> caps how many.</li><li>No <code>ORDER BY</code> means no promised order.</li><li>NULL means no value. Test with <code>IS NULL</code>.</li></ul>
+<h3>5. Changing and removing rows: UPDATE and DELETE</h3>
+<ul><li><code>UPDATE table SET col = value WHERE ...</code></li><li><code>DELETE FROM table WHERE ...</code></li><li>Forget <code>WHERE</code> and every row changes.</li></ul>
+<h3>6. A schema file you can re-run</h3>
+<ul><li>Keep table definitions in <code>schema.sql</code>.</li><li>Re-runnable: a second run changes nothing and fails nothing.</li><li><code>CREATE TABLE</code> never adds columns to an existing table.</li><li>Add one with <code>ALTER TABLE ... ADD COLUMN IF NOT EXISTS</code>.</li></ul>
+<h3>7. The psycopg driver</h3>
+<ul><li>A driver lets Python talk to the database.</li><li><code>conn.execute(sql, params)</code> runs one statement.</li><li><code>fetchone()</code>: one row or <code>None</code>. <code>fetchall()</code>: a list.</li><li>Rows are tuples. <code>dict_row</code> makes them dictionaries.</li></ul>
+<h3>8. Why <code>%s</code>: SQL injection</h3>
+<ul><li>SQL injection: user input gets run as SQL.</li><li>Pass values with <code>%s</code>, never f-strings or <code>+</code>.</li><li>SQL and values travel separately, so input stays data.</li></ul>
+<h3>9. Transactions and commit</h3>
+<ul><li>Transaction: all its statements succeed, or none do.</li><li>Commit saves the changes. Rollback throws them away.</li><li>A <code>with</code> block commits on success, rolls back on error.</li><li>Never commit, and the write is lost.</li></ul>
+<h3>11. Primer: choosing columns and constraints</h3>
+<ul><li>Pick the type that fits the value.</li><li>Row makes no sense without it? <code>NOT NULL</code>.</li><li>Add <code>UNIQUE</code> only if duplicates would be wrong.</li><li>Almost always: <code>id BIGSERIAL PRIMARY KEY</code>.</li></ul>
+</section>
+<p class="lede">Your database is running (<a href="c08-docker-and-postgres.html">Lesson 8</a>) but empty. <strong>SQL</strong> (say "sequel") is the language you use to create tables and to put data in and get it out. This lesson teaches the SQL you need, run for real in your container, and then <strong>psycopg</strong>, the Python library that sends SQL to PostgreSQL. The worked example is a notes table. Type it, then do <a href="../guide.html#s8">step 8</a>, where you design your own table.</p>
 
 <div class="box win"><strong>Your win:</strong> you can create a table with sensible types and rules, insert, read, change and delete rows, keep the schema file safe to re-run, call the database from Python without opening yourself to SQL injection, and explain what a transaction and a commit are. About 90 minutes.</div>
 
@@ -10,7 +38,7 @@
 
 <h2>1 · Tables, rows and SQL</h2>
 <p>A <strong>table</strong> is a grid. Each <strong>column</strong> has a name and a <strong>type</strong> (what kind of value it may hold); each <strong>row</strong> is one record. The set of table definitions is the <strong>schema</strong>. A SQL statement ends with a semicolon, and keywords are not case-sensitive; by habit they are written in capitals. Text values use single quotes: <code>'milk'</code>.</p>
-<p>Open a SQL session in the container (add <code>-it</code> as in chapter 8, then type statements at the <code>notes=#</code> prompt). In the transcripts below I show each statement followed by what PostgreSQL printed.</p>
+<p>Open a SQL session in the container (add <code>-it</code> as in Lesson 8, then type statements at the <code>notes=#</code> prompt). In the transcripts below I show each statement followed by what PostgreSQL printed.</p>
 <pre class="cmd">docker exec -it notes-db psql -U postgres -d notes</pre>
 
 <h2>2 · Creating a table</h2>
@@ -154,13 +182,13 @@ docker exec -i notes-db psql -U postgres -d notes &lt; schema.sql
 <p><a href="https://www.postgresql.org/docs/18/sql-altertable.html">[ALTER TABLE]</a>. Rows already in the table get the default. <code>\d notes</code> now lists <code>pinned | boolean | not null | false</code>.</p>
 
 <h2>7 · The psycopg driver</h2>
-<p>A <strong>driver</strong> is a library that speaks a database's network language for you. psycopg is the standard PostgreSQL driver for Python. Install it in your project (the quotes matter, as in chapter 1; <code>[binary]</code> bundles the pieces it needs so you install nothing else):</p>
+<p>A <strong>driver</strong> is a library that speaks a database's network language for you. psycopg is the standard PostgreSQL driver for Python. Install it in your project (the quotes matter, as in Lesson 1; <code>[binary]</code> bundles the pieces it needs so you install nothing else):</p>
 <pre class="cmd">uv add "psycopg[binary]"
 <span class="exp"># + psycopg==3.3.10
 # + psycopg-binary==3.3.10</span></pre>
 <table>
 <tr><th>Code</th><th>Meaning</th></tr>
-<tr><td><code>psycopg.connect(url)</code></td><td>Opens a <strong>connection</strong> to the database named in the URL (chapter 8, section 7).</td></tr>
+<tr><td><code>psycopg.connect(url)</code></td><td>Opens a <strong>connection</strong> to the database named in the URL (Lesson 8, section 7).</td></tr>
 <tr><td><code>conn.execute(sql, params)</code></td><td>Runs one statement; returns a <strong>cursor</strong>, an object holding the result. <code>params</code> is a tuple of values.</td></tr>
 <tr><td><code>%s</code></td><td>A <strong>placeholder</strong> in the SQL for one value from <code>params</code>, in order.</td></tr>
 <tr><td><code>.fetchone()</code></td><td>The first row, or <code>None</code> when there are no rows.</td></tr>
@@ -289,7 +317,7 @@ print(find_by_title(conn, "zzz"))
 <tr><td><code>ERROR:  invalid input syntax for type integer: "many"</code></td><td>A value does not fit the column's type.</td></tr>
 <tr><td><code>NOTICE:  relation "notes" already exists, skipping</code></td><td>Not an error: <code>IF NOT EXISTS</code> did its job.</td></tr>
 <tr><td>Your insert ran, but the row is missing later</td><td>You never committed. Use <code>with psycopg.connect(...) as conn:</code> or call <code>conn.commit()</code>.</td></tr>
-<tr><td><code>connection failed: ... Connection refused</code></td><td>The container is not running, or the port in <code>DATABASE_URL</code> is wrong. See <a href="c08-docker-and-postgres.html">chapter 8</a>, section 9.</td></tr>
+<tr><td><code>connection failed: ... Connection refused</code></td><td>The container is not running, or the port in <code>DATABASE_URL</code> is wrong. See <a href="c08-docker-and-postgres.html">Lesson 8</a>, section 9.</td></tr>
 <tr><td><code>psycopg.OperationalError: the connection is closed</code></td><td>You used <code>conn</code> after its <code>with</code> block ended. Do the work inside the block.</td></tr>
 </table>
 <p class="side">Log anything that stops you for more than a few minutes in <code>walls.md</code>: what you saw, what you tried, minutes lost, how you got past it.</p>
@@ -323,7 +351,7 @@ print(find_by_title(conn, "zzz"))
 <label>It copies old table rows</label>
 <div class="why">Without it the second run fails because the table exists. With it, PostgreSQL prints a notice and moves on, so the file is safe to re-run.</div></div>
 
-<div class="q" data-answer="2"><p>5. (Chapter 8) Python says <code>Connection refused</code> on port 5432 while you believe the database is up. What do you check first?</p>
+<div class="q" data-answer="2"><p>5. (Lesson 8) Python says <code>Connection refused</code> on port 5432 while you believe the database is up. What do you check first?</p>
 <label>Whether Python has enough memory</label>
 <label>Whether uv.lock was ever committed</label>
 <label>Whether the container is running</label>
@@ -332,6 +360,6 @@ print(find_by_title(conn, "zzz"))
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>The <a href="https://www.postgresql.org/docs/18/tutorial-sql.html">PostgreSQL tutorial</a> and the <a href="https://www.psycopg.org/psycopg3/docs/basic/index.html">psycopg basic usage</a> pages go further. Neither is required.</p>
-<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which chapters get a second look.</p>
-<nav class="foot"><a href="c08-docker-and-postgres.html">← Chapter 8: Docker and PostgreSQL</a><a href="../guide.html#s8">Guide step 8</a><a href="c10-database-in-fastapi.html">Chapter 10: the database in FastAPI →</a></nav>
+<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which lessons get a second look.</p>
+<nav class="foot"><a href="c08-docker-and-postgres.html">← Project 0, Lesson 8: Docker and PostgreSQL</a><a href="../guide.html#s8">Guide step 8</a><a href="c10-database-in-fastapi.html">Project 0, Lesson 10: Database in FastAPI →</a></nav>
 </main><script src="../../../assets/quiz.js"></script></body></html>

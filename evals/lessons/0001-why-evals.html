@@ -1,9 +1,9 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Why Evals</title><link rel="stylesheet" href="../../assets/course.css">
+<title>Evals, Lesson 1: Why evals</title><link rel="stylesheet" href="../../assets/course.css">
 <style>.flow{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .5rem;font:600 .8rem "JetBrains Mono",monospace;margin:1rem 0}.flow span{border:1px solid var(--rule);background:var(--card);border-radius:4px;padding:.35rem .6rem}.flow i{color:var(--muted);font-style:normal}</style></head><body><main>
-<div class="kicker">Evals · Lesson 0001 · 7.1</div>
+<div class="kicker">Evals, Lesson 1: Why evals</div>
 <h1>You can't unit-test a language model by eye, so you measure it on cases you wrote down</h1>
-<p class="lede">You have shipped voice agents, so you have already met the question every AI team gets: did this change make things better? Most teams answer it by trying a few calls and going on feel. This lesson covers what that costs, why ordinary software tests don't fit LLM systems, how an application eval differs from the benchmarks in <a href="../../lessons/0011-benchmarks.html">0011</a>, and the loop that replaces guessing. Then you practise the habit the rest of the phase rests on: reading traces and writing down what went wrong.</p>
+<p class="lede">You have shipped voice agents, so you have already met the question every AI team gets: did this change make things better? Most teams answer it by trying a few calls and going on feel. This lesson covers what that costs, why ordinary software tests don't fit LLM systems, how an application eval differs from the benchmarks in <a href="../../lessons/0011-benchmarks.html">LLM Foundations, Lesson 11</a>, and the loop that replaces guessing. Then you practise the habit the rest of the phase rests on: reading traces and writing down what went wrong.</p>
 <div class="box win"><strong>Your win:</strong> you can read a trace, write a one-sentence note on the first thing that went wrong, and sort a pile of such notes into named failure categories. You can also name the six steps of an eval workflow and say why you start by reading, not by writing a rubric.</div>
 
 <h2>1 · What vibe testing costs</h2>
@@ -15,7 +15,7 @@
 <p>Teams that build with LLMs describe the same gap. Anthropic's engineers write that without evals teams end up "flying blind", with "no way to verify except to guess and check", and can "waste weeks on AI features that 'work' in early testing". <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">[Anthropic, <em>Demystifying evals for AI agents</em>, Jan 2026]</a> OpenAI's guide lists "Vibe-based evals: Using 'it seems like it's working' as an evaluation strategy" among its anti-patterns. <a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">[OpenAI, <em>Evaluation best practices</em>]</a> Hamel Husain puts it as needing "a way to measure success beyond vibe checks". <a href="https://hamel.dev/blog/posts/evals/">[Husain, <em>Your AI Product Needs Evals</em>]</a></p>
 
 <h2>2 · Why a normal test doesn't work</h2>
-<p>A classic unit test says: for this input, the function returns exactly this output. Run it a thousand times and it gives the same verdict. An LLM system breaks that. OpenAI's guide says "Models sometimes produce different output from the same input", which makes "traditional software testing methods insufficient", and evals are "a way to test your AI system despite this variability". <a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">[OpenAI]</a> Lesson <a href="../../lessons/0009-capabilities-and-failures.html">0009</a> gave the reason, sampling, and showed that even temperature 0 isn't perfectly repeatable in serving.</p>
+<p>A classic unit test says: for this input, the function returns exactly this output. Run it a thousand times and it gives the same verdict. An LLM system breaks that. OpenAI's guide says "Models sometimes produce different output from the same input", which makes "traditional software testing methods insufficient", and evals are "a way to test your AI system despite this variability". <a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">[OpenAI]</a> <a href="../../lessons/0009-capabilities-and-failures.html">LLM Foundations, Lesson 9</a> gave the reason, sampling, and showed that even temperature 0 isn't perfectly repeatable in serving.</p>
 <table>
 <tr><th></th><th>Unit test</th><th>LLM eval</th></tr>
 <tr><td>Same input</td><td>Same output every run</td><td>Output can differ between runs</td></tr>
@@ -39,8 +39,8 @@ one_run = agent_hands_off()
 twenty = [agent_hands_off() for _ in range(20)]
 print("one run passed:", one_run)
 print("twenty runs:", sum(twenty), "of 20 pass")</textarea></div>
-<p class="side">This simulates variation with a random number. It is not an LLM. <code>def</code> defines a function and <code>return</code> hands a value back; the <a href="../../python/lessons/0007-control-flow-and-comprehensions.html">comprehension</a> repeats the call twenty times. <code>sum</code> over booleans counts the <code>True</code>s, as in <a href="../../python/lessons/0006-core-types.html">0006</a>.</p>
-<p>How many cases are enough? There is no magic number, but the sums are worth knowing. Eugene Yan's example: run 200 samples, observe 3% defects, and the 95% confidence interval is roughly 3% ± 2.4%. <a href="https://eugeneyan.com/writing/product-evals/">[Yan, <em>Product Evals in Three Simple Steps</em>]</a> A pass rate on ten cases is a hint, not a measurement. <a href="../../lessons/0011-benchmarks.html">0011</a> pointed to error bars for the same reason.</p>
+<p class="side">This simulates variation with a random number. It is not an LLM. <code>def</code> defines a function and <code>return</code> hands a value back; the <a href="../../python/lessons/0007-control-flow-and-comprehensions.html">comprehension</a> repeats the call twenty times. <code>sum</code> over booleans counts the <code>True</code>s, as in <a href="../../python/lessons/0006-core-types.html">Python, Lesson 6</a>.</p>
+<p>How many cases are enough? There is no magic number, but the sums are worth knowing. Eugene Yan's example: run 200 samples, observe 3% defects, and the 95% confidence interval is roughly 3% ± 2.4%. <a href="https://eugeneyan.com/writing/product-evals/">[Yan, <em>Product Evals in Three Simple Steps</em>]</a> A pass rate on ten cases is a hint, not a measurement. <a href="../../lessons/0011-benchmarks.html">LLM Foundations, Lesson 11</a> pointed to error bars for the same reason.</p>
 
 <h2>3 · Model evals vs application evals</h2>
 <p>OpenAI separates three kinds of eval: industry benchmarks "for comparing models in isolation, such as MMLU"; standard numerical scores such as ROUGE and BERTScore; and "specific tests you implement to measure your LLM application's performance". Its guide focuses on the third. <a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">[OpenAI]</a> That third kind is what this phase builds.</p>
@@ -52,7 +52,7 @@ print("twenty runs:", sum(twenty), "of 20 pass")</textarea></div>
 <tr><td>Who builds it</td><td>Researchers and labs</td><td>You</td></tr>
 <tr><td>Voice example</td><td>A high score on a maths exam</td><td>"Hands off to a person when the caller asks twice"</td></tr>
 </table>
-<p>A model that tops a leaderboard can still fail your handoff rule, because that rule lives in your prompt and your tools, not in the model. Husain's FAQ goes further and says generic metrics like BERTScore, ROUGE and cosine similarity "are not useful for evaluating LLM outputs" in most applications, and sends you to error analysis to find what is worth measuring. <a href="https://hamel.dev/blog/posts/evals-faq/">[Husain, <em>AI Evals: Everything You Need to Know</em>]</a> Benchmarks still have a job: shortlisting models, as in <a href="../../lessons/0012-choosing-a-model.html">0012</a>.</p>
+<p>A model that tops a leaderboard can still fail your handoff rule, because that rule lives in your prompt and your tools, not in the model. Husain's FAQ goes further and says generic metrics like BERTScore, ROUGE and cosine similarity "are not useful for evaluating LLM outputs" in most applications, and sends you to error analysis to find what is worth measuring. <a href="https://hamel.dev/blog/posts/evals-faq/">[Husain, <em>AI Evals: Everything You Need to Know</em>]</a> Benchmarks still have a job: shortlisting models, as in <a href="../../lessons/0012-choosing-a-model.html">LLM Foundations, Lesson 12</a>.</p>
 
 <h2>4 · The workflow: task → criteria → dataset → run → analyse → iterate</h2>
 <div class="flow"><span>1 task</span><i>→</i><span>2 criteria</span><i>→</i><span>3 dataset</span><i>→</i><span>4 run</span><i>→</i><span>5 analyse</span><i>→</i><span>6 iterate</span><i>↺</i></div>
@@ -65,7 +65,7 @@ print("twenty runs:", sum(twenty), "of 20 pass")</textarea></div>
 <li><strong>Iterate.</strong> Change one thing (prompt, retrieval, a tool), re-run on the same cases, compare with the last run.</li>
 </ol>
 <p>The order has a trap. Step 2 looks like something you can finish before step 3, and it isn't. The paper <em>Who Validates the Validators?</em> reports "criteria drift": "users need criteria to grade outputs, but grading outputs helps users define criteria". <a href="https://arxiv.org/abs/2404.12272">[Shankar et al. 2024]</a> The FAQ's practical advice agrees: no reference answer or rubric is needed before annotating, since "writing a rubric before you review examples can get in the way". <a href="https://hamel.dev/blog/posts/evals-faq/">[Husain FAQ]</a> So the first pass through the loop starts at step 5: read real traces, then write criteria.</p>
-<p>Langfuse describes where the loop runs. In development you "build datasets, then experiment and evaluate, iterating until a change is good enough", and in production you "trace and monitor your application, and iterate directly on what monitoring surfaces". <a href="https://langfuse.com/docs/evaluation/core-concepts">[Langfuse, <em>Core Concepts</em>]</a> The first is <em>offline</em> and the second <em>online</em>; lesson 7.3 covers both.</p>
+<p>Langfuse describes where the loop runs. In development you "build datasets, then experiment and evaluate, iterating until a change is good enough", and in production you "trace and monitor your application, and iterate directly on what monitoring surfaces". <a href="https://langfuse.com/docs/evaluation/core-concepts">[Langfuse, <em>Core Concepts</em>]</a> The first is <em>offline</em> and the second <em>online</em>; Lesson 3 covers both.</p>
 
 <h2>5 · Error analysis: read before you measure</h2>
 <p><strong>Error analysis</strong> is the reading step, and Husain calls it "the most important activity in evals". <a href="https://hamel.dev/blog/posts/evals-faq/why-is-error-analysis-so-important-in-llm-evals-and-how-is-it-performed.html">[Husain, error analysis FAQ]</a> The method, combining that page with Langfuse's version <a href="https://langfuse.com/blog/2025-08-29-error-analysis-to-evaluate-llm-applications">[Langfuse, <em>Error analysis</em>]</a>:</p>
@@ -124,19 +124,19 @@ print("twenty runs:", sum(twenty), "of 20 pass")</textarea></div>
 <label>The last one that the customer heard about</label>
 <div class="why">Upstream errors cause downstream ones, so the first failure in the trace is the root to name. Fix it and the others often disappear.</div></div>
 
-<h2>Spaced review · from 0006 and 0011</h2>
+<h2>Spaced review · from LLM Foundations, Lessons 6 and 11</h2>
 <div class="q" data-answer="1"><p>Your agent runs at temperature 0. Why still run each eval case several times?</p>
 <label>Greedy decoding still picks random tokens anyway</label>
 <label>Serving can still vary slightly between runs</label>
 <label>Temperature 0 makes the model forget context</label>
 <label>The tokenizer changes between separate API calls</label>
-<div class="why">Lesson 0009 noted that small numeric differences in serving can change outputs even at temperature 0. Greedy decoding itself is not random.</div></div>
+<div class="why">LLM Foundations, Lesson 9 noted that small numeric differences in serving can change outputs even at temperature 0. Greedy decoding itself is not random.</div></div>
 <div class="q" data-answer="0"><p>A new model tops a public leaderboard. What does that justify for your agent?</p>
 <label>Adding it to your shortlist for testing</label>
 <label>Switching production traffic to it right away</label>
 <label>Deleting your own cases to save effort</label>
 <label>Skipping the latency checks for this model</label>
-<div class="why">From 0011: a leaderboard is a shortlist, not a verdict. Your own cases decide, because rank rarely transfers to your task.</div></div>
+<div class="why">From LLM Foundations, Lesson 11: a leaderboard is a shortlist, not a verdict. Your own cases decide, because rank rarely transfers to your task.</div></div>
 
 <h2>Done bar</h2>
 <div class="box"><strong>Done when you can, without notes:</strong> explain aloud in two minutes why vibe testing fails, how an LLM eval differs from a unit test, and what "first failure" means; write the six workflow steps in order with one voice-agent example each; and retype the twenty-trial snippet in a blank cell and predict what changes when the pass probability moves from 0.8 to 0.5.</div>
@@ -153,8 +153,8 @@ print("twenty runs:", sum(twenty), "of 20 pass")</textarea></div>
 <li><strong>Group.</strong> Sort the notes into 5 to 8 categories, named for what went wrong ("agent ignored second request for a person"), not for a guessed cause. Count each. Allow "no failure" and "not the model's fault" as categories.</li>
 <li><strong>Draft criteria.</strong> Write five pass/fail criteria, one per most frequent or most costly category. Each must be a sentence a stranger could apply to a transcript and reach the same verdict.</li>
 </ol>
-Bring to the next session only: your category names and counts, and the five criteria, with anything identifying removed. Lesson 0002 then asks you to mark each criterion as a code check, a judge or a human review.</div>
+Bring to the next session only: your category names and counts, and the five criteria, with anything identifying removed. Lesson 2 then asks you to mark each criterion as a code check, a judge or a human review.</div>
 
 <p class="side">Questions, such as "should my first eval cases come from failures or from a random sample?" or "how do I stop my notes from just repeating the category names?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="../../lessons/0012-choosing-a-model.html">← 0012 Choosing a model</a><a href="../../reference/evals.html">Evals cheat sheet</a><a href="0002-eval-methods-and-golden-sets.html">Next: 0002 Eval methods and golden sets →</a></nav>
+<nav class="foot"><a href="../../lessons/0012-choosing-a-model.html">← LLM Foundations, Lesson 12: Choosing a model</a><a href="../../reference/evals.html">Evals cheat sheet</a><a href="0002-eval-methods-and-golden-sets.html">Next: Evals, Lesson 2: Methods and golden sets →</a></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/evals-trace-review.js"></script><script src="../../assets/quiz.js"></script></body></html>

@@ -1,12 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mutability and Aliasing</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">Python · Lesson 0002 · P2</div>
+<title>Python, Lesson 2: Mutability and aliasing</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python, Lesson 2: Mutability and aliasing</div>
 <h1>Copies are shallow until you say otherwise</h1>
-<p class="lede"><a href="0001-names-and-objects.html">Lesson 0001</a> ended with a warning: <code>.copy()</code> fixed the chat-history bug, but the dicts inside the list were still shared. This lesson follows that thread through copies, function calls and default arguments, the three places aliasing hides in real code.</p>
+<p class="lede"><a href="0001-names-and-objects.html">Lesson 1</a> ended with a warning: <code>.copy()</code> fixed the chat-history bug, but the dicts inside the list were still shared. This lesson follows that thread through copies, function calls and default arguments, the three places aliasing hides in real code.</p>
 <div class="box win"><strong>Your win:</strong> spot and fix the three aliasing bugs that show up most in LLM code: shared message dicts, functions that mutate their caller's data, and the mutable default argument.</div>
 
 <h2>1 · Shallow vs deep copy</h2>
-<p>The <code>copy</code> module docs open with the rule you learnt in 0001: <em>"Assignment statements in Python do not copy objects, they create bindings between a target and an object."</em> When you do copy, there are two depths. <a href="https://docs.python.org/3/library/copy.html">[copy module]</a></p>
+<p>The <code>copy</code> module docs open with the rule you learnt in Lesson 1: <em>"Assignment statements in Python do not copy objects, they create bindings between a target and an object."</em> When you do copy, there are two depths. <a href="https://docs.python.org/3/library/copy.html">[copy module]</a></p>
 <ul>
 <li>A <a href="../reference/glossary.html#shallow-copy">shallow copy</a> <em>"constructs a new compound object and then … inserts references into it to the objects found in the original."</em> <code>lst.copy()</code>, <code>list(lst)</code>, <code>lst[:]</code>, <code>dict(d)</code> and <code>copy.copy(x)</code> are all shallow.</li>
 <li>A <a href="../reference/glossary.html#deep-copy">deep copy</a> (<code>copy.deepcopy(x)</code>) recursively copies the objects inside too.</li>
@@ -60,7 +60,7 @@ print(build("a"))
 print(build("b"))</textarea></div>
 
 <h2>4 · <code>+=</code> depends on mutability</h2>
-<p>For a list, <code>a += [2]</code> mutates in place, so aliases see the change. For an immutable tuple, <code>x += (2,)</code> builds a new tuple and rebinds <code>x</code>. Same syntax, different behaviour, decided by the type. (P8 shows the dunder method behind this.)</p>
+<p>For a list, <code>a += [2]</code> mutates in place, so aliases see the change. For an immutable tuple, <code>x += (2,)</code> builds a new tuple and rebinds <code>x</code>. Same syntax, different behaviour, decided by the type. (A later lesson shows the dunder method behind this.)</p>
 <div class="py box" data-py data-predict><textarea>a = [1]
 b = a
 a += [2]
@@ -107,7 +107,7 @@ print(b, y)</textarea></div>
 <label>Assignment works differently for each type</label>
 <div class="why">The type decides: a mutable list implements in-place add, so <code>+=</code> falls back to "build new and rebind" only for immutables like tuples. Assignment itself is the same everywhere.</div></div>
 
-<h2>Spaced review · from 0001</h2>
+<h2>Spaced review · from Lesson 1</h2>
 <div class="q" data-answer="2"><p>Which comparison asks whether two names refer to one object?</p>
 <label>a == b, the equality check</label>
 <label>id(a) == type(b), comparing their addresses</label>
@@ -119,5 +119,5 @@ print(b, y)</textarea></div>
 <div class="box"><strong>Primary source:</strong> rewatch the second half of Ned Batchelder's <a href="https://nedbatchelder.com/text/names.html"><em>Facts and myths about Python names and values</em></a> (function arguments and mutable defaults), then read the short <a href="https://docs.python.org/3/library/copy.html"><code>copy</code> module docs</a>.</div>
 <div class="box"><strong>Real-world task (5 min):</strong> search a Python codebase you use (an SDK example or your backend) for <code>=[]</code> or <code>={}</code> in a <code>def</code> line. Every hit is either a bug or a deliberate cache. Which is it?</div>
 <p class="side">Questions, such as "when is a mutable default actually useful?" or "how does deepcopy handle cycles?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0001-names-and-objects.html">← 0001 Names and objects</a><a href="../reference/glossary.html">Glossary</a><a href="0003-big-o.html">Next: 0003 Big-O →</a></nav>
+<nav class="foot"><a href="0001-names-and-objects.html">← Python, Lesson 1: Names and objects</a><a href="../reference/glossary.html">Glossary</a><a href="0003-big-o.html">Next: Python, Lesson 3: Big-O →</a></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

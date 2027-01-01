@@ -1,15 +1,37 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter 4: your first FastAPI endpoint</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 0 · Chapter 4 · Before step 3</div>
+<title>Project 0, Lesson 4: First FastAPI endpoint</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0, Lesson 4: First FastAPI endpoint · Before step 3</div>
 <h1>Your first FastAPI endpoint</h1>
-<p class="lede">A web backend is a program that sits and waits for requests, runs a function for each one, and sends an answer back. FastAPI is the library that does the waiting and the routing, so you only write the functions. This chapter teaches what a server is, how to start one, how to add endpoints, how to check them with <code>curl</code> and the built-in docs page, and the one choice you must make for every function: <code>def</code> or <code>async def</code>. The example is a notes API, not your tracker. Then do <a href="../guide.html#s3">step 3</a>.</p>
+<div class="box goal"><strong>Project 0 goal: Expense tracker</strong>
+<p><strong>Goes in:</strong> a bank alert text message.</p>
+<p><strong>Comes out:</strong> a clean transaction with a category, duplicates spotted, and spending summaries.</p>
+<p><strong>This lesson gives you:</strong> a running server with your first routes.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. What a web server does</h3>
+<ul><li>A server waits for requests and sends back responses.</li><li>It listens on a port; FastAPI's dev port is 8000.</li><li><code>localhost</code> means this same computer.</li></ul>
+<h3>2. The smallest FastAPI program</h3>
+<ul><li><code>app = FastAPI()</code> creates the application object.</li><li><code>@app.get("/health")</code> runs the function below for that path.</li><li>Return a dict; FastAPI sends it as JSON.</li></ul>
+<h3>3. Starting the server</h3>
+<ul><li>Start: <code>uv run fastapi dev app/main.py</code></li><li><code>app.main:app</code> means module <code>app.main</code>, object <code>app</code>.</li><li>Saving a file restarts the server; memory is lost.</li><li><code>Ctrl+C</code> stops the server.</li></ul>
+<h3>4. Checking with curl</h3>
+<ul><li><code>curl URL</code> sends a GET; <code>-i</code> shows the status.</li><li>Unknown path gives 404; wrong method gives 405.</li><li>No line in the server log: the request never arrived.</li></ul>
+<h3>5. A second route, and the automatic docs</h3>
+<ul><li>Each new path gets its own decorator and function.</li><li><code>/docs</code> is a web page to try your routes.</li><li><code>/openapi.json</code> describes your routes for programs.</li></ul>
+<h3>6. Status codes on a route</h3>
+<ul><li>A route answers 200 unless you say otherwise.</li><li>Put <code>status_code=</code> on the decorator, not the function.</li><li>201 created; 404 not found; 422 invalid input.</li></ul>
+<h3>7. def or async def?</h3>
+<ul><li><code>def</code> runs in a thread; waiting blocks only that thread.</li><li><code>async def</code> runs on the main loop; blocking freezes everyone.</li><li>In this project, use plain <code>def</code> for every route.</li></ul>
+</section>
+<p class="lede">A web backend is a program that sits and waits for requests, runs a function for each one, and sends an answer back. FastAPI is the library that does the waiting and the routing, so you only write the functions. This lesson teaches what a server is, how to start one, how to add endpoints, how to check them with <code>curl</code> and the built-in docs page, and the one choice you must make for every function: <code>def</code> or <code>async def</code>. The example is a notes API, not your tracker. Then do <a href="../guide.html#s3">step 3</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> you can start a FastAPI dev server, explain what each word in the start command means, add a <code>GET</code> endpoint that returns JSON, check it with <code>curl</code> and in the browser, set a status code, and read the three or four errors you will hit. About 60 minutes, typing included.</div>
 
-<div class="box"><strong>Checked 19 Dec 2026.</strong> Every command and output on this page was run on Linux with uv 0.13.10, Python 3.14.8, FastAPI 0.168.3 (with <code>fastapi[standard]</code>, which brings uvicorn 0.58.0), curl 8.23.0. The project was built exactly as <a href="c01-environment-and-git.html">chapter 1</a> teaches. The <code>def</code> versus <code>async def</code> experiment in section 7 was run for real. Timestamps, process numbers and port numbers in your output will differ. I did not open the pages in a browser for this chapter, so the description of clicking "Try it out" in <code>/docs</code> is not something I watched; I fetched <code>/docs</code> and <code>/openapi.json</code> with curl and checked their content. The status-code and <code>async</code> rules come from the FastAPI pages linked next to them.</div>
+<div class="box"><strong>Checked 19 Dec 2026.</strong> Every command and output on this page was run on Linux with uv 0.13.10, Python 3.14.8, FastAPI 0.168.3 (with <code>fastapi[standard]</code>, which brings uvicorn 0.58.0), curl 8.23.0. The project was built exactly as <a href="c01-environment-and-git.html">Lesson 1</a> teaches. The <code>def</code> versus <code>async def</code> experiment in section 7 was run for real. Timestamps, process numbers and port numbers in your output will differ. I did not open the pages in a browser for this lesson, so the description of clicking "Try it out" in <code>/docs</code> is not something I watched; I fetched <code>/docs</code> and <code>/openapi.json</code> with curl and checked their content. The status-code and <code>async</code> rules come from the FastAPI pages linked next to them.</div>
 
 <h2>1 · What a web server does</h2>
-<p>Your laptop can run two programs that talk to each other. One program, the <strong>client</strong>, sends a <strong>request</strong>: "please give me the list of notes". The other, the <strong>server</strong>, answers with a <strong>response</strong>: a result plus a code saying whether it worked. The language they speak is <strong>HTTP</strong> (<a href="c03-http-json-and-design.html">chapter 3</a> covers it in depth; here you need only the shape). A request has a <strong>method</strong> (<code>GET</code> means "read something") and a <strong>path</strong> (<code>/notes</code>, the address of the thing inside the server). A response has a <strong>status code</strong> (<code>200</code> means success) and usually a <strong>body</strong>, the data, here in <strong>JSON</strong> (text shaped like Python dictionaries and lists).</p>
+<p>Your laptop can run two programs that talk to each other. One program, the <strong>client</strong>, sends a <strong>request</strong>: "please give me the list of notes". The other, the <strong>server</strong>, answers with a <strong>response</strong>: a result plus a code saying whether it worked. The language they speak is <strong>HTTP</strong> (<a href="c03-http-json-and-design.html">Lesson 3</a> covers it in depth; here you need only the shape). A request has a <strong>method</strong> (<code>GET</code> means "read something") and a <strong>path</strong> (<code>/notes</code>, the address of the thing inside the server). A response has a <strong>status code</strong> (<code>200</code> means success) and usually a <strong>body</strong>, the data, here in <strong>JSON</strong> (text shaped like Python dictionaries and lists).</p>
 <p>A server is just a program that never finishes. It runs a loop: wait for a request, call your function, send the result, wait again. To receive requests it <strong>listens on a port</strong>. A port is a number, 0 to 65535, that picks one program on the computer; the computer's name plus the port is the full address. Two names matter today:</p>
 <table>
 <tr><th>Word</th><th>Meaning</th></tr>
@@ -19,7 +41,7 @@
 <p>So <code>http://localhost:8000/notes</code> reads: use HTTP, talk to this computer, port 8000, ask for the path <code>/notes</code>. Your code never touches ports or HTTP bytes. FastAPI does, and calls a plain Python function for each matching request.</p>
 
 <h2>2 · The smallest FastAPI program</h2>
-<p>Work in the <code>notes-api</code> folder you made in chapter 1 (with <code>app/__init__.py</code> and the libraries installed). Create the file <code>app/main.py</code>:</p>
+<p>Work in the <code>notes-api</code> folder you made in Lesson 1 (with <code>app/__init__.py</code> and the libraries installed). Create the file <code>app/main.py</code>:</p>
 <pre class="cmd">from fastapi import FastAPI
 
 app = FastAPI(title="Notes API")
@@ -32,7 +54,7 @@ def health():
 <ul>
 <li><code>from fastapi import FastAPI</code> loads one name, the class <code>FastAPI</code>, from the library.</li>
 <li><code>app = FastAPI(title="Notes API")</code> creates one <strong>application object</strong>. It is the thing the server will run; it remembers every route you register on it. The name <code>app</code> is a convention. <code>title</code> only changes the name shown in the docs page.</li>
-<li><code>@app.get("/health")</code> is a <strong>decorator</strong>, a line placed above a function that registers or changes it (<a href="c02-python-modules-types-decorators.html">chapter 2</a> teaches decorators; for now read it as a label). It says: "when a <code>GET</code> request for the path <code>/health</code> arrives, call the function right below." FastAPI calls this a <em>path operation decorator</em> ([<a href="https://fastapi.tiangolo.com/tutorial/first-steps/">source</a>]). There is one per method: <code>@app.get</code>, <code>@app.post</code>, <code>@app.put</code>, <code>@app.delete</code>.</li>
+<li><code>@app.get("/health")</code> is a <strong>decorator</strong>, a line placed above a function that registers or changes it (<a href="c02-python-modules-types-decorators.html">Lesson 2</a> teaches decorators; for now read it as a label). It says: "when a <code>GET</code> request for the path <code>/health</code> arrives, call the function right below." FastAPI calls this a <em>path operation decorator</em> ([<a href="https://fastapi.tiangolo.com/tutorial/first-steps/">source</a>]). There is one per method: <code>@app.get</code>, <code>@app.post</code>, <code>@app.put</code>, <code>@app.delete</code>.</li>
 <li><code>def health():</code> is an ordinary function, the <strong>route function</strong> (also called a handler). Its name does not matter to the caller; the path does.</li>
 <li><code>return {"status": "ok"}</code>: you return a Python dict and FastAPI turns it into a JSON body, with the header <code>content-type: application/json</code> and status 200. Lists, strings and numbers also work ([<a href="https://fastapi.tiangolo.com/tutorial/first-steps/">source</a>]).</li>
 </ul>
@@ -57,11 +79,11 @@ def health():
 <p>The terminal now stays busy. That is correct: the server is running in it. Open a <em>second</em> terminal window for your other commands, and stop the server in the first with <code>Ctrl+C</code>. Read the command piece by piece:</p>
 <table>
 <tr><th>Piece</th><th>Meaning</th></tr>
-<tr><td><code>uv run</code></td><td>Run inside the project's environment (chapter 1).</td></tr>
+<tr><td><code>uv run</code></td><td>Run inside the project's environment (Lesson 1).</td></tr>
 <tr><td><code>fastapi dev</code></td><td>The command-line tool that came with <code>fastapi[standard]</code>. <code>dev</code> means development mode: it listens only on <code>127.0.0.1</code> and reloads on changes. (<code>fastapi run</code> is the production mode; not for you yet.) It uses <strong>uvicorn</strong>, a separate program that actually handles the network, and starts it for you.</td></tr>
 <tr><td><code>app/main.py</code></td><td>The <em>file path</em> of the module that holds your app object.</td></tr>
 </table>
-<p>The line <code>Using import string: app.main:app</code> shows what the tool worked out from that path. An <strong>import string</strong> has the form <code>package.module:variable</code>: the file <code>app/main.py</code> becomes <code>app.main</code> (folders and file name joined by dots, without <code>.py</code>), then a colon, then the variable name inside it, <code>app</code>. So <code>app.main:app</code> means "in the module <code>app.main</code>, take the object named <code>app</code>." You gave a path; the tool built the import string. If your variable has another name, it still finds it by looking for <code>app</code> or <code>api</code>, and shows the one it chose in this same line. You can also give the import string yourself with <code>--entrypoint</code>, as <code>uv run fastapi dev --entrypoint app.main:app</code>. Path or import string: both point at the same object; I ran both. The tool's own <code>--help</code> text lists the files it tries when you give no path.</p>
+<p>The line <code>Using import string: app.main:app</code> shows what the tool worked out from that path. An <strong>import string</strong> has the form <code>package.module:variable</code>: the file <code>app/main.py</code> becomes <code>app.main</code> (folders and file name joined by dots, without <code>.py</code>), then a colon, then the variable name inside it, <code>app</code>. So <code>app.main:app</code> means "in the module <code>app.main</code>, take the object named <code>app</code>." You gave a path; the tool built the import string. If your variable has another name, it looks for <code>app</code>, then <code>api</code>, then any other FastAPI object in the module, and shows the one it chose in this same line. You can also give the import string yourself with <code>--entrypoint</code>, as <code>uv run fastapi dev --entrypoint app.main:app</code>. Path or import string: both point at the same object; I ran both. The tool's own <code>--help</code> text lists the files it tries when you give no path.</p>
 <p><strong>Auto-reload.</strong> The line <code>Will watch for changes in these directories</code> and <code>Started reloader process ... using WatchFiles</code> mean this: every time you <em>save</em> a file in the project, the server restarts itself and loads your new code. You do not stop and start it by hand. After I added a route and saved, the log said:</p>
 <pre class="cmd"><span class="exp"># INFO:     Waiting for application shutdown.
 # INFO:     Application shutdown complete.
@@ -69,7 +91,7 @@ def health():
 # INFO:     Started server process [34664]
 # INFO:     Waiting for application startup.
 # INFO:     Application startup complete.</span></pre>
-<p>Old process finished, new process started (note the new number). The restart is full: anything the old process remembered in memory is gone. That fact matters in <a href="c05-request-bodies-and-pydantic.html">chapter 5</a>.</p>
+<p>Old process finished, new process started (note the new number). The restart is full: anything the old process remembered in memory is gone. That fact matters in <a href="c05-request-bodies-and-pydantic.html">Lesson 5</a>.</p>
 
 <h2>4 · Checking with curl</h2>
 <p><code>curl</code> is a terminal program that sends one request and prints the response. In the second terminal:</p>
@@ -86,7 +108,7 @@ def health():
 <tr><td><code>curl URL</code></td><td>Send a <code>GET</code> and print only the body.</td></tr>
 <tr><td><code>-i</code></td><td>Also print the status line and headers first. Use it when the status code matters.</td></tr>
 <tr><td><code>-s</code></td><td>"Silent": hides curl's own progress meter, which can clutter output when you pipe or redirect it.</td></tr>
-<tr><td><code>-X POST</code></td><td>Use another method (chapter 5 needs it).</td></tr>
+<tr><td><code>-X POST</code></td><td>Use another method (Lesson 5 needs it).</td></tr>
 </table>
 <p>The first line, <code>HTTP/1.1 200 OK</code>, carries the status code. <code>content-type: application/json</code> tells the client how to read the body. Each request also appears in the server terminal, one line each:</p>
 <pre class="cmd"><span class="exp"># INFO:     127.0.0.1:49444 - "GET /health HTTP/1.1" 200 OK
@@ -95,7 +117,7 @@ def health():
 <p>That log is your first debugging tool: if a request never shows up there, it never reached your server. The last two lines come from requests I made on purpose. For an unknown path, FastAPI answers <code>404</code> with <code>{"detail":"Not Found"}</code>. For a known path with the wrong method it answers <code>405</code>, plus a header <code>allow: GET</code> that lists the methods that are accepted.</p>
 
 <h2>5 · A second route, and the automatic docs</h2>
-<p>Add a route to <code>app/main.py</code> that returns a hard-coded list (hard-coded means typed into the code, not read from storage; real storage comes in chapter 5 and later):</p>
+<p>Add a route to <code>app/main.py</code> that returns a hard-coded list (hard-coded means typed into the code, not read from storage; real storage comes in Lesson 5 and later):</p>
 <pre class="cmd">@app.get("/notes")
 def list_notes():
     return [
@@ -111,7 +133,7 @@ def list_notes():
 <tr><td><code>/openapi.json</code></td><td>A machine-readable description of every route, its method and its inputs, in a standard format called OpenAPI. Mine began <code>{"openapi":"3.1.0","info":{"title":"Notes API","version":"0.1.0"},"paths":{"/health":{"get":{...</code> and listed both routes.</td></tr>
 <tr><td><code>/docs</code></td><td>A web page built from that description (the browser tab is titled "Notes API - Swagger UI"). Each route is listed; click it, press <strong>Try it out</strong> then <strong>Execute</strong>, and it sends the real request and shows the response. For a beginner this is the fastest way to test a route without typing curl.</td></tr>
 </table>
-<p>Open <code>http://localhost:8000/docs</code> in a browser now and execute <code>GET /notes</code>. The docs page is always in step with your code because it is generated from it. In a later chapter it will also show the exact JSON your POST routes accept.</p>
+<p>Open <code>http://localhost:8000/docs</code> in a browser now and execute <code>GET /notes</code>. The docs page is always in step with your code because it is generated from it. In a later lesson it will also show the exact JSON your POST routes accept.</p>
 
 <h2>6 · Status codes on a route</h2>
 <p>By default every route answers <code>200</code>. The <code>status_code</code> argument of the decorator changes the code of a successful answer:</p>
@@ -124,7 +146,7 @@ def reset():
 # content-type: application/json
 #
 # {"accepted":true}</span></pre>
-<p>Note where the argument lives: on the <em>decorator</em>, not on the function ([<a href="https://fastapi.tiangolo.com/tutorial/response-status-code/">source</a>]). The code families: <code>2xx</code> means success, <code>4xx</code> means the client sent something wrong, <code>5xx</code> means your server broke. Codes you will use in this course: <code>200</code> OK, <code>201</code> Created (a new thing was stored), <code>404</code> Not Found, <code>422</code> invalid input. You rarely need the argument for <code>GET</code>; chapter 5 uses <code>201</code>.</p>
+<p>Note where the argument lives: on the <em>decorator</em>, not on the function ([<a href="https://fastapi.tiangolo.com/tutorial/response-status-code/">source</a>]). The code families: <code>2xx</code> means success, <code>4xx</code> means the client sent something wrong, <code>5xx</code> means your server broke. Codes you will use in this course: <code>200</code> OK, <code>201</code> Created (a new thing was stored), <code>404</code> Not Found, <code>422</code> invalid input. You rarely need the argument for <code>GET</code>; Lesson 5 uses <code>201</code>.</p>
 
 <h2>7 · <code>def</code> or <code>async def</code>?</h2>
 <p>Many FastAPI examples write <code>async def</code> instead of <code>def</code>. Both work. The difference is real, so here is the rule and the proof.</p>
@@ -133,7 +155,7 @@ def reset():
 <li><strong><code>def</code></strong>: FastAPI runs your function in a pool of helper threads, so a waiting function blocks only its own thread, not the whole server. The FastAPI page says: "When you declare a path operation function with normal <code>def</code> ... it is run in an external threadpool" ([<a href="https://fastapi.tiangolo.com/async/">source</a>]).</li>
 <li><strong><code>async def</code></strong>: your function runs on the server's single main loop. It must <em>never</em> block; whenever it waits it must write <code>await</code> in front of a call from a library built for that (<code>await</code> is Python's marker for "pause here and let others run"). A blocking call inside <code>async def</code> freezes every other request.</li>
 </ul>
-<p>The official rule, in its words: use <code>async def</code> if a library you use tells you to call it with <code>await</code>; use normal <code>def</code> if a library talks to something (a database, an API, files) and does not support <code>await</code>; "If you just don't know, use normal <code>def</code>" ([<a href="https://fastapi.tiangolo.com/async/">source</a>]). The libraries you will meet in this course (the PostgreSQL driver in chapter 9, the test client) are used in their blocking form, so the answer is <strong>plain <code>def</code> for every route in this project</strong>.</p>
+<p>The official rule, in its words: use <code>async def</code> if a library you use tells you to call it with <code>await</code>; use normal <code>def</code> if a library talks to something (a database, an API, files) and does not support <code>await</code>; "If you just don't know, use normal <code>def</code>" ([<a href="https://fastapi.tiangolo.com/async/">source</a>]). The libraries you will meet in this course (the PostgreSQL driver in Lesson 9, the test client) are used in their blocking form, so the answer is <strong>plain <code>def</code> for every route in this project</strong>.</p>
 <p>Proof, from an experiment I ran. Three routes; the slow ones call <code>time.sleep(3)</code>, which blocks like a slow database call:</p>
 <pre class="cmd">import time
 
@@ -232,7 +254,7 @@ def about():
 <label>The port number was quietly changed</label>
 <div class="why">Dev mode watches your files. A save triggers a full restart with a new process, which is why anything held only in memory is lost.</div></div>
 
-<div class="q" data-answer="2"><p>5. (From chapter 1.) Why do you start the server with <code>uv run fastapi dev</code> rather than plain <code>fastapi dev</code>?</p>
+<div class="q" data-answer="2"><p>5. (From Lesson 1.) Why do you start the server with <code>uv run fastapi dev</code> rather than plain <code>fastapi dev</code>?</p>
 <label>uv makes the server respond faster</label>
 <label>uv hides the server from others</label>
 <label>uv uses the project's environment libraries</label>
@@ -241,5 +263,5 @@ def about():
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>FastAPI's own <a href="https://fastapi.tiangolo.com/tutorial/first-steps/">First Steps</a>, <a href="https://fastapi.tiangolo.com/async/">Concurrency and async / await</a> and <a href="https://fastapi.tiangolo.com/tutorial/response-status-code/">Response Status Code</a> pages cover the same ground with more detail. Nothing in them is required for step 3.</p>
-<nav class="foot"><a href="c03-http-json-and-design.html">← Chapter 3: HTTP, JSON and design</a><a href="../guide.html#s3">Step 3 in the guide</a><a href="c05-request-bodies-and-pydantic.html">Chapter 5: request bodies and Pydantic →</a></nav>
+<nav class="foot"><a href="c03-http-json-and-design.html">← Project 0, Lesson 3: HTTP, JSON and design</a><a href="../guide.html#s3">Step 3 in the guide</a><a href="c05-request-bodies-and-pydantic.html">Project 0, Lesson 5: Request bodies and Pydantic →</a></nav>
 </main><script src="../../../assets/quiz.js"></script></body></html>

@@ -1,12 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Classes and Dataclasses</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">Python · Lesson 0010 · P9</div>
+<title>Python, Lesson 10: Classes and dataclasses</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python, Lesson 10: Classes and dataclasses</div>
 <h1>A class bundles data with the functions that use it, and a dataclass writes the boring parts for you</h1>
 <p class="lede">So far your data has lived in dicts and your behaviour in functions. A <em>class</em> puts the two together: a blueprint for objects that each carry their own data and know how to work on it. This lesson builds one by hand (<code>__init__</code>, <code>self</code>, attributes and methods), shows the trap where a shared list leaks between objects, adds a readable <code>__repr__</code>, covers simple inheritance with <code>super()</code>, and then shows <code>@dataclass</code>, which generates the repetitive code for a record such as a chat message or an expense. You will also write a small rate limiter as a class, and see why the Pydantic models you meet later look like dataclasses. Sources were checked on 13 Dec 2026.</p>
 <div class="box win"><strong>Your win:</strong> you can write a class with state and methods, say why a list belongs in <code>__init__</code> and not in the class body, choose between a plain class and a dataclass for a record, use <code>field(default_factory=list)</code> correctly, and predict what <code>frozen</code> and <code>order</code> do.</div>
 
 <h2>1 · A class is a blueprint, and each object made from it keeps its own data</h2>
-<p>The tutorial opens with the definition: <em>"Classes provide a means of bundling data and functionality together."</em> and adds that <em>"Creating a new class creates a new type of object, allowing new instances of that type to be made."</em> <a href="https://docs.python.org/3/tutorial/classes.html">[tutorial: classes]</a> The glossary calls a <a href="../reference/glossary.html#class">class</a> <em>"A template for creating user-defined objects."</em> <a href="https://docs.python.org/3/glossary.html#term-class">[glossary: class]</a> Think of a class as a form with blank fields, and an <a href="../reference/glossary.html#instance">instance</a> as one filled-in copy. You already use this: <code>list</code> and <code>dict</code> are classes, and <code>[]</code> makes an instance (lesson <a href="0001-names-and-objects.html">0001</a>: everything is an object with a type).</p>
+<p>The tutorial opens with the definition: <em>"Classes provide a means of bundling data and functionality together."</em> and adds that <em>"Creating a new class creates a new type of object, allowing new instances of that type to be made."</em> <a href="https://docs.python.org/3/tutorial/classes.html">[tutorial: classes]</a> The glossary calls a <a href="../reference/glossary.html#class">class</a> <em>"A template for creating user-defined objects."</em> <a href="https://docs.python.org/3/glossary.html#term-class">[glossary: class]</a> Think of a class as a form with blank fields, and an <a href="../reference/glossary.html#instance">instance</a> as one filled-in copy. You already use this: <code>list</code> and <code>dict</code> are classes, and <code>[]</code> makes an instance (<a href="0001-names-and-objects.html">Lesson 1</a>: everything is an object with a type).</p>
 <p>Here is a chat message as a class. Three pieces of vocabulary:</p>
 <ul>
 <li><code>__init__</code> is the method Python calls right after it creates an empty instance, so you can fill it in. Writing <code>ChatMessage("user", "hi")</code> creates the instance and then runs <code>__init__</code> on it. It is called an <em>initialiser</em>.</li>
@@ -26,7 +26,7 @@ print(m.role, m.word_count())
 print(type(m).__name__, isinstance(m, ChatMessage))
 print(m.word_count() == ChatMessage.word_count(m))
 print(m.__dict__)</textarea></div>
-<p class="side"><code>m.word_count()</code> is shorthand for <code>ChatMessage.word_count(m)</code>: Python fills in <code>self</code> for you, which is why the <code>def</code> line has one more parameter than the call. <code>m.__dict__</code> is where an instance keeps its attributes: a plain dict from names to objects, the same kind of namespace as in <a href="0009-scope-and-closures.html">0009</a>.</p>
+<p class="side"><code>m.word_count()</code> is shorthand for <code>ChatMessage.word_count(m)</code>: Python fills in <code>self</code> for you, which is why the <code>def</code> line has one more parameter than the call. <code>m.__dict__</code> is where an instance keeps its attributes: a plain dict from names to objects, the same kind of namespace as in <a href="0009-scope-and-closures.html">Lesson 9</a>.</p>
 
 <h2>2 · Instance attributes belong to one object, class attributes are shared by all of them</h2>
 <p>A name set on <code>self</code> inside a method belongs to that instance. A name assigned directly in the class body belongs to the class and is visible through every instance. The tutorial: <em>"instance variables are for data unique to each instance"</em>, while class variables are for data shared by all instances. <a href="https://docs.python.org/3/tutorial/classes.html#class-and-instance-variables">[tutorial: class and instance variables]</a> Python looks on the instance first and then on the class. Reading works either way, but assigning through an instance creates a new instance attribute that hides the class one. Predict:</p>
@@ -44,7 +44,7 @@ print(a.provider, b.provider)
 a.provider = "mine"
 print(a.provider, b.provider, Client.provider)</textarea></div>
 <p class="side">Class attributes suit constants and defaults that every instance shares. They are a poor home for data that changes per object.</p>
-<p>The tutorial warns about exactly that: a list kept as a class variable <em>"would be shared by all Dog instances"</em>. <a href="https://docs.python.org/3/tutorial/classes.html#class-and-instance-variables">[same section]</a> This is the aliasing from <a href="0002-mutability-and-aliasing.html">0002</a> in a new place: one list, many names. Predict first:</p>
+<p>The tutorial warns about exactly that: a list kept as a class variable <em>"would be shared by all Dog instances"</em>. <a href="https://docs.python.org/3/tutorial/classes.html#class-and-instance-variables">[same section]</a> This is the aliasing from <a href="0002-mutability-and-aliasing.html">Lesson 2</a> in a new place: one list, many names. Predict first:</p>
 <div class="py box" data-py data-predict><textarea>class Chat:
     turns = []
 
@@ -83,7 +83,7 @@ m = ChatMessage("user", "hi")
 print(m)
 print([m])
 print(m == ChatMessage("user", "hi"))</textarea></div>
-<p class="side">The last line is <code>False</code>: without an <code>__eq__</code> method, <code>==</code> on instances falls back to identity (0001). Two messages with the same fields are still two objects. Writing <code>__eq__</code> is the data model material of P8, so for now note it as one more thing that dataclasses will write for you.</p>
+<p class="side">The last line is <code>False</code>: without an <code>__eq__</code> method, <code>==</code> on instances falls back to identity (Lesson 1). Two messages with the same fields are still two objects. Writing <code>__eq__</code> is the data model material of a later lesson, so for now note it as one more thing that dataclasses will write for you.</p>
 
 <h2>4 · Inheritance reuses a parent class, and <code>super()</code> calls its version of a method</h2>
 <p>A class can name a parent in brackets, <code>class ToolMessage(Message)</code>. It then gets the parent's attributes and methods, and <em>"Derived classes may override methods of their base classes."</em> <a href="https://docs.python.org/3/tutorial/classes.html#inheritance">[tutorial: inheritance]</a> <code>super()</code> reaches the parent's version, which you need when the child's <code>__init__</code> must still run the parent's setup. <code>isinstance(obj, cls)</code> is true for the class and its parents, and the tutorial notes <code>issubclass(bool, int)</code> is <code>True</code>.</p>
@@ -129,10 +129,10 @@ c = Conversation()
 c.add("user", "what is a closure")
 c.add("assistant", "a function plus its variables")
 print(len(c.messages), c.total_words())</textarea></div>
-<p class="side"><strong>Left for later:</strong> how Python orders the lookup when a class has several parents (the method resolution order) and how <code>__eq__</code>, <code>__len__</code> and friends work (P8). Neither is needed this week.</p>
+<p class="side"><strong>Left for later:</strong> how Python orders the lookup when a class has several parents (the method resolution order) and how <code>__eq__</code>, <code>__len__</code> and friends work (a later lesson). Neither is needed this week.</p>
 
 <h2>5 · <code>@dataclass</code> generates <code>__init__</code>, <code>__repr__</code> and <code>__eq__</code> from annotated fields</h2>
-<p>Most records, such as a chat message or an expense, repeat the same three chores: copy each parameter onto <code>self</code>, print nicely, compare by fields. The tutorial says <em>"The idiomatic approach is to use dataclasses for this purpose"</em>. <a href="https://docs.python.org/3/tutorial/classes.html#odds-and-ends">[tutorial: odds and ends]</a> You list the fields with <a href="../reference/glossary.html#type-hint">type hints</a> (<code>name: type</code>), and <code>@dataclass</code>, a decorator from the <code>dataclasses</code> module, writes the methods. The docs: <em>"a __init__() method will be generated"</em>, likewise <code>__repr__()</code> and <code>__eq__()</code>, and <em>"The order of the fields in all of the generated methods is the order in which they appear in the class definition."</em> <a href="https://docs.python.org/3/library/dataclasses.html#dataclasses.dataclass">[dataclasses: dataclass]</a> (A decorator is a function applied to a class or function with <code>@</code>; P13 explains how they work. For now treat it as a switch.)</p>
+<p>Most records, such as a chat message or an expense, repeat the same three chores: copy each parameter onto <code>self</code>, print nicely, compare by fields. The tutorial says <em>"The idiomatic approach is to use dataclasses for this purpose"</em>. <a href="https://docs.python.org/3/tutorial/classes.html#odds-and-ends">[tutorial: odds and ends]</a> You list the fields with <a href="../reference/glossary.html#type-hint">type hints</a> (<code>name: type</code>), and <code>@dataclass</code>, a decorator from the <code>dataclasses</code> module, writes the methods. The docs: <em>"a __init__() method will be generated"</em>, likewise <code>__repr__()</code> and <code>__eq__()</code>, and <em>"The order of the fields in all of the generated methods is the order in which they appear in the class definition."</em> <a href="https://docs.python.org/3/library/dataclasses.html#dataclasses.dataclass">[dataclasses: dataclass]</a> (A decorator is a function applied to a class or function with <code>@</code>; a later lesson explains how they work. For now treat it as a switch.)</p>
 <p>A default is written <code>name: type = value</code>. A field with a default cannot come before one without: <em>"TypeError will be raised if a field without a default value follows a field with a default value."</em> <a href="https://docs.python.org/3/library/dataclasses.html#module-contents">[dataclasses: module contents]</a></p>
 <div class="py box" data-py data-predict><textarea>from dataclasses import dataclass
 
@@ -157,7 +157,7 @@ except TypeError:
 <p class="side">Type hints here are labels for readers and tools. Python does not check them when the object is made, and section 8 shows what that means.</p>
 
 <h3>The mutable-default trap, again</h3>
-<p>In <a href="0008-functions.html">0008</a> you saw that <code>def f(x, tags=[])</code> evaluates <code>[]</code> once and shares it. A class body works the same way, and section 2 showed the leak. For a dataclass field, the library guards you: <em>"the @dataclass decorator will raise a ValueError if it detects an unhashable default parameter."</em> Since lists, dicts and sets are unhashable (<a href="0004-python-cost-model.html">0004</a>), they are caught. The docs add that <em>"Unhashability is used to approximate mutability."</em> <a href="https://docs.python.org/3/library/dataclasses.html#mutable-default-values">[dataclasses: mutable default values]</a> The cure is <code>field(default_factory=...)</code>, where the factory is <em>"a zero-argument callable that will be called when a default value is needed"</em>. <a href="https://docs.python.org/3/library/dataclasses.html#dataclasses.field">[dataclasses: field]</a> It is the sentinel idea from 0002 (<code>None</code>, then build inside) built into the language: the new list is made on every call to <code>__init__</code>.</p>
+<p>In <a href="0008-functions.html">Lesson 8</a> you saw that <code>def f(x, tags=[])</code> evaluates <code>[]</code> once and shares it. A class body works the same way, and section 2 showed the leak. For a dataclass field, the library guards you: <em>"the @dataclass decorator will raise a ValueError if it detects an unhashable default parameter."</em> Since lists, dicts and sets are unhashable (<a href="0004-python-cost-model.html">Lesson 4</a>), they are caught. The docs add that <em>"Unhashability is used to approximate mutability."</em> <a href="https://docs.python.org/3/library/dataclasses.html#mutable-default-values">[dataclasses: mutable default values]</a> The cure is <code>field(default_factory=...)</code>, where the factory is <em>"a zero-argument callable that will be called when a default value is needed"</em>. <a href="https://docs.python.org/3/library/dataclasses.html#dataclasses.field">[dataclasses: field]</a> It is the sentinel idea from Lesson 2 (<code>None</code>, then build inside) built into the language: the new list is made on every call to <code>__init__</code>.</p>
 <div class="py box" data-py data-predict><textarea>from dataclasses import dataclass, field
 
 try:
@@ -202,7 +202,7 @@ print(s2.settings.retries)</textarea></div>
 <p class="side">The first answer is surprising and is the same bug as the <code>Chat</code> class in section 2. This is this course's observation from running the code, not a documented guarantee, so lean on <code>default_factory</code> and never find out the hard way.</p>
 
 <h2>6 · <code>frozen</code> makes a record read-only, and <code>order</code> makes records sortable</h2>
-<p>Two options you will use. <code>frozen=True</code>: <em>"assigning to fields will generate an exception"</em>, specifically <code>FrozenInstanceError</code>, a subclass of <code>AttributeError</code>. Also, <em>"If eq and frozen are both true, by default @dataclass will generate a __hash__() method"</em>, so a frozen record can be a dict key or a set member (0004). <code>order=True</code> adds <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code>, which <em>"compare the class as if it were a tuple of its fields, in order."</em> <a href="https://docs.python.org/3/library/dataclasses.html#dataclasses.dataclass">[dataclasses: dataclass]</a> <a href="https://docs.python.org/3/library/dataclasses.html#frozen-instances">[dataclasses: frozen instances]</a> Frozen suits values that should never change after creation, such as a priced transaction you have already logged.</p>
+<p>Two options you will use. <code>frozen=True</code>: <em>"assigning to fields will generate an exception"</em>, specifically <code>FrozenInstanceError</code>, a subclass of <code>AttributeError</code>. Also, <em>"If eq and frozen are both true, by default @dataclass will generate a __hash__() method"</em>, so a frozen record can be a dict key or a set member (Lesson 4). <code>order=True</code> adds <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code>, which <em>"compare the class as if it were a tuple of its fields, in order."</em> <a href="https://docs.python.org/3/library/dataclasses.html#dataclasses.dataclass">[dataclasses: dataclass]</a> <a href="https://docs.python.org/3/library/dataclasses.html#frozen-instances">[dataclasses: frozen instances]</a> Frozen suits values that should never change after creation, such as a priced transaction you have already logged.</p>
 <div class="py box" data-py data-predict><textarea>from dataclasses import dataclass, replace
 
 @dataclass(frozen=True, order=True)
@@ -220,10 +220,10 @@ except AttributeError as err:
     print(type(err).__name__)
 print({big: "paid"}[Transaction(500, "dinner")])
 print(replace(big, memo="lunch"))</textarea></div>
-<p class="side"><code>replace(obj, **changes)</code> <em>"Creates a new object of the same type as obj"</em> with some fields changed, which is how you "edit" a frozen record. <a href="https://docs.python.org/3/library/dataclasses.html#dataclasses.replace">[dataclasses: replace]</a> Note how the order works: <code>cents</code> is compared first, and <code>memo</code> only breaks ties, just like the <code>(-score, id)</code> keys in 0005. The docs list more options (<code>kw_only</code>, <code>slots</code>, <code>__post_init__</code> for checks after <code>__init__</code>); this lesson leaves them for when you need them.</p>
+<p class="side"><code>replace(obj, **changes)</code> <em>"Creates a new object of the same type as obj"</em> with some fields changed, which is how you "edit" a frozen record. <a href="https://docs.python.org/3/library/dataclasses.html#dataclasses.replace">[dataclasses: replace]</a> Note how the order works: <code>cents</code> is compared first, and <code>memo</code> only breaks ties, just like the <code>(-score, id)</code> keys in Lesson 5. The docs list more options (<code>kw_only</code>, <code>slots</code>, <code>__post_init__</code> for checks after <code>__init__</code>); this lesson leaves them for when you need them.</p>
 
 <h2>7 · A class that holds state: a small rate limiter</h2>
-<p>The sliding window from <a href="../../dsa/lessons/0003-sliding-window.html">DSA 0003</a> kept its timestamps in a <code>deque</code> and bundled the limit with them in a class. Now you can read that class fully. The limit and window are set once in <code>__init__</code>, the timestamps are the state, and <code>allow</code> is the method that uses both. Because each instance has its own <code>hits</code>, you can keep one limiter per user.</p>
+<p>The sliding window from <a href="../../dsa/lessons/0003-sliding-window.html">DSA, Lesson 3</a> kept its timestamps in a <code>deque</code> and bundled the limit with them in a class. Now you can read that class fully. The limit and window are set once in <code>__init__</code>, the timestamps are the state, and <code>allow</code> is the method that uses both. Because each instance has its own <code>hits</code>, you can keep one limiter per user.</p>
 <div class="py box" data-py data-predict><textarea>from collections import deque
 
 class RateLimiter:
@@ -245,10 +245,10 @@ print([rl.allow(t) for t in [0, 1, 2, 10, 11]])
 
 per_user = {"ana": RateLimiter(1, 60), "raj": RateLimiter(1, 60)}
 print(per_user["ana"].allow(0), per_user["ana"].allow(1), per_user["raj"].allow(1))</textarea></div>
-<p class="side">The clock is passed in as <code>now</code> instead of being read inside the class. That keeps the class deterministic and easy to test, the same advice as passing state in and out in 0009.</p>
+<p class="side">The clock is passed in as <code>now</code> instead of being read inside the class. That keeps the class deterministic and easy to test, the same advice as passing state in and out in Lesson 9.</p>
 
 <h2>8 · Why Pydantic models look like dataclasses</h2>
-<p>Lesson P12 will teach Pydantic, the library that checks the structured output of an LLM. Its docs define a model like this: <em>"Models are simply classes which inherit from BaseModel and define fields as annotated attributes."</em> and <em>"Initialization of the object will perform all parsing and validation."</em> <a href="https://pydantic.dev/docs/validation/latest/concepts/models/">[Pydantic: models]</a> So the shape is the one you just learned: a class whose body lists <code>name: type = default</code> lines. The difference is the one in the side note under section 5. A dataclass stores whatever you give it, and a Pydantic model checks it.</p>
+<p>A later lesson will teach Pydantic, the library that checks the structured output of an LLM. Its docs define a model like this: <em>"Models are simply classes which inherit from BaseModel and define fields as annotated attributes."</em> and <em>"Initialization of the object will perform all parsing and validation."</em> <a href="https://pydantic.dev/docs/validation/latest/concepts/models/">[Pydantic: models]</a> So the shape is the one you just learned: a class whose body lists <code>name: type = default</code> lines. The difference is the one in the side note under section 5. A dataclass stores whatever you give it, and a Pydantic model checks it.</p>
 <div class="py box" data-py data-predict><textarea>from dataclasses import dataclass
 
 @dataclass
@@ -303,25 +303,25 @@ print(m)</textarea></div>
 <label>By the repr string length</label>
 <div class="why">The docs say the comparison treats each record as a tuple of its fields in order, so the first field decides and later fields break ties.</div></div>
 
-<h2>Spaced review · from 0008, 0009 and DSA 0003</h2>
+<h2>Spaced review · from Lessons 8 and 9 and DSA, Lesson 3</h2>
 <div class="q" data-answer="2"><p>When does the <code>[]</code> in <code>def f(x, tags=[])</code> get created?</p>
 <label>On every call without tags</label>
 <label>On the first call only</label>
 <label>When the def statement runs</label>
 <label>When the module is deleted</label>
-<div class="why">Defaults are evaluated once, as the <code>def</code> runs (0008). A dataclass <code>default_factory</code> is the class-level fix for the same trap.</div></div>
+<div class="why">Defaults are evaluated once, as the <code>def</code> runs (Lesson 8). A dataclass <code>default_factory</code> is the class-level fix for the same trap.</div></div>
 <div class="q" data-answer="1"><p>Five handlers are made in a loop from <code>lambda: run(name)</code>. Why do they all use the last name?</p>
 <label>Each lambda copies the name</label>
 <label>Names are read when called</label>
 <label>Lambdas cannot hold any state</label>
 <label>The loop reuses one lambda</label>
-<div class="why">Closures hold the variable, not its value at creation, so they see the last value at call time (0009). <code>partial</code> or a factory freezes it.</div></div>
+<div class="why">Closures hold the variable, not its value at creation, so they see the last value at call time (Lesson 9). <code>partial</code> or a factory freezes it.</div></div>
 <div class="q" data-answer="3"><p>The limiter expires old timestamps with <code>while</code>, not <code>if</code>. Why?</p>
 <label>A while loop runs faster</label>
 <label>One timestamp can only expire</label>
 <label>Deques refuse the if statement</label>
 <label>Several may expire at once</label>
-<div class="why">After a gap, many stored timestamps can fall out of the window together, so the left edge must keep moving until the front is valid again (DSA 0003).</div></div>
+<div class="why">After a gap, many stored timestamps can fall out of the window together, so the left edge must keep moving until the front is valid again (DSA, Lesson 3).</div></div>
 
 <h2>Done bar</h2>
 <div class="box"><strong>Done when you can, without notes:</strong> write from memory, and run, a <code>ChatMessage</code> class with <code>__init__</code>, a method and a <code>__repr__</code>; a <code>Conversation</code> class that holds a list of them; the same record as a dataclass with a <code>tags</code> field using <code>default_factory</code>; and a <code>RateLimiter</code> with <code>allow(now)</code>. Then explain in one minute why a list assigned in the class body is shared by every instance, and what <code>frozen=True</code> and <code>order=True</code> each add.</div>
@@ -329,5 +329,5 @@ print(m)</textarea></div>
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> the tutorial's <a href="https://docs.python.org/3/tutorial/classes.html">Classes</a> chapter (sections 9.3 to 9.6), then the <a href="https://docs.python.org/3/library/dataclasses.html">dataclasses</a> page down to <code>field()</code>.<br><strong>Your task (30 to 45 minutes, hand-written):</strong> model your expense tracker's data without any web framework. Write a frozen dataclass <code>Expense</code> with a description, an amount in cents, a category and a tuple of tags, and a plain class <code>Ledger</code> that holds a list of expenses. Give <code>Ledger</code> an <code>add</code> method, a <code>total_cents</code> method and a <code>by_category</code> method returning a dict. Then add one more class, <code>BudgetLimiter</code>, that refuses an expense once a category total would pass a limit. Run it on five sample expenses and check one case where the limit is hit.</div>
 <p class="side">Questions, such as "when should I use a plain class instead of a dataclass?" or "what does <code>__dict__</code> look like for a dataclass?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0009-scope-and-closures.html">← 0009 Scope and closures</a><a href="../reference/glossary.html">Glossary</a><a href="0011-exceptions-and-context-managers.html">Next: 0011 Exceptions and context managers →</a></nav>
+<nav class="foot"><a href="0009-scope-and-closures.html">← Python, Lesson 9: Scope and closures</a><a href="../reference/glossary.html">Glossary</a><a href="0011-exceptions-and-context-managers.html">Next: Python, Lesson 11: Exceptions and context managers →</a></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

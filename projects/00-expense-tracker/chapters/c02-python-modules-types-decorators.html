@@ -1,14 +1,30 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter 2: modules, packages, type hints, decorators</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 0 · Chapter 2 · Before step 3</div>
+<title>Project 0, Lesson 2: Modules, packages, type hints and decorators</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0, Lesson 2: Modules, packages, type hints and decorators · Before step 3</div>
 <h1>Modules, type hints and decorators</h1>
-<p class="lede">Every FastAPI program you will read or write rests on three Python ideas: code split across files that import each other, annotations that say what type a value should be, and the <code>@</code> line above a function. If any of them is vague, the first endpoint looks like magic. This chapter makes each one plain, with small runnable experiments in a notes project. Read it before <a href="../guide.html#s3">step 3</a>, and before <a href="c04-fastapi-first-endpoint.html">chapter 4</a>.</p>
+<div class="box goal"><strong>Project 0 goal: Expense tracker</strong>
+<p><strong>Goes in:</strong> a bank alert text message.</p>
+<p><strong>Comes out:</strong> a clean transaction with a category, duplicates spotted, and spending summaries.</p>
+<p><strong>This lesson gives you:</strong> the Python ideas you need to read FastAPI code.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. A module is a file</h3>
+<ul><li>A module is one <code>.py</code> file; <code>import</code> loads it.</li><li>A package is a folder of modules with <code>__init__.py</code>.</li><li><code>from app.titles import make_title</code> takes one name.</li><li>A module's top-level code runs only on first import.</li></ul>
+<h3>3. How Python finds a module, and why your folder matters</h3>
+<ul><li>Python searches the folders in <code>sys.path</code>, in order.</li><li><code>python file.py</code> searches the file's folder first.</li><li><code>python -m name</code> searches the folder you are in first.</li><li>Run from the project root. Never name files like libraries.</li></ul>
+<h3>4. Type hints</h3>
+<ul><li>A type hint says what type a value should be.</li><li><code>n: int</code> is for inputs; <code>-&gt; int</code> is for results.</li><li>Python ignores hints; other tools and libraries read them.</li><li><code>str | None</code> means text or nothing.</li></ul>
+<h3>5. Decorators from first principles</h3>
+<ul><li>A decorator takes a function and returns a function.</li><li><code>@shout</code> above <code>def bye</code> means <code>bye = shout(bye)</code>.</li><li>A decorator can just store a function in a dictionary.</li><li><code>@app.get</code> in FastAPI registers your function for a path.</li></ul>
+</section>
+<p class="lede">Every FastAPI program you will read or write rests on three Python ideas: code split across files that import each other, annotations that say what type a value should be, and the <code>@</code> line above a function. If any of them is vague, the first endpoint looks like magic. This lesson makes each one plain, with small runnable experiments in a notes project. Read it before <a href="../guide.html#s3">step 3</a>, and before <a href="c04-fastapi-first-endpoint.html">Lesson 4</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> you can split code into a package and import from it, say why a script works from one folder and fails from another, read a type hint, and write a decorator that registers a function in a dictionary. About 60 minutes.</div>
 
 <div class="box"><strong>Checked 19 Dec 2026.</strong> Every listing and output below was run on Linux with Python 3.14.8 (plain system <code>python3</code>), and the FastAPI and Pydantic parts with uv 0.13.10, FastAPI 0.168.3, Pydantic 2.14.4 and mypy 2.5.0. Your Python may be 3.12 or newer; the behaviour shown is the same. Paths in outputs are from my machine; yours will differ. I did not run anything on Windows or macOS.</div>
 
-<p>This chapter assumes you can write a function, use a dictionary, and write a small class. If not, the optional lessons <a href="../../../python/lessons/0008-functions.html">Python 0008 (functions)</a> and <a href="../../../python/lessons/0010-classes-and-dataclasses.html">0010 (classes)</a> cover them. Nothing else is assumed.</p>
+<p>This lesson assumes you can write a function, use a dictionary, and write a small class. If not, the optional lessons <a href="../../../python/lessons/0008-functions.html">Python, Lesson 8: Functions</a> and <a href="../../../python/lessons/0010-classes-and-dataclasses.html">Python, Lesson 10: Classes and dataclasses</a> cover them. Nothing else is assumed.</p>
 
 <h2>1 · A module is a file</h2>
 <p>A <strong>module</strong> is one <code>.py</code> file. Its <em>name</em> is the filename without <code>.py</code>. A file <code>titles.py</code> is the module <code>titles</code>. You use it from another file with <code>import</code>. Three forms cover almost everything:</p>
@@ -19,7 +35,7 @@
 <tr><td><code>import x as y</code> or <code>from x import a as b</code></td><td>Same, but you choose a shorter local name. <code>from app.titles import make_title as mt</code> lets you write <code>mt(...)</code>.</td></tr>
 </table>
 <p>A <strong>package</strong> is a folder of modules. Put a file named <code>__init__.py</code> in the folder (it may be empty) and Python treats the folder as a package. The dots in <code>app.titles</code> mean "module <code>titles</code> inside package <code>app</code>". Python runs a module's top-level code the <em>first</em> time it is imported, then remembers it.</p>
-<p class="side">In recent Python, a folder without <code>__init__.py</code> can still be imported (I checked: <code>import plain.a</code> worked). Tools such as pytest and editors behave better with the file present, and chapter 1 already had you create it. Keep doing so.</p>
+<p class="side">In recent Python, a folder without <code>__init__.py</code> can still be imported (I checked: <code>import plain.a</code> worked). Tools such as pytest and editors behave better with the file present, and Lesson 1 already had you create it. Keep doing so.</p>
 
 <h2>2 · A complete worked example: a notes package</h2>
 <p>Make this layout in a scratch folder (not your project). The file contents are shown after the tree.</p>
@@ -80,7 +96,7 @@ python3 -m app.uses_sibling
 python3 -m app.where
 <span class="exp"># /usr/bin/python3: Error while finding module specification for 'app.where' (ModuleNotFoundError: No module named 'app')</span>
 cd ..</pre>
-<p>But <code>python run_notes.py</code> works from any folder, because its first entry is the script's own folder, not yours. I checked this by running it from <code>/tmp</code>. The practical rule: <strong>stand in the project's root folder (the one holding <code>app/</code> and <code>pyproject.toml</code>) and run things from there.</strong> Later chapters rely on it: <code>uv run fastapi dev app/main.py</code> and <code>uv run pytest</code> both start from the project root, and the <code>pythonpath = ["."]</code> line in <code>pyproject.toml</code> tells pytest to put that root on the list.</p>
+<p>But <code>python run_notes.py</code> works from any folder, because its first entry is the script's own folder, not yours. I checked this by running it from <code>/tmp</code>. The practical rule: <strong>stand in the project's root folder (the one holding <code>app/</code> and <code>pyproject.toml</code>) and run things from there.</strong> Later lessons rely on it: <code>uv run fastapi dev app/main.py</code> and <code>uv run pytest</code> both start from the project root, and the <code>pythonpath = ["."]</code> line in <code>pyproject.toml</code> tells pytest to put that root on the list.</p>
 <p>One more trap. Python checks the first folder first, so a file of yours named like a library hides the library. I made a file <code>random.py</code> next to my script, and <code>import random</code> loaded mine: <code>random.__file__</code> printed my file's path. Never name a module after a standard or installed library (<code>random.py</code>, <code>json.py</code>, <code>fastapi.py</code>).</p>
 <p>You will also see <code>from .titles import make_title</code> with a leading dot: a <em>relative</em> import, "from the module next to me". It works with <code>-m</code> and fails with a plain script run (<code>ImportError: attempted relative import with no known parent package</code>). Prefer the full form <code>from app.titles import ...</code> in this project; it works the same way everywhere.</p>
 <p>Finally, <code>__name__</code>: every module has it. When a file is run directly it is <code>"__main__"</code>; when imported, it is the module's dotted name (I printed <code>app.nm</code>). That is why you will see <code>if __name__ == "__main__":</code> guarding code that should run only when the file is started directly.</p>
@@ -208,7 +224,7 @@ print([(r.path, r.methods) for r in app.routes if r.path == "/hello"])
 print(app.routes[-1].endpoint is hello)</pre>
 <pre class="cmd"><span class="exp"># [('/hello', {'GET'})]
 # True</span></pre>
-<p>The registered <code>endpoint</code> is your very function, unchanged. Real FastAPI also reads your hints to build the response and to check incoming data, which is chapters 4 and 5. One more word you will see: <code>async def</code> defines an <em>asynchronous</em> function; <a href="c04-fastapi-first-endpoint.html">chapter 4</a> says which kind to use, so ignore it for now.</p>
+<p>The registered <code>endpoint</code> is your very function, unchanged. Real FastAPI also reads your hints to build the response and to check incoming data, which is lessons 4 and 5. One more word you will see: <code>async def</code> defines an <em>asynchronous</em> function; <a href="c04-fastapi-first-endpoint.html">Lesson 4</a> says which kind to use, so ignore it for now.</p>
 
 <h2>6 · Your turn: faded task</h2>
 <ol>
@@ -245,7 +261,7 @@ ___</textarea></div>
 <table>
 <tr><th>You see</th><th>Meaning and fix</th></tr>
 <tr><td><code>ModuleNotFoundError: No module named 'app'</code></td><td>The folder containing <code>app/</code> is not on <code>sys.path</code>. Stand in the project root and use <code>python -m ...</code> or <code>uv run</code>; do not run a file inside <code>app/</code> as a script.</td></tr>
-<tr><td><code>ModuleNotFoundError: No module named 'nothing_here'</code></td><td>No such module anywhere on the path: a typo, or a library not installed in this environment (chapter 1).</td></tr>
+<tr><td><code>ModuleNotFoundError: No module named 'nothing_here'</code></td><td>No such module anywhere on the path: a typo, or a library not installed in this environment (Lesson 1).</td></tr>
 <tr><td><code>ImportError: cannot import name 'nope' from 'app.titles' (.../app/titles.py)</code></td><td>The module was found, but it has no name <code>nope</code>. Check spelling inside that file.</td></tr>
 <tr><td><code>ImportError: attempted relative import with no known parent package</code></td><td>You used <code>from .x import y</code> in a file started as a plain script. Use the full form, or run with <code>-m</code>.</td></tr>
 <tr><td><code>AttributeError: 'int' object has no attribute 'split'</code></td><td>You passed a number to <code>word_count(body: str)</code>. Python did not stop you at the call, only when the body used the value. Hints do not protect you.</td></tr>
@@ -281,7 +297,7 @@ ___</textarea></div>
 <label>str and None</label>
 <div class="why">The bar reads as "or". <code>str | None</code> allows a string or <code>None</code>, which is how you mark a value that may be missing.</div></div>
 
-<div class="q" data-answer="1"><p>5. Looking back at chapter 1: why must you stand in the project folder and use <code>uv run</code> for these experiments?</p>
+<div class="q" data-answer="1"><p>5. Looking back at Lesson 1: why must you stand in the project folder and use <code>uv run</code> for these experiments?</p>
 <label>uv deletes files outside folders</label>
 <label>It uses the project's environment</label>
 <label>Git refuses to run elsewhere</label>
@@ -289,6 +305,6 @@ ___</textarea></div>
 <div class="why"><code>uv run</code> finds the project's <code>.venv</code>, so the libraries you added (FastAPI, Pydantic) are importable; the current folder also decides where <code>sys.path</code> starts for <code>-m</code>.</div></div>
 
 <h2>Go deeper (optional, not needed for the step)</h2>
-<p>The Python tutorial chapter <a href="https://docs.python.org/3/tutorial/modules.html">Modules</a> and the <a href="https://docs.python.org/3/library/sys.html#sys.path">sys.path documentation</a> describe the search order in full.</p>
-<nav class="foot"><a href="c01-environment-and-git.html">← Chapter 1: environment and git</a><a href="c03-http-json-and-design.html">Chapter 3: HTTP, JSON, design →</a></nav>
+<p>The Python tutorial page <a href="https://docs.python.org/3/tutorial/modules.html">Modules</a> and the <a href="https://docs.python.org/3/library/sys.html#sys.path">sys.path documentation</a> describe the search order in full.</p>
+<nav class="foot"><a href="c01-environment-and-git.html">← Project 0, Lesson 1: Project folder, environment and git</a><a href="c03-http-json-and-design.html">Project 0, Lesson 3: HTTP, JSON and design →</a></nav>
 </main><script src="../../../assets/quiz.js"></script><script src="../../../assets/pyrunner.js"></script></body></html>

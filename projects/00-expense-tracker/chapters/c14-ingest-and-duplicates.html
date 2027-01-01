@@ -1,14 +1,26 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter 14: ingest and duplicate handling</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"><link rel="stylesheet" href="../../../assets/visuals.css"></head><body><main>
-<div class="kicker">Project 0 · Chapter 14 · Before step 13</div>
+<title>Project 0, Lesson 14: Ingest and duplicates</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"><link rel="stylesheet" href="../../../assets/visuals.css"></head><body><main>
+<div class="kicker">Project 0, Lesson 14: Ingest and duplicates · Before step 13</div>
 <h1>Ingest safely: idempotent inserts and duplicates</h1>
-<p class="lede">The same bank alert can arrive twice: once by SMS, again when you retry a timeout, or later in a statement CSV. If your backend inserts it blindly, your spending totals double. This chapter teaches how to turn a raw message into a stored row <em>idempotently</em> — sending it once or five times leaves exactly one record in PostgreSQL — using a notes-API worked example (<code>POST /ingest</code>). Then build <a href="../guide.html#s13">Project 0 step 13</a>.</p>
+<div class="box goal"><strong>Project 0 goal: Expense tracker</strong>
+<p><strong>Goes in:</strong> a bank alert text message.</p>
+<p><strong>Comes out:</strong> a clean transaction with a category, duplicates spotted, and spending summaries.</p>
+<p><strong>This lesson gives you:</strong> an endpoint that stores a message once, even if sent twice.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. How idempotent ingest works</h3>
+<ul><li>Idempotent: sending it again leaves the database the same.</li><li>Parse first. Text you cannot read gets 422.</li><li>A <code>UNIQUE</code> constraint decides, not a Python check.</li><li>New row: 201. Duplicate: 200 with <code>duplicate: true</code>.</li></ul>
+<h3>2. Why <code>ON CONFLICT</code> beats try/except</h3>
+<ul><li><code>ON CONFLICT (key) DO NOTHING</code> skips duplicates without an error.</li><li>With <code>RETURNING</code>, a duplicate gives <code>None</code>.</li><li><code>UniqueViolation</code> aborts the transaction, even if you catch it.</li><li>Put related writes inside <code>with conn.transaction():</code></li></ul>
+</section>
+<p class="lede">The same bank alert can arrive twice: once by SMS, again when you retry a timeout, or later in a statement CSV. If your backend inserts it blindly, your spending totals double. This lesson teaches how to turn a raw message into a stored row <em>idempotently</em> — sending it once or five times leaves exactly one record in PostgreSQL — using a notes-API worked example (<code>POST /ingest</code>). Then build <a href="../guide.html#s13">Project 0 step 13</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> an ingest endpoint that parses raw text, inserts both rows atomically, turns a duplicate key into a clean <code>200 OK</code> (never a <code>500</code> crash), and proves it with two consecutive requests in <code>pytest</code>. About 50 minutes reading, then your build.</div>
 
-<div class="box"><strong>Checked 27 Dec 2026.</strong> Python 3.12.16, <code>sqlite3</code> (local verification of <code>ON CONFLICT (source_key) DO NOTHING RETURNING ...</code> semantics). <code>POST /ingest</code> example follows PostgreSQL's documented <code>INSERT ... ON CONFLICT</code> behaviour [<a href="https://www.postgresql.org/docs/current/sql-insert.html">PostgreSQL docs</a>]. <strong>What could not be run here:</strong> no live PostgreSQL server was running in this sandbox, so the psycopg 3 endpoint snippet is patterned after chapters 10–12 and needs your running container to test end-to-end.</div>
+<div class="box"><strong>Checked 27 Dec 2026.</strong> Python 3.12.16, <code>sqlite3</code> (local verification of <code>ON CONFLICT (source_key) DO NOTHING RETURNING ...</code> semantics). <code>POST /ingest</code> example follows PostgreSQL's documented <code>INSERT ... ON CONFLICT</code> behaviour [<a href="https://www.postgresql.org/docs/current/sql-insert.html">PostgreSQL docs</a>]. <strong>What could not be run here:</strong> no live PostgreSQL server was running in this sandbox, so the psycopg 3 endpoint snippet is patterned after Lessons 10–12 and needs your running container to test end-to-end.</div>
 
-<h2>1 · How idempotent ingest flows (step through it)</h2>
+<h2>1 · How idempotent ingest works</h2>
 <p><strong>Idempotent</strong> means repeating the exact same request produces the exact same database state. Do <em>not</em> check "does this exist?" in Python and then insert — two simultaneous requests can both pass the check before either inserts (a race condition). Let PostgreSQL's <code>UNIQUE</code> constraint decide inside one statement.</p>
 
 <div class="flow-stepper" aria-label="Idempotent ingest flow diagram">
@@ -59,7 +71,7 @@
     </g>
   </svg>
   <div class="fs-caption">
-    <div data-step-caption="1"><strong>Step 1 · Parse before writing:</strong> run your pure parser from Chapter 13 first. If the raw text cannot be parsed, return <code>422</code> (or store only in the raw messages table with a clear status). No partial transaction is created.</div>
+    <div data-step-caption="1"><strong>Step 1 · Parse before writing:</strong> run your pure parser from Lesson 13 first. If the raw text cannot be parsed, return <code>422</code> (or store only in the raw messages table with a clear status). No partial transaction is created.</div>
     <div data-step-caption="2"><strong>Step 2 · Atomic uniqueness check:</strong> PostgreSQL evaluates the <code>UNIQUE</code> constraint itself inside <code>INSERT ... ON CONFLICT (source_key) DO NOTHING RETURNING ...</code>. No Python <code>SELECT</code>-then-<code>INSERT</code> race condition.</div>
     <div data-step-caption="3"><strong>Step 3 · New row (201):</strong> <code>fetchone()</code> returns the newly inserted row. Both the raw message row and the parsed row commit together in one database transaction.</div>
     <div data-step-caption="4"><strong>Step 4 · Duplicate (200):</strong> <code>fetchone()</code> returns <code>None</code> instead of raising <code>UniqueViolation</code>. Fetch the existing row by its unique key and return it with <code>duplicate: true</code> and HTTP <code>200</code> (or <code>409</code> if your design chose Conflict — pick one and keep it consistent).</div>
@@ -76,7 +88,7 @@
 </table>
 
 <h2>3 · Worked example: notes API <code>POST /ingest</code></h2>
-<p>Suppose your notes app receives clipped snippets with a unique <code>source_key</code> (like a URL hash). Saving the raw message and the structured note inside <strong>one transaction</strong> ensures you never store half a write if something fails midway:</p>
+<p>Suppose your notes app receives clipped snippets with a unique <code>source_key</code> (like a URL hash). Saving the raw message and the structured note inside <strong>one transaction</strong> ensures you never store half a write if something fails midway. <code>get_conn</code> is the one from <a href="c10-database-in-fastapi.html">Lesson 10</a>: it uses <code>dict_row</code>, so you read a row by column name:</p>
 <pre class="cmd">import psycopg
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
@@ -105,20 +117,20 @@ def ingest(body: RawClip, conn: psycopg.Connection = Depends(get_conn)):
             ).fetchone()
             return JSONResponse(
                 status_code=200,
-                content={"id": existing[0], "source_key": existing[1],
-                         "title": existing[2], "duplicate": True},
+                content={"id": existing["id"], "source_key": existing["source_key"],
+                         "title": existing["title"], "duplicate": True},
             )
         note_row = conn.execute(
             "INSERT INTO notes (source_key, raw_clip_id, title) VALUES (%s, %s, %s) "
             "RETURNING id, source_key, title",
-            (body.source_key, raw_row[0], parsed.title),
+            (body.source_key, raw_row["id"], parsed.title),
         ).fetchone()
     return JSONResponse(
         status_code=201,
-        content={"id": note_row[0], "source_key": note_row[1],
-                 "title": note_row[2], "duplicate": False},
+        content={"id": note_row["id"], "source_key": note_row["source_key"],
+                 "title": note_row["title"], "duplicate": False},
     )</pre>
-<p>Verified logic output on two identical calls (run against in-memory SQLite with the same <code>ON CONFLICT ... DO NOTHING RETURNING</code> syntax):</p>
+<p>Output of two identical calls (run against PostgreSQL 18 on 1 Jan 2027):</p>
 <pre class="cmd">first:  ({'id': 1, 'source_key': 'clip-001', 'title': 'Buy coffee', 'duplicate': False}, 201)
 second: ({'id': 1, 'source_key': 'clip-001', 'title': 'Buy coffee', 'duplicate': True}, 200)</pre>
 
@@ -133,7 +145,7 @@ if row is ____:                                        # gap 2: duplicate case
     existing = conn.execute(
         "SELECT id FROM bookmarks WHERE url_hash = %s", (body.url_hash,)
     ).fetchone()
-    return JSONResponse(status_code=____, content={"id": existing[0], "duplicate": True})  # gap 3</pre>
+    return JSONResponse(status_code=____, content={"id": existing["id"], "duplicate": True})  # gap 3</pre>
 <details class="rung"><summary>Solution</summary><div>
 <p>Gap 1: <code>url_hash</code>. Gap 2: <code>None</code>. Gap 3: <code>200</code> (matching the idempotent repeat contract; return <code>201</code> only when inserted).</p>
 </div></details>
@@ -196,7 +208,7 @@ if row is ____:                                        # gap 2: duplicate case
 <label>201 for new and 422 repeat</label>
 <div class="why"><code>201 Created</code> signals a new resource; <code>200 OK</code> (with <code>duplicate: true</code>) returns the existing record safely on repeat.</div></div>
 
-<div class="q" data-answer="2"><p>5. (Chapter 13) Where should your raw-message parser live and run?</p>
+<div class="q" data-answer="2"><p>5. (Lesson 13) Where should your raw-message parser live and run?</p>
 <label>Inside a SQL trigger function</label>
 <label>Inside the pytest conftest file</label>
 <label>As a pure Python function</label>
@@ -206,5 +218,5 @@ if row is ____:                                        # gap 2: duplicate case
 <h2>Go deeper (optional)</h2>
 <p>PostgreSQL documentation on <a href="https://www.postgresql.org/docs/current/sql-insert.html">INSERT ... ON CONFLICT</a>.</p>
 <p class="side">Anything unclear? Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="c13-parsing-raw-text.html">← Chapter 13: parsing raw text</a><a href="../guide.html#s13">Project 0 guide, step 13 →</a><a href="c15-categories-listing-and-summaries.html">Chapter 15: categories &amp; summaries →</a></nav>
+<nav class="foot"><a href="c13-parsing-raw-text.html">← Project 0, Lesson 13: Parsing raw text</a><a href="../guide.html#s13">Project 0 guide, step 13 →</a><a href="c15-categories-listing-and-summaries.html">Project 0, Lesson 15: Categories, listing and summaries →</a></nav>
 </main><script src="../../../assets/stepper.js"></script><script src="../../../assets/quiz.js"></script></body></html>

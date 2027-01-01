@@ -1,8 +1,23 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>The model landscape</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
-<div class="kicker">Lesson 0010 · Module 1.10</div>
+<title>LLM Foundations, Lesson 10: Model landscape</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">LLM Foundations, Lesson 10: Model landscape</div>
 <h1>Choose models by their axes, not by leaderboard rank</h1>
-<p class="lede">Lessons <a href="0001-what-an-llm-is.html">0001</a> to <a href="0009-capabilities-and-failures.html">0009</a> covered how a model works and where it fails. This lesson maps the ground you choose from: how you get access, what kind of model it is, how versions change underneath you, and what the licence lets you do. Rankings change every few months. These axes don't.</p>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> read a model card and check if its licence fits your product.</p>
+<p><strong>Why it matters:</strong> Model rankings change often, but these basic traits stay.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Three ways to get a model</h3>
+<ul><li>Closed API: you send requests and never see the weights.</li><li>Open-weight: download the weights and run them; full control.</li><li>Managed platform: a cloud hosts many models on one bill.</li><li>Open-weight is not the same as open source.</li></ul>
+<h3>2. Four axes that describe the model itself</h3>
+<ul><li>Size: small is fast and cheap, large is more capable.</li><li>Dense uses all parameters. MoE uses only some per token.</li><li>Reasoning models think first: better at maths, but slower.</li><li>Multimodal models also take images, audio or PDFs.</li></ul>
+<h3>4. Cutoffs, snapshots, aliases and deprecations</h3>
+<ul><li>Knowledge cutoff: training data ends at this date.</li><li>Snapshot: a fixed version. Alias: a name that moves.</li><li>Use snapshots in production.</li><li>Old models get retired, and then requests fail.</li></ul>
+<h3>5. Open-weight licences: what they allow</h3>
+<ul><li>Apache 2.0 and MIT are very free; keep their notices.</li><li>Apache 2.0 gives a patent grant; MIT does not state one.</li><li>The Llama 3 licence adds extra rules on use and naming.</li><li>Read the exact licence of the version you download.</li></ul>
+</section>
+<p class="lede">Lessons <a href="0001-what-an-llm-is.html">1</a> to <a href="0009-capabilities-and-failures.html">9</a> covered how a model works and where it fails. This lesson maps the ground you choose from: how you get access, what kind of model it is, how versions change underneath you, and what the licence lets you do. Rankings change every few months. These axes don't.</p>
 <div class="box win"><strong>Your win:</strong> read any model card or pricing page and place the model on five axes in a minute: access, size, architecture, reasoning and modality. You'll also be able to say whether its licence lets your tutor product ship it.</div>
 
 <h2>1 · Three ways to get a model</h2>
@@ -17,7 +32,7 @@
 <ul>
 <li><strong>Small vs large.</strong> Parameter count roughly tracks capability, cost and latency (see <a href="../reference/glossary.html#scaling">scaling</a>). Small models are fast and cheap for classification, routing and short replies. Large models do better at multi-step explanations. Many vendors sell a small, medium and large tier of the same family.</li>
 <li><strong>Dense vs <a href="../reference/glossary.html#moe">MoE</a>.</strong> A dense model uses every parameter for every token. A mixture-of-experts model has a router that sends each token to a few "expert" sub-networks, so the <em>active</em> parameters per token are a fraction of the total. <a href="https://arxiv.org/abs/1701.06538">[Shazeer 2017]</a> <a href="https://arxiv.org/abs/2401.04088">[Mixtral 2024]</a> The practical effect is that compute per token follows active parameters, but memory to host the model follows total parameters. That matters when you self-host.</li>
-<li><strong>Reasoning vs non-reasoning.</strong> A <a href="../reference/glossary.html#reasoning-model">reasoning model</a> is trained to generate a long internal chain of thought before answering. It does better on maths and multi-step problems but spends more tokens and time on each answer (lesson 0001's loop simply runs longer). Many current models let you switch thinking on or off, or set a budget per request.</li>
+<li><strong>Reasoning vs non-reasoning.</strong> A <a href="../reference/glossary.html#reasoning-model">reasoning model</a> is trained to generate a long internal chain of thought before answering. It does better on maths and multi-step problems but spends more tokens and time on each answer (the Lesson 1 loop simply runs longer). Many current models let you switch thinking on or off, or set a budget per request.</li>
 <li><strong>Text vs multimodal.</strong> Some models accept images, audio or PDFs as input, and a few produce them. For a tutor, image input is what lets a student photograph a handwritten maths problem.</li>
 </ul>
 
@@ -40,7 +55,7 @@
 <h2>4 · Cutoffs, snapshots, aliases and deprecations</h2>
 <p>A model's <a href="../reference/glossary.html#cutoff">knowledge cutoff</a> is where its training data ends. It knows nothing after that date unless you put the information in the prompt. If the syllabus changed last year, retrieve the new syllabus rather than trusting the model.</p>
 <p>Vendors name models in two ways. A <a href="../reference/glossary.html#snapshot">snapshot</a> (pinned version) is a fixed, dated ID whose behaviour should not change. An <a href="../reference/glossary.html#model-alias">alias</a> is a moving name that points to the latest snapshot, so your app's behaviour can shift without any code change. <strong>Pin snapshots in production. Use aliases only for experiments.</strong></p>
-<p>Snapshots don't last forever. Anthropic describes a lifecycle of active, legacy, deprecated and retired. Requests to a retired model fail, and Anthropic promises at least 60 days' notice for publicly released models. <a href="https://platform.claude.com/docs/en/about-claude/model-deprecations">[Anthropic model deprecations]</a> OpenAI publishes a similar schedule of deprecated snapshots and their shutdown dates. <a href="https://developers.openai.com/api/docs/deprecations">[OpenAI deprecations]</a> Managed platforms keep their own schedules, which can differ from the vendor's. In practice: keep model IDs in config, subscribe to deprecation emails, and keep an eval set (Module 1.11) so you can check a replacement before the retirement date.</p>
+<p>Snapshots don't last forever. Anthropic describes a lifecycle of active, legacy, deprecated and retired. Requests to a retired model fail, and Anthropic promises at least 60 days' notice for publicly released models. <a href="https://platform.claude.com/docs/en/about-claude/model-deprecations">[Anthropic model deprecations]</a> OpenAI publishes a similar schedule of deprecated snapshots and their shutdown dates. <a href="https://developers.openai.com/api/docs/deprecations">[OpenAI deprecations]</a> Managed platforms keep their own schedules, which can differ from the vendor's. In practice: keep model IDs in config, subscribe to deprecation emails, and keep an eval set (Lesson 11) so you can check a replacement before the retirement date.</p>
 
 <h2>5 · Open-weight licences: what they allow</h2>
 <table>
@@ -48,7 +63,7 @@
 <tr><td><a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a></td><td>Commercial use, modification and redistribution.</td><td>Keep the licence and NOTICE files and mark files you changed. Includes an explicit patent grant.</td></tr>
 <tr><td><a href="https://opensource.org/license/mit">MIT</a></td><td>Almost anything.</td><td>Keep the copyright and licence notice. No explicit patent grant.</td></tr>
 <tr><td><a href="https://dev.meta.ai/llama/llama3/license">Llama community licence</a> (Llama 3 shown)</td><td>Commercial use and fine-tuning.</td><td>Companies above 700M monthly active users need a separate licence. You must display "Built with Meta Llama 3", put "Llama 3" at the start of derived model names, and follow an acceptable-use policy. Using Llama outputs to improve other LLMs is prohibited. Terms differ between Llama versions.</td></tr>
-<tr><td><a href="https://ai.google.dev/gemma/terms">Gemma terms of use</a></td><td>Commercial use and modification. Google claims no rights in your outputs.</td><td>Includes a prohibited-use policy. If you redistribute, you must pass the use restrictions on as enforceable terms, and Google can restrict use it believes breaks the terms.</td></tr>
+<tr><td><a href="https://ai.google.dev/gemma/terms">Gemma terms of use</a> (Gemma 3 and older; Gemma 4 uses <a href="https://gemma.ai/resources/apache-2/">Apache 2.0</a>)</td><td>Commercial use and modification. Google claims no rights in your outputs.</td><td>Includes a prohibited-use policy. If you redistribute, you must pass the use restrictions on as enforceable terms, and Google can restrict use it believes breaks the terms.</td></tr>
 </table>
 <p class="side">This is engineering orientation, not legal advice. Licences change between model versions, so read the exact file that comes with the weights you downloaded, and involve legal for anything you redistribute.</p>
 
@@ -60,7 +75,7 @@
 {"q":"Allowed?","opts":["Yes","No"],"answer":1,"why":"The Llama 3 licence forbids using its outputs to improve any other LLM. Generating the data with an Apache 2.0 or MIT model avoids this."}]},
 {"title":"Scenario 3","text":"You quantise an Apache-2.0 model and sell on-prem tutor boxes to schools.","qs":[
 {"q":"Allowed?","opts":["Yes, keep notices","No"],"answer":0,"why":"Apache 2.0 allows commercial redistribution of modified versions, provided you keep the licence and NOTICE files and mark your changes."}]},
-{"title":"Scenario 4","text":"You redistribute a fine-tuned Gemma to partner schools under your own EULA.","qs":[
+{"title":"Scenario 4","text":"You redistribute a fine-tuned Gemma 3 to partner schools under your own EULA.","qs":[
 {"q":"What must the EULA include?","opts":["Nothing extra","Gemma&apos;s use restrictions"],"answer":1,"why":"The Gemma terms require you to pass their use restrictions on as enforceable provisions."}]}
 ]'></div>
 
@@ -100,7 +115,7 @@
 <label>Any vendor's closed API terms of service</label>
 <div class="why">Apache 2.0 (like MIT) is permissive. The Llama and Gemma terms add use policies and other conditions.</div></div>
 
-<h2>Spaced review · from 0002</h2>
+<h2>Spaced review · from Lesson 2</h2>
 <div class="q" data-answer="1"><p>You switch from a closed API model to an open-weight one. Why should you re-measure the cost of Hindi prompts?</p>
 <label>Open-weight models cannot process Devanagari text</label>
 <label>Each family has its own tokenizer vocabulary</label>
@@ -112,5 +127,5 @@
 <div class="box"><strong>Primary source:</strong> Anthropic, <a href="https://platform.claude.com/docs/en/about-claude/model-deprecations"><em>Model deprecations</em></a>. Read the lifecycle terms and the notification policy, then compare them with <a href="https://developers.openai.com/api/docs/deprecations">OpenAI's deprecations page</a>. For reading open-model cards, see <a href="https://huggingface.co/docs/hub/model-cards">Hugging Face's model card docs</a> and the original <a href="https://arxiv.org/abs/1810.03993">Model Cards paper (Mitchell et al.)</a>.</div>
 <div class="box"><strong>Real-world task (5 min):</strong> grep your tutor's backend for model ID strings. Is each one a dated snapshot or an alias? Is it in config or hard-coded? Look up each one's retirement date.</div>
 <p class="side">Questions, such as "should we self-host a small model for Hinglish intent routing?" or "how does Bedrock's model ID map to the Anthropic API ID?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0009-capabilities-and-failures.html">← 0009 Capabilities and failures</a><a href="../reference/glossary.html">Glossary</a><a href="0011-benchmarks.html">Next: 0011 Benchmarks →</a></nav>
+<nav class="foot"><a href="0009-capabilities-and-failures.html">← LLM Foundations, Lesson 9: Capabilities and failures</a><a href="../reference/glossary.html">Glossary</a><a href="0011-benchmarks.html">Next: LLM Foundations, Lesson 11: Benchmarks →</a></nav>
 </main><script src="../assets/classify.js"></script><script src="../assets/quiz.js"></script></body></html>

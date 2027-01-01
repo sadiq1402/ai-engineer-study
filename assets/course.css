@@ -181,3 +181,9 @@ ul.plan .t{font:.75rem "JetBrains Mono",monospace;color:var(--muted);white-space
 .fig .n{fill:var(--card);stroke:var(--rule);stroke-width:1.5}.fig .hot{fill:var(--card);stroke:var(--accent);stroke-width:2}.fig .okb{fill:var(--card);stroke:var(--ok);stroke-width:2}
 .fig text{fill:var(--fg);font:13px "JetBrains Mono",monospace;text-anchor:middle}.fig text.s{fill:var(--muted);font-size:11px}.fig text.l{text-anchor:start;fill:var(--accent);font-weight:600;font-size:11px;letter-spacing:.06em}
 .fig .a{fill:none;stroke:var(--muted);stroke-width:1.5}.fig marker path{fill:var(--muted)}
+/* goal + notebook notes at the top of a lesson */
+.goal{border-left:3px solid var(--accent)}.goal p{margin:.3rem 0}
+.notes{border:2px solid var(--fg);border-radius:6px;padding:.2rem 1.2rem 1rem;margin:1.4rem 0 2rem}
+.notes h2{border-top:0;padding-top:0;margin:.9rem 0 .4rem}
+.notes h3{font-size:1rem;margin:1rem 0 .2rem}
+.notes ul{margin:.2rem 0;padding-left:1.2rem}

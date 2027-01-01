@@ -1,12 +1,29 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Reasoning models</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
-<div class="kicker">Lesson 0007 · Module 1.7</div>
+<title>LLM Foundations, Lesson 7: Reasoning models</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">LLM Foundations, Lesson 7: Reasoning models</div>
 <h1>Thinking is a dial you pay for by the token</h1>
-<p class="lede">In <a href="0001-what-an-llm-is.html">0001</a> every output token was one turn of the loop, and <a href="0002-tokenization.html">0002</a> showed that tokens are your bill. Reasoning models spend extra tokens <em>before</em> the answer. In <a href="0006-sampling.html">0006</a> you set how the next token is chosen. This lesson covers how many tokens the model gets to think with first.</p>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> decide when a model should think, how much, and how to prompt it.</p>
+<p><strong>Why it matters:</strong> Thinking costs money and time.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. What a reasoning model does</h3>
+<ul><li>It writes thinking tokens first, then the answer.</li><li>It is the same next-token loop, just run longer.</li><li>Thinking is billed as output, even when hidden.</li><li>Thinking counts against <code>max_tokens</code>, so leave room.</li></ul>
+<h3>2. The dials: thinking budgets and reasoning effort</h3>
+<ul><li>Effort controls how much the model thinks.</li><li>Anthropic now: adaptive thinking plus effort. Before: a token budget.</li><li>OpenAI: <code>reasoning.effort</code>.</li><li>Start at the default. Change it using your own tests.</li></ul>
+<h3>3. Where thinking helps and where it's wasted</h3>
+<ul><li>Helps: maths, logic, coding, debugging, planning.</li><li>Wasted: extraction, rewriting, classification.</li><li>For easy tasks, use a small model without reasoning.</li></ul>
+<h3>4. Quality vs cost vs latency</h3>
+<ul><li>More thinking means more cost and a longer wait.</li><li>Each extra step of effort helps less than the last.</li><li>Live chat: low effort. Overnight job: high effort.</li><li>Routing: send only hard requests to high effort.</li></ul>
+<h3>6. How to prompt a reasoning model</h3>
+<ul><li>Do not write "think step by step".</li><li>Give the goal, the context and the limits.</li><li>Say what a good answer looks like.</li><li>If thinking is shallow, raise the effort.</li></ul>
+</section>
+<p class="lede">In <a href="0001-what-an-llm-is.html">Lesson 1</a> every output token was one turn of the loop, and <a href="0002-tokenization.html">Lesson 2</a> showed that tokens are your bill. Reasoning models spend extra tokens <em>before</em> the answer. In <a href="0006-sampling.html">Lesson 6</a> you set how the next token is chosen. This lesson covers how many tokens the model gets to think with first.</p>
 <div class="box win"><strong>Your win:</strong> for any feature in your tutor (doubt solving, translation, quiz grading, lesson planning), decide whether to turn reasoning on, at what effort, and write a prompt that gets the most from it.</div>
 
 <h2>1 · What a reasoning model does</h2>
-<p>Back in 2022, people found that asking a model to write out intermediate steps ("chain of thought") improved maths and logic answers. <a href="https://arxiv.org/abs/2201.11903">[Wei et al. 2022]</a> <a href="../reference/glossary.html#reasoning-model">Reasoning models</a> are post-trained (<a href="../reference/glossary.html#post-training">0001</a>) to do this on their own. They generate a block of <a href="../reference/glossary.html#reasoning-tokens">thinking tokens</a> first, then the visible answer. It's still the same next-token loop. It just runs longer.</p>
+<p>Back in 2022, people found that asking a model to write out intermediate steps ("chain of thought") improved maths and logic answers. <a href="https://arxiv.org/abs/2201.11903">[Wei et al. 2022]</a> <a href="../reference/glossary.html#reasoning-model">Reasoning models</a> are post-trained (<a href="../reference/glossary.html#post-training">Lesson 1</a>) to do this on their own. They generate a block of <a href="../reference/glossary.html#reasoning-tokens">thinking tokens</a> first, then the visible answer. It's still the same next-token loop. It just runs longer.</p>
 <p>Two facts matter for engineering:</p>
 <ul>
 <li><strong>Thinking tokens are billed as output tokens</strong> and they take up context space, even when the API hides them or returns only a summary. <a href="https://developers.openai.com/api/docs/guides/reasoning">[OpenAI reasoning guide]</a> <a href="https://platform.claude.com/docs/en/build-with-claude/extended-thinking">[Anthropic extended thinking]</a></li>
@@ -59,7 +76,7 @@
 {"t":"Debug why the AI chat SSE stream drops the last chunk, given four source files.","a":3,"why":"Tracing code across files is a classic case for high effort. Correctness matters more than speed here."}
 ]'></div>
 
-<h2>6 · Prompting reasoning models: brief them, don't micromanage</h2>
+<h2>6 · How to prompt a reasoning model</h2>
 <p>"Think step by step" was a trick for models that didn't reason on their own. Reasoning models already do it, and OpenAI explicitly advises avoiding chain-of-thought prompts, because they can hurt performance. <a href="https://developers.openai.com/api/docs/guides/reasoning-best-practices">[OpenAI reasoning best practices]</a> What helps instead is a clear brief, the kind you'd give a senior colleague:</p>
 <ol>
 <li><strong>Goal</strong>: what you want and why.</li>
@@ -132,23 +149,23 @@ incline, μ = 0.2. Find its acceleration.</pre></div>
 <label>No model, only canned answers from templates</label>
 <div class="why">Thinking delays the first visible token. Keep the live path fast and send the genuinely hard requests to a higher-effort path.</div></div>
 
-<h2>Spaced review · from 0002 and 0001</h2>
+<h2>Spaced review · from Lessons 2 and 1</h2>
 <div class="q" data-answer="1"><p>A Hindi reply with high reasoning effort costs much more than an English one. Which two effects stack?</p>
 <label>Hindi disables caching and doubles thinking time</label>
 <label>Hindi needs more tokens, and thinking adds more</label>
 <label>Hindi uses a premium model with longer context</label>
 <label>Hindi forces streaming and higher sampling temperature</label>
-<div class="why">From 0002: Devanagari splits into more tokens. Then thinking tokens get added on top, all at the output rate.</div></div>
+<div class="why">From Lesson 2: Devanagari splits into more tokens. Then thinking tokens get added on top, all at the output rate.</div></div>
 <div class="q" data-answer="0"><p>Is a reasoning model's thinking a different mechanism from normal generation?</p>
 <label>No, it's the same next-token loop, run longer</label>
 <label>Yes, it runs a separate symbolic logic engine</label>
 <label>Yes, it searches the web before it answers</label>
 <label>No, it simply copies answers from training data</label>
-<div class="why">From 0001: predict, choose, append, repeat. Thinking tokens are just more turns of that loop before the visible answer.</div></div>
+<div class="why">From Lesson 1: predict, choose, append, repeat. Thinking tokens are just more turns of that loop before the visible answer.</div></div>
 
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> Anthropic's <a href="https://platform.claude.com/docs/en/build-with-claude/effort"><em>Effort</em></a> docs, with <a href="https://platform.claude.com/docs/en/build-with-claude/extended-thinking"><em>Extended thinking</em></a> for the budget model. On the OpenAI side, read <a href="https://developers.openai.com/api/docs/guides/reasoning-best-practices"><em>Reasoning best practices</em></a>. For the origin of the idea, see <a href="https://arxiv.org/abs/2201.11903">Wei et al. 2022</a>.</div>
 <div class="box"><strong>Real-world task (15 min):</strong> pick 10 real doubts from your tutor logs. Run each one at low and at high effort. Record thinking tokens (<code>usage</code> in the response), seconds to first visible token, and whether the answer was correct. That table is your effort policy.</div>
 <p class="side">Questions, such as "can I show the thinking to students?" or "how does thinking interact with tool calls?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0006-sampling.html">← 0006 Sampling</a><a href="../reference/glossary.html">Glossary</a><a href="0008-context-window.html">Next: 0008 Context window →</a></nav>
+<nav class="foot"><a href="0006-sampling.html">← LLM Foundations, Lesson 6: Sampling</a><a href="../reference/glossary.html">Glossary</a><a href="0008-context-window.html">Next: LLM Foundations, Lesson 8: Context window →</a></nav>
 </main><script src="../assets/triage.js"></script><script src="../assets/quiz.js"></script></body></html>

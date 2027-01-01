@@ -1,8 +1,30 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Project 2 · Chapter 1: why evals, and error analysis</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 2 · Chapter 1 · Step h1</div>
+<title>Project 2, Lesson 1: Finding failures</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 2, Lesson 1: Finding failures · Step 1</div>
 <h1>Why trying a few inputs is not enough, and how to find what to measure</h1>
-<p class="lede">Is my assistant any good, and did my last change make it better? This chapter explains why ordinary testing cannot answer that. Then it teaches <strong>error analysis</strong>: read conversations, note what went wrong, and turn the notes into pass or fail rules. The worked example is a shop's chat assistant that looks up orders. Then you do the same on your own synthetic (invented) conversations in <a href="../guide.html#h1">step h1</a>.</p>
+<div class="box goal"><strong>Project 2 goal: Eval harness</strong>
+<p><strong>Goes in:</strong> saved conversations from the assistant.</p>
+<p><strong>Comes out:</strong> which ones failed, and whether a change made the assistant worse.</p>
+<p><strong>This lesson gives you:</strong> a way to find your assistant's failures and turn them into rules.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Why trying a few inputs is not enough</h3>
+<ul><li>Vibe testing: try a few inputs and decide it seems fine.</li><li>You only see the inputs you thought of.</li><li>You get no number to compare with later.</li><li>A company answers for what its bot says.</li></ul>
+<h3>2. Ordinary tests and systems that vary</h3>
+<ul><li>An LLM can give different replies to the same input.</li><li>An eval: many cases, a pass/fail rule, and a count.</li><li>A task is one test; a trial is one attempt.</li><li>A grader scores; a trace records everything in one trial.</li></ul>
+<h3>3. Model evals and application evals</h3>
+<ul><li>Model eval: compares models on public questions (a benchmark).</li><li>Application eval: tests your prompt, tools and rules together.</li><li>A top model can still break your own rule.</li></ul>
+<h3>4. The loop</h3>
+<ul><li>Task, criteria (pass rules), dataset, run, analyse, iterate.</li><li>Iterate: change one thing, then run the same cases.</li><li>Read real replies before you finish your criteria.</li></ul>
+<h3>5. Error analysis: the method</h3>
+<ul><li>Open coding: note the first thing that went wrong.</li><li>Axial coding: group similar notes and name each group.</li><li>Count each group; then fix, write a grader, or watch.</li><li>Repeat until no new kind of failure appears (saturation).</li></ul>
+<h3>7. From groups to pass/fail criteria</h3>
+<ul><li>Criterion: one sentence about a trace, ending pass or fail.</li><li>Two experts should reach the same verdict.</li><li>Choose by how often it happens and how much harm.</li><li>Also fail the opposite mistake, like a handoff nobody wanted.</li></ul>
+<h3>8. The eval plan</h3>
+<ul><li>Who scores: code, an LLM judge (second model), or human.</li><li>Reference-based needs an expected answer; reference-free needs only the trace.</li><li>Offline: fixed data before release. Online: real requests after.</li><li>Check a judge against your own verdicts before trusting it.</li></ul>
+</section>
+<p class="lede">Is my assistant any good, and did my last change make it better? This lesson explains why ordinary testing cannot answer that. Then it teaches <strong>error analysis</strong>: read conversations, note what went wrong, and turn the notes into pass or fail rules. The worked example is a shop's chat assistant that looks up orders. Then you do the same on your own synthetic (invented) conversations in <a href="../guide.html#h1">step 1</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> you can explain why an eval (a counted test over many cases) is needed, run error analysis on a set of conversations, write pass/fail criteria, and say who should score each one. About 75 minutes.</div>
 
@@ -14,7 +36,7 @@
 <p>The reports do <em>not</em> say how Air Canada tested the chatbot, so do not claim it had no tests. The safe lesson: a company answers for what its bot says, and one written case ("asked after travel, the reply must not promise this discount") states what should have been checked.</p>
 
 <h2>2 · Ordinary tests and systems that vary</h2>
-<p>In <a href="../../00-expense-tracker/chapters/c07-testing-with-pytest.html">the pytest chapter</a> a test gave one input and expected one exact output. An LLM does not work that way. OpenAI: "Models sometimes produce different output from the same input". [<a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">source</a>] A system like this is <strong>probabilistic</strong>: one try is one draw from a range of possible results.</p>
+<p>In <a href="../../00-expense-tracker/chapters/c07-testing-with-pytest.html">Project 0, Lesson 7: Testing with pytest</a> a test gave one input and expected one exact output. An LLM does not work that way. OpenAI: "Models sometimes produce different output from the same input". [<a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">source</a>] A system like this is <strong>probabilistic</strong>: one try is one draw from a range of possible results.</p>
 <p>Press Run. This is <em>not</em> a model. It is a random number that pretends to be an assistant which gets a <strong>handoff</strong> (passing the conversation to a person) right 80% of the time. <code>Random(3)</code> fixes the random numbers so that you and I see the same ones.</p>
 <div class="py box" data-py><textarea>import random
 
@@ -270,7 +292,7 @@ failed = [n for n in notes if n["group"] != "no failure"]
 print(f"{len(failed)} of {len(notes)} had a failure ({len(failed) / len(notes):.0%})")</pre>
 <pre class="cmd">uv run python share.py
 <span class="exp"># 10 of 14 had a failure (71%)</span></pre></details>
-<p><strong>Your own</strong> (<a href="../guide.html#h1">step h1</a>): error analysis on at least 30 of your synthetic conversations, five pass/fail criteria, and a one-page <code>eval-plan.md</code>. Grow your data with your generator from <a href="../../01-call-analyser/chapters/p02-synthetic-data-and-labels.html">the synthetic data chapter</a> if you have fewer than 30. Change <code>show.py</code> to match your own field names, and keep the planted failure hidden.</p>
+<p><strong>Your own</strong> (<a href="../guide.html#h1">step 1</a>): error analysis on at least 30 of your synthetic conversations, five pass/fail criteria, and a one-page <code>eval-plan.md</code>. Grow your data with your generator from <a href="../../01-call-analyser/chapters/p02-synthetic-data-and-labels.html">Project 1, Lesson 2: Synthetic data and labels</a> if you have fewer than 30. Change <code>show.py</code> to match your own field names, and keep the planted failure hidden.</p>
 
 <h2>10 · What goes wrong, and what it means</h2>
 <p>I caused the first four on purpose; the messages are real.</p>
@@ -333,6 +355,6 @@ print(f"{len(failed)} of {len(notes)} had a failure ({len(failed) / len(notes):.
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>Husain's <a href="https://hamel.dev/blog/posts/evals-faq/">evals FAQ</a> and Anthropic's <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a>. Neither is required.</p>
-<p class="side">Anything unclear? Ask your teacher. What confuses you decides which chapters get a second look.</p>
-<nav class="foot"><a href="../../01-call-analyser/chapters/p05-prompt-versions-and-call-logging.html">← Project 1, chapter 5: prompt versions and logging</a><a href="../guide.html#h1">Project 2 guide</a><a href="e02-checks-and-the-golden-set.html">Chapter 2: checks and the golden set →</a></nav>
+<p class="side">Anything unclear? Ask your teacher. What confuses you decides which lessons get a second look.</p>
+<nav class="foot"><a href="../../01-call-analyser/chapters/p05-prompt-versions-and-call-logging.html">← Project 1, Lesson 5: Prompt versions and logging</a><a href="../guide.html#h1">Project 2 guide</a><a href="e02-checks-and-the-golden-set.html">Project 2, Lesson 2: Checks and the golden set →</a></nav>
 </main><script src="../../../assets/pyrunner.js"></script><script src="../../../assets/quiz.js"></script></body></html>

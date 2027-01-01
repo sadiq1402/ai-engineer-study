@@ -1,13 +1,29 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Getting apps production-ready</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">LLMOps · Lesson 0002 · 10.2</div>
+<title>LLMOps, Lesson 2: Production-ready apps</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">LLMOps, Lesson 2: Production-ready apps</div>
 <h1>Production-ready means config outside the code, versions pinned, and every trace able to answer "what produced this?"</h1>
-<p class="lede">Lesson <a href="0001-what-llmops-adds.html">0001</a> said a release is code plus prompts plus model version plus retrieval config plus index plus tools. This lesson makes that list operational in three habits you can apply to your FastAPI expense tracker this week and to your voice-agent eval harness later: keep configuration out of the code, pin the model and the dependencies so nothing changes unless you change it, and stamp every request with a request id, a prompt version and a model version so you can reconstruct what happened. Provider facts below were checked on 13 Dec 2026.</p>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> set up config, fixed versions and logs for an app.</p>
+<p><strong>Why it matters:</strong> without them you cannot explain what produced a bad answer.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Configuration lives outside the code</h3>
+<ul><li>Config: values that differ between machines or runs.</li><li>Keep config in environment variables, not in code.</li><li>Read once into a settings object; fail at startup.</li><li>Secrets (keys, passwords) never go in code or logs.</li></ul>
+<h3>2. Pin the model and the dependencies</h3>
+<ul><li>Use a fixed model id, never "latest".</li><li><code>uv.lock</code> records exact library versions; commit it.</li><li><code>uv sync --locked</code> fails if the lock is outdated.</li><li>Pinning removes most change, not all: still run evals.</li></ul>
+<h3>3. Traceability: every answer can be traced back</h3>
+<ul><li>Trace: the recorded path of one request.</li><li>Request id: made once, where the request arrives.</li><li>Also log the prompt version and model id.</li><li>What you did not log, you cannot know later.</li></ul>
+<h3>4. Your two projects</h3>
+<ul><li>Expense tracker: settings object and committed <code>uv.lock</code>.</li><li>Expense tracker: every log line has the request id.</li><li>Eval harness: record the model id on each run.</li><li>Eval harness: one Langfuse trace per test call.</li></ul>
+</section>
+
+<p class="lede"><a href="0001-what-llmops-adds.html">Lesson 1</a> said a release is code plus prompts plus model version plus retrieval config plus index plus tools. This lesson makes that list operational in three habits you can apply to your FastAPI expense tracker this week and to your voice-agent eval harness later: keep configuration out of the code, pin the model and the dependencies so nothing changes unless you change it, and stamp every request with a request id, a prompt version and a model version so you can reconstruct what happened. Provider facts below were checked on 13 Dec 2026.</p>
 <div class="box win"><strong>Your win:</strong> given a config file, a model name or a log line, you can say what is wrong (a secret in code, a floating model name, a trace you cannot answer questions from). You can also write from a blank file a settings object read once at startup, and a trace record that carries a request id, prompt version and model id.</div>
 
 <h2>1 · Configuration lives outside the code</h2>
 <p><strong>Configuration</strong> (config) is any value that can differ between your laptop, a test run and production: a database address, an API key, which model to call, how many chunks to retrieve. The Twelve-Factor App, a widely used checklist for deployable services, defines config as "everything that is likely to vary between deploys" and asks for "strict separation of config from code". Its test: could the codebase "be made open source at any moment, without compromising any credentials"? It stores config in <strong>environment variables</strong>. <a href="https://12factor.net/config">[Source: 12factor.net, Config]</a> An environment variable is a named text value the operating system hands to a program when it starts, for example <code>APP_TOP_K=4</code>. Python reads them through <code>os.environ</code>, which behaves like a dict whose values are always strings.</p>
-<p>Two consequences matter for AI work. First, the model id and retrieval settings are config, so changing them is a release (lesson 0001) that you can make without editing code, and your eval run can record exactly which values it used. Second, a secret in source code is copied into every clone, every backup and all of git history, where deleting it later does not remove it.</p>
+<p>Two consequences matter for AI work. First, the model id and retrieval settings are config, so changing them is a release (Lesson 1) that you can make without editing code, and your eval run can record exactly which values it used. Second, a secret in source code is copied into every clone, every backup and all of git history, where deleting it later does not remove it.</p>
 
 <h3>A typed settings object, read once</h3>
 <p>Scattering <code>os.environ["APP_TOP_K"]</code> across files has two problems: a missing value only fails when that line finally runs (maybe mid-request), and everything is a string. The fix is one <strong>settings object</strong>, built once when the program starts, that converts every value to the right type and fails immediately if one is missing. Because it is built once and frozen, no code can change a setting halfway through a request. The cell uses a plain Python <code>dataclass</code> (a class that writes <code>__init__</code> and <code>__repr__</code> for you; <code>frozen=True</code> forbids changing fields afterwards). A normal dict stands in for <code>os.environ</code>. <code>field(repr=False)</code> keeps the key out of the printed form. Predict the three lines.</p>
@@ -51,7 +67,7 @@ settings = Settings()   # raises ValidationError at startup if APP_LLM_MODEL or 
 
 <h2>2 · Pin the model and the dependencies</h2>
 <h3>Model ids: pinned snapshot against moving alias</h3>
-<p>You met snapshot and alias in <a href="../../lessons/0010-model-landscape.html">LLM 0010</a>. Here is what each provider's own documentation says, as checked on 13 Dec 2026.</p>
+<p>You met snapshot and alias in <a href="../../lessons/0010-model-landscape.html">LLM Foundations, Lesson 10</a>. Here is what each provider's own documentation says, as checked on 13 Dec 2026.</p>
 <table>
 <tr><th></th><th>Anthropic</th><th>OpenAI</th></tr>
 <tr><td><strong>Aliases and snapshots</strong></td><td>"Each Claude model ID identifies a pinned version of the model." Before the 4.6 generation, IDs carry a date (<code>claude-haiku-4-5-20251001</code>) and short aliases such as <code>claude-haiku-4-5</code> point to "the most recent dated snapshot". From 4.6 on, dateless IDs such as <code>claude-sonnet-4-6</code> are themselves the pinned snapshot, "not an alias". <a href="https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions">[Source: Model IDs and versioning]</a></td><td>The GPT-4o model page says "Snapshots let you lock in a specific version of the model so that performance and behavior remain consistent." <a href="https://developers.openai.com/api/docs/models/gpt-4o">[Source: GPT-4o model page]</a> The deprecations page lists alias-style and dated ids side by side (<code>gpt-5</code> and <code>gpt-5-2025-08-07</code>). I did not find OpenAI text on this page or the models page that says an alias moves, so that part is this course's reasoning from the snapshot sentence.</td></tr>
@@ -70,13 +86,13 @@ uv lock --upgrade-package openai   # change one version on purpose, then run you
 <p>Why a floating dependency can silently change behaviour: an SDK upgrade can change a default (a timeout, a retry count), rename a parameter, or change how a response is parsed, and your code, prompt and model id are all unchanged. That is a hidden release. With a lock file, a dependency change appears as a diff in <code>uv.lock</code> that you review, and your eval run records it. (The mechanism is this course's reasoning; the uv facts are quoted above.)</p>
 
 <h2>3 · Traceability: every answer can be traced back</h2>
-<p>A <strong>trace</strong> is the recorded path of one request through your system: the incoming call, each model call, each tool call, with timings. Lesson 0001 ended on "which of the six release parts would I need to see on a trace?". The minimum for a trace is three things.</p>
+<p>A <strong>trace</strong> is the recorded path of one request through your system: the incoming call, each model call, each tool call, with timings. Lesson 1 ended on "which of the six release parts would I need to see on a trace?". The minimum for a trace is three things.</p>
 <ul>
 <li><strong>Request id.</strong> A unique string created <em>once, at the edge</em>, meaning the first place the request enters your service (in FastAPI, a middleware that runs before your route code). It is then carried through every log line and every LLM call, usually in a request-scoped variable, and returned to the caller in a response header so a user report can quote it. If a client already sends an id header you may reuse it, but that is a convention to agree on, not a rule. If each function made its own id you could not join the lines together.</li>
-<li><strong>Prompt version.</strong> The version label of the prompt text that was sent (for example <code>support-v8</code>, from lesson 0001's manifest). Without it, "which prompt gave this answer?" cannot be answered after the prompt has been edited.</li>
+<li><strong>Prompt version.</strong> The version label of the prompt text that was sent (for example <code>support-v8</code>, from Lesson 1's manifest). Without it, "which prompt gave this answer?" cannot be answered after the prompt has been edited.</li>
 <li><strong>Model version.</strong> The pinned model id you asked for, and also the model the provider says answered if the response reports one. If the two differ, you want to see it.</li>
 </ul>
-<p>A request id is not an idempotency key from <a href="../../design/lessons/0002-classic-system-design.html">Design 0002</a>. The request id labels one attempt for debugging; an idempotency key is how the server recognises a retry of the same operation. A retry may deserve a new request id and the same idempotency key. (This distinction is this course's reasoning.)</p>
+<p>A request id is not an idempotency key from <a href="../../design/lessons/0002-classic-system-design.html">System Design, Lesson 2</a>. The request id labels one attempt for debugging; an idempotency key is how the server recognises a retry of the same operation. A retry may deserve a new request id and the same idempotency key. (This distinction is this course's reasoning.)</p>
 <p>Prediction time. The same four requests were logged by an old version of the logging code (no metadata) and a new one. A customer says refunds are now quoted as "7 days" and the team wants to find which prompt did it. Predict the four lines.</p>
 <div class="py box" data-py data-predict><textarea>def record(request_id, answer, prompt_version=None, model=None):
     r = {"request_id": request_id, "answer": answer}
@@ -208,29 +224,29 @@ print("empty:", empty)</textarea></div>
 <label>The whole deployed application build</label>
 <div class="why">Release is the overall application version, such as a git commit. Version tracks one component like a prompt, and session groups a conversation.</div></div>
 
-<h2>Spaced review · from LLMOps 0001, Design 0001, Design 0002 and LLM 0010</h2>
-<div class="q" data-answer="1"><p>LLMOps 0001 · You change retrieval top-k from 4 to 8 in a config file with no code change. What now?</p>
+<h2>Spaced review · from Lesson 1, System Design, Lessons 1 and 2, and LLM Foundations, Lesson 10</h2>
+<div class="q" data-answer="1"><p>Lesson 1 · You change retrieval top-k from 4 to 8 in a config file with no code change. What now?</p>
 <label>Ship it, since nothing behavioural changed</label>
 <label>Run the eval set before shipping</label>
 <label>Wait for the next code release</label>
 <label>Rewrite the whole retrieval function first</label>
 <div class="why">Top-k is part of the release because it changes cost, latency and which text the model sees. Configuration changes get the same evaluation gate as code.</div></div>
 
-<div class="q" data-answer="0"><p>Design 0001 · Which step opens the seven-step answer shape?</p>
+<div class="q" data-answer="0"><p>System Design, Lesson 1 · Which step opens the seven-step answer shape?</p>
 <label>Requirements and the numbers given</label>
 <label>Data model and key entities</label>
 <label>Deep dive on riskiest part</label>
 <label>Estimates of tokens and cost</label>
 <div class="why">Requirements come first, then estimates, API and data model. You cannot size or design before you know what the system must do.</div></div>
 
-<div class="q" data-answer="2"><p>Design 0002 · A queue can deliver the same message twice. What makes the consumer safe?</p>
+<div class="q" data-answer="2"><p>System Design, Lesson 2 · A queue can deliver the same message twice. What makes the consumer safe?</p>
 <label>A larger visibility timeout</label>
 <label>A faster consumer process</label>
 <label>An idempotency key check</label>
 <label>A random request id</label>
 <div class="why">At-least-once delivery means duplicates, so the consumer must recognise a repeat and not redo the effect. A request id labels attempts for debugging and does not do this.</div></div>
 
-<div class="q" data-answer="3"><p>LLM 0010 · A model retires on the vendor's own API. Your deployment runs through a cloud platform. What should you do?</p>
+<div class="q" data-answer="3"><p>LLM Foundations, Lesson 10 · A model retires on the vendor's own API. Your deployment runs through a cloud platform. What should you do?</p>
 <label>Assume the same date applies</label>
 <label>Assume nothing at all changes</label>
 <label>Assume the platform retires first</label>
@@ -244,5 +260,5 @@ print("empty:", empty)</textarea></div>
 <div class="box"><strong>Primary source:</strong> <a href="https://12factor.net/config">The Twelve-Factor App, III. Config</a> is one short page. Then skim Langfuse's <a href="https://langfuse.com/docs/observability/features/releases-and-versioning">releases and versioning</a> page and OpenTelemetry's <a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md">GenAI client inference conventions</a> for the field names.</div>
 <div class="box"><strong>Real-world task (hand-written by you, about 40 min):</strong> in your expense tracker, write the settings object (plain dataclass or <code>pydantic-settings</code>), add a <code>.env.example</code>, and run <code>uv lock</code> then <code>uv sync --locked</code> from a fresh clone in a temp folder. Then write down, in a short note, which of the checklist items you can already tick and your plan for request-id middleware and JSON logs. Write all the code yourself; send me the note and I will review it.</div>
 <p class="side">Questions, such as "why not just use a config file?" or "should the request id be a UUID?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0001-what-llmops-adds.html">← LLMOps 0001 What LLMOps adds</a></nav>
+<nav class="foot"><a href="0001-what-llmops-adds.html">← LLMOps, Lesson 1: What LLMOps adds</a></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/classify.js"></script><script src="../../assets/checklist.js"></script><script src="../../assets/quiz.js"></script></body></html>

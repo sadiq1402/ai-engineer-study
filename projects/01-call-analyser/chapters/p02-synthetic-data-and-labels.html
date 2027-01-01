@@ -1,8 +1,34 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Project 1 · Chapter 2: synthetic data and labels</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 1 · Chapter 2 · Steps q2 and q3</div>
+<title>Project 1, Lesson 2: Synthetic data and labels</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 1, Lesson 2: Synthetic data and labels · Steps 2 and 3</div>
 <h1>Synthetic data, a dataset spec, and labelling guidelines</h1>
-<p class="lede">Before you can say whether an analyser works, you need examples to run it on and correct answers to compare against. This chapter teaches how to plan a dataset, generate it with a language model, check it, and label it carefully, using a complete example in a different domain (a support-ticket summariser). Then you do the same for your own project in <a href="../guide.html#q2">step q2</a> and <a href="../guide.html#q3">step q3</a>. This is a judgment topic, so you read first and then try your own design <em>before</em> looking at mine.</p>
+<div class="box goal"><strong>Project 1 goal: Call analyser</strong>
+<p><strong>Goes in:</strong> a conversation between a caller and an assistant.</p>
+<p><strong>Comes out:</strong> checked data: what the caller wanted, what the assistant did, how it ended, what went wrong.</p>
+<p><strong>This lesson gives you:</strong> a labelled set of invented examples to test your analyser on.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Why the dataset comes before the prompt</h3>
+<ul><li>Dataset: fixed example inputs, each with the correct answer.</li><li>Eval: run every example and count the right ones.</li><li>Order: spec (plan), data, labels, then prompt.</li></ul>
+<h3>2. Why synthetic data here, and what it costs</h3>
+<ul><li>Synthetic data is invented by a program or a model.</li><li>Good: it is private, controlled, with failures planted on purpose.</li><li>Bad: too clean, repeated wording, and the generator's blind spots.</li><li>It cannot show how often a failure happens.</li></ul>
+<h3>3. What published guidance says</h3>
+<ul><li>Use dimensions (ways records differ), not “give 20 examples”.</li><li>Let the model write the inputs, not the answers.</li><li>Read real examples yourself.</li><li>Cover edge cases: the unusual and unclear ones.</li></ul>
+<h3>4. The dataset spec</h3>
+<ul><li>Plan first: record fields, dimensions, and combinations you want.</li><li><code>meta</code> is what you asked for, not the checked answer.</li><li>About 40 to 60 records, at least 5 per category.</li><li>Held-out set: records you do not look at until the end.</li></ul>
+<h3>5. Prompting a model to generate records</h3>
+<ul><li>Use knobs: parts you change for each record.</li><li>Plant at most one flaw in each record.</li><li>Ask for JSON, in small batches of 5 to 10.</li><li><code>manifest.json</code> saves the model, prompt version and date.</li></ul>
+<h3>6. A sample, written by hand</h3>
+<ul><li>JSONL means one JSON object on each line.</li><li>A damaged line harms only itself.</li><li>Watch for near-copies: two messages that are almost the same.</li></ul>
+<h3>7. Checking generated data with a script</h3>
+<ul><li>Pydantic checks that each line has the right fields and values.</li><li><code>SequenceMatcher</code> scores likeness from 0 to 1; flag 0.85 up.</li><li><code>Counter</code> counts each value, so you see the gaps.</li><li>Then read every record yourself.</li></ul>
+<h3>9. Labelling: guidelines first</h3>
+<ul><li>A label is the correct answer, written by a human.</li><li>Write the labelling guidelines before you label.</li><li>Each label needs a definition, an example and a counter-example.</li><li>For hard cases, choose one rule and write it down.</li></ul>
+<h3>10. Keeping labels honest: self-agreement</h3>
+<ul><li>Label a sample, wait a day, then label it again.</li><li>Self-agreement: the share of records given the same label twice.</li><li>Aim for 90% or more on category.</li><li>A disagreement means a rule is missing.</li></ul>
+</section>
+<p class="lede">Before you can say whether an analyser works, you need examples to run it on and correct answers to compare against. This lesson teaches how to plan a dataset, generate it with a language model, check it, and label it carefully, using a complete example in a different domain (a support-ticket summariser). Then you do the same for your own project in <a href="../guide.html#q2">step 2</a> and <a href="../guide.html#q3">step 3</a>. This is a judgment topic, so you read first and then try your own design <em>before</em> looking at mine.</p>
 
 <div class="box win"><strong>Your win:</strong> you can write a dataset spec with a coverage grid, write a generation prompt with variation knobs, run a script that validates and counts a dataset, write labelling guidelines, and measure how consistent your own labels are. About 90 minutes.</div>
 
@@ -33,7 +59,7 @@
 <table>
 <tr><th>Point</th><th>What the page says</th></tr>
 <tr><td>Use dimensions, not "give me 20 examples"</td><td>Hamel Husain, evals FAQ: "A structured approach using dimensions produces far better synthetic data for testing LLM applications." It also says separating the creation of the combinations from the writing of the queries "avoids repetitive phrasing." [<a href="https://hamel.dev/blog/posts/evals-faq/">source</a>] (I read the first 100,000 of 157,326 characters.)</td></tr>
-<tr><td>Generate inputs, not answers</td><td>Husain, field guide: "Use LLMs to generate realistic user queries or inputs, not the expected AI responses." [<a href="https://hamel.dev/blog/posts/field-guide/">source</a>] This is why section 6 has you label by hand.</td></tr>
+<tr><td>Generate inputs, not answers</td><td>Husain, field guide: "Use LLMs to generate realistic user queries or inputs, not the expected AI responses." [<a href="https://hamel.dev/blog/posts/field-guide/">source</a>] This is why section 9 has you label by hand.</td></tr>
 <tr><td>A limit</td><td>"Synthetic data cannot tell you how common a failure is in production." [<a href="https://hamel.dev/blog/posts/evals-faq/">source</a>]</td></tr>
 <tr><td>Look at the data yourself</td><td>"Nothing replaces the insight gained from examining real examples." and "Start by annotating at least 30 traces yourself before reviewing suggestions from an agent." (A trace is one recorded run of an application.) [<a href="https://hamel.dev/blog/posts/field-guide/">source</a>, <a href="https://hamel.dev/blog/posts/evals-faq/">source</a>]</td></tr>
 <tr><td>Cover edge cases</td><td>Anthropic's evaluation guide: "Design evals that mirror your real-world task distribution. Don't forget to factor in edge cases!" and it lists "Ambiguous test cases where even humans would find it hard to reach an assessment consensus." [<a href="https://platform.claude.com/docs/en/test-and-evaluate/develop-tests">source</a>] (First 100,000 of 170,527 characters read.)</td></tr>
@@ -255,7 +281,7 @@ category_report(records)
 # account_access  3
 # feature_request 1  &lt;-- below minimum</span></pre>
 <p>Looping over the spec's list, not over the counter's keys, is the point: a category with no records would otherwise never appear in the report.</p></details>
-<p>Your own version is part of <a href="../guide.html#q2">step q2</a>; do not copy this file, since your categories and fields will differ.</p>
+<p>Your own version is part of <a href="../guide.html#q2">step 2</a>; do not copy this file, since your categories and fields will differ.</p>
 
 <h2>9 · Labelling: guidelines first</h2>
 <p>A <strong>label</strong> is the correct answer for one record, written by a human after reading it. Why not trust the <code>meta</code> you asked the generator for? Because a model told "write a billing email" may write something a person would call a bug report. The label is your judgment of the message as written; <code>meta</code> is only a request. Where they differ, the label wins and the difference is useful information.</p>
@@ -315,8 +341,8 @@ for field in ("category", "urgency"):
 <h2>11 · Your turn: try first</h2>
 <p>This is a design task, so there is no single right answer. <strong>Do it before reading my worked answer again, and before generating anything.</strong> Struggling with a blank page for a while is intended; comparing afterwards teaches more than copying would.</p>
 <ol>
-<li>Write <code>dataset-spec.md</code> for your project (<a href="../guide.html#q2">step q2</a>): the fields of one record, your dimensions and their values, which combinations you want and why, how many records, and which part is held out.</li>
-<li>Write <code>labelling-guidelines.md</code> (<a href="../guide.html#q3">step q3</a>): every label with a definition, an example and a counter-example, and your rules for ambiguous cases.</li>
+<li>Write <code>dataset-spec.md</code> for your project (<a href="../guide.html#q2">step 2</a>): the fields of one record, your dimensions and their values, which combinations you want and why, how many records, and which part is held out.</li>
+<li>Write <code>labelling-guidelines.md</code> (<a href="../guide.html#q3">step 3</a>): every label with a definition, an example and a counter-example, and your rules for ambiguous cases.</li>
 <li>Only then compare with sections 4 and 9. For each difference ask: was mine missing something (a dimension, a rule), or does my domain truly differ? Revise. Then generate a first small batch and run a checker like section 7's.</li>
 </ol>
 <p>I do not design your dimensions, labels or definitions here. They come from what you know about your own data.</p>
@@ -372,6 +398,6 @@ for field in ("category", "urgency"):
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>Hamel Husain's <a href="https://hamel.dev/blog/posts/evals-faq/">evals FAQ</a> and <a href="https://hamel.dev/blog/posts/field-guide/">field guide</a>, and Anthropic's <a href="https://platform.claude.com/docs/en/test-and-evaluate/develop-tests">evaluation guide</a>, cover the same ground at length. None is required.</p>
-<p class="side">Anything unclear? Ask your teacher. What confuses you decides which chapters get a second look.</p>
-<nav class="foot"><a href="p01-calling-an-llm-api.html">← Chapter 1: calling an LLM API</a><a href="../guide.html">Project 1 guide</a><a href="p03-structured-output-and-validation.html">Chapter 3: structured output and validation →</a></nav>
+<p class="side">Anything unclear? Ask your teacher. What confuses you decides which lessons get a second look.</p>
+<nav class="foot"><a href="p01-calling-an-llm-api.html">← Project 1, Lesson 1: Calling an LLM API</a><a href="../guide.html">Project 1 guide</a><a href="p03-structured-output-and-validation.html">Project 1, Lesson 3: Structured output →</a></nav>
 </main><script src="../../../assets/quiz.js"></script></body></html>

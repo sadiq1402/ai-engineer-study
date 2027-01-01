@@ -1,7 +1,27 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Arrays and Hashing</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">DSA · Pattern 01 · Arrays &amp; hashing</div>
+<title>DSA, Lesson 1: Arrays and hashing</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">DSA, Lesson 1: Arrays and hashing</div>
 <h1>When the question is "have I seen this before?", trade memory for an O(1) lookup</h1>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> see when a set or dict can replace a nested loop.</p>
+<p><strong>Why it matters:</strong> it turns many O(n²) solutions into O(n) ones.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Sets: "does this exist?"</h3>
+<ul><li>A set stores only keys.</li><li>Check and add: O(1) average, O(n) worst.</li><li>Use a set for yes or no: seen before?</li><li>Items must be hashable (unchangeable, like tuples).</li></ul>
+<h3>2. Dicts: lookup and counting</h3>
+<ul><li>A dict maps a key to an index, count or list.</li><li>Counting is the most common use.</li><li>Anagrams have the same letter counts.</li><li><code>Counter</code> is O(n); sorting is O(n log n).</li></ul>
+<h3>3. Grouping by a canonical key</h3>
+<ul><li>Canonical key: one shared key for all equal items.</li><li>Group with <code>defaultdict(list)</code> under that key.</li><li>Anagrams: the key is <code>tuple(sorted(word))</code>.</li><li>Dicts and lists cannot be keys; make tuples.</li></ul>
+<h3>4. Frequency buckets: top-k in O(n)</h3>
+<ul><li>A count is never bigger than <code>n</code>.</li><li>Make <code>n+1</code> lists; list number = count.</li><li>Read from the end for the top <code>k</code>.</li><li>O(n), with no sorting.</li></ul>
+<h3>5. Prefix and suffix products</h3>
+<ul><li>Sometimes remember a running total, not keys.</li><li>Answer: product on the left × product on the right.</li><li>One pass forward, one backward: O(n), no division.</li><li>Prefix sums answer any range sum in O(1).</li></ul>
+<h3>6. Recognition cues</h3>
+<ul><li>Seen before: set. Counting: <code>Counter</code>.</li><li>Group by: <code>defaultdict(list)</code> with a tuple key.</li><li>Pair to a target: dict, check before storing.</li><li>All except i, or range sum: prefix arrays.</li></ul>
+</section>
+
 <p class="lede"><a href="../../python/lessons/0003-big-o.html">Big-O</a> taught you to price an algorithm. <a href="../../python/lessons/0004-python-cost-model.html">The cost model</a> showed that <code>x in some_set</code> and <code>d[k]</code> are O(1) on average because they use a <a href="../../python/reference/glossary.html#hash-table">hash table</a>, while <code>x in some_list</code> is O(n). <a href="../../python/lessons/0005-python-toolkit.html">The toolkit</a> gave you <code>Counter</code> and <code>defaultdict</code>. This first pattern combines all three. A nested loop that compares every pair costs O(n²). Most arrays &amp; hashing problems replace it with one pass that remembers what it has seen in a dict or set: O(n) time for O(n) extra space. Keep the <a href="../reference/patterns.html">pattern cheat sheet</a> open.</p>
 <div class="box win"><strong>Your win:</strong> you can spot the four cues that call for a hash map or set, solve Two Sum with the 8-step method, and then work the nine NeetCode problems in this block on your own.</div>
 
@@ -35,7 +55,7 @@ buckets = [[] for _ in range(len(labels) + 1)]
 for label, k in c.items():
     buckets[k].append(label)
 print(buckets)</textarea></div>
-<p class="side"><code>[[] for _ in range(m)]</code> makes m <em>separate</em> lists. <code>[[]] * m</code> would make m aliases of one list (<a href="../../python/lessons/0002-mutability-and-aliasing.html">0002</a>).</p>
+<p class="side"><code>[[] for _ in range(m)]</code> makes m <em>separate</em> lists. <code>[[]] * m</code> would make m aliases of one list (<a href="../../python/lessons/0002-mutability-and-aliasing.html">Python, Lesson 2</a>).</p>
 
 <h2>5 · Prefix and suffix products</h2>
 <p>Sometimes the thing to remember is a running total, not a set of keys. "Product of every element except this one" (with no division allowed) equals the product of everything to the left times the product of everything to the right. One pass forward and one pass backward compute it in O(n), with O(1) extra space besides the output. The same idea with sums (prefix sums) answers any "sum of a range" query in O(1).</p>
@@ -156,7 +176,7 @@ print([c["name"] for c in kept], len(kept))</textarea></div>
 <div class="why">"Everything except i" is left product × right product, with no division needed.</div></div>
 
 <h2>10 · Your problems this block</h2>
-<p>Solve these in a plain editor with <strong>no autocomplete and no AI</strong>. Follow the 6 steps, cap each attempt at 25 minutes, and add a row to <a href="../log.md">log.md</a> for each one. Re-solve after 1 day and after 1 week.</p>
+<p>Solve these in a plain editor with <strong>no autocomplete and no AI</strong>. Follow the 8 steps, cap each attempt at 25 minutes, and add a row to <a href="../log.md">log.md</a> for each one. Re-solve after 1 day and after 1 week.</p>
 <ol>
 <li><a href="https://neetcode.io/problems/duplicate-integer">Contains Duplicate</a></li>
 <li><a href="https://neetcode.io/problems/is-anagram">Valid Anagram</a></li>
@@ -218,10 +238,10 @@ print([c["name"] for c in kept], len(kept))</textarea></div>
 <label>raises KeyError just like a dict</label>
 <label>returns None and leaves d unchanged</label>
 <label>returns an empty list, inserting nothing</label>
-<div class="why">The default factory runs and the result is stored. Use <code>.get</code> if you only want to look (<a href="../../python/lessons/0005-python-toolkit.html">0005</a>).</div></div>
+<div class="why">The default factory runs and the result is stored. Use <code>.get</code> if you only want to look (<a href="../../python/lessons/0005-python-toolkit.html">Python, Lesson 5</a>).</div></div>
 
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> the comment block at the top of CPython's <a href="https://github.com/python/cpython/blob/main/Objects/dictobject.c"><code>Objects/dictobject.c</code></a>. It explains how Python's dict hashes, probes and resizes, which is why "O(1) average" holds. Then watch NeetCode's video for any problem in the list above <em>only after</em> you have logged your own attempt.</div>
 <p class="side">Stuck on a problem, or want to know "why does Longest Consecutive stay O(n) with a while loop inside a for loop?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="../index.html">← DSA course</a><a href="../../python/reference/glossary.html">Glossary</a><a href="../reference/patterns.html">Pattern sheet</a><a href="0002-two-pointers.html">Next → 0002 Two pointers</a></nav>
+<nav class="foot"><a href="../index.html">← DSA course</a><a href="../../python/reference/glossary.html">Glossary</a><a href="../reference/patterns.html">Pattern sheet</a><a href="0002-two-pointers.html">Next → DSA, Lesson 2: Two pointers</a></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

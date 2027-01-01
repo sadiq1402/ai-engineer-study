@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Names and Objects</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">Python · Lesson 0001 · P1</div>
+<title>Python, Lesson 1: Names and objects</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python, Lesson 1: Names and objects</div>
 <h1>Names are labels, not boxes</h1>
 <p class="lede">Before syntax, loops or classes, learn the one model the rest of Python sits on: every value is an object, and a variable is just a name stuck onto one. Get this right and a whole class of AI-pipeline bugs, like a chat history that "changes by itself", becomes obvious.</p>
 <div class="box win"><strong>Your win:</strong> read a few lines of Python and predict exactly what they print, including the cases that surprise most beginners.</div>
@@ -50,7 +50,7 @@ print(x, y)</textarea></div>
 <p class="side">Both examples follow the same rule: <code>y = x</code> sticks a second name on the same object. Python applies this rule to <em>every</em> value, ints included. The int case only looks like a copy because ints are immutable, so <code>y + 1</code> builds a new object and moves only the name <code>y</code> to it.</p>
 
 <h2>3 · <code>==</code> asks "same value?"; <code>is</code> asks "same object?"</h2>
-<p>The <code>is</code> operator compares identity. <a href="https://docs.python.org/3/reference/datamodel.html">[data model]</a> <code>==</code> compares values and can be customised per type (more on that in P8). Two lists can hold the same items and still be two separate objects.</p>
+<p>The <code>is</code> operator compares identity. <a href="https://docs.python.org/3/reference/datamodel.html">[data model]</a> <code>==</code> compares values and can be customised per type (more on that in a later lesson). Two lists can hold the same items and still be two separate objects.</p>
 <div class="py box" data-py data-predict><textarea>a = [1, 2]
 b = [1, 2]
 print(a == b)
@@ -68,7 +68,7 @@ print(len(history))</textarea></div>
 request = history          # change this line
 request.append({"role": "assistant", "content": "hello"})
 print(len(history))</textarea></div>
-<p class="side">Look closely: <code>.copy()</code> makes a new <em>list</em>, but the dicts inside it are still shared. That's a <a href="../reference/glossary.html#shallow-copy">shallow copy</a>. Lesson P2 picks up exactly there.</p>
+<p class="side">Look closely: <code>.copy()</code> makes a new <em>list</em>, but the dicts inside it are still shared. That's a <a href="../reference/glossary.html#shallow-copy">shallow copy</a>. Lesson 2 picks up exactly there.</p>
 
 <h2>5 · Retrieval practice</h2>
 <div class="q" data-answer="2"><p>1. What does <code>b = a</code> do in Python?</p>
@@ -109,5 +109,5 @@ print(len(history))</textarea></div>
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> Ned Batchelder, <a href="https://nedbatchelder.com/text/names.html"><em>Facts and myths about Python names and values</em></a> (article and PyCon 2015 talk, 25 min). Then skim the first section of the official <a href="https://docs.python.org/3/reference/datamodel.html">data model</a>. To <em>see</em> names and arrows, paste any snippet above into <a href="https://pythontutor.com/">Python Tutor</a>.</div>
 <p class="side">Stuck, or curious ("so how do function arguments work, then?")? Ask your teacher, the agent in the terminal. That question, in fact, is next lesson's cliffhanger.</p>
-<nav class="foot"><a href="../index.html">← Python course</a><a href="../reference/glossary.html">Glossary</a><a href="0002-mutability-and-aliasing.html">Next: 0002 Mutability →</a></nav>
+<nav class="foot"><a href="../index.html">← Python course</a><a href="../reference/glossary.html">Glossary</a><a href="0002-mutability-and-aliasing.html">Next: Python, Lesson 2: Mutability and aliasing →</a></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

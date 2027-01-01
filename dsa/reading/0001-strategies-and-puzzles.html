@@ -1,8 +1,24 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Strategies and Puzzles</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">DSA · Reading 01 · Think Like a Programmer ch 1–2</div>
+<title>DSA Reading, Lesson 1: Strategies and puzzles</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">DSA Reading, Lesson 1: Strategies and puzzles · Think Like a Programmer, chapters 1–2</div>
 <h1>A problem you can't solve is usually a smaller problem you haven't found yet</h1>
-<p class="lede">This page sits beside chapters 1 and 2 of V. Anton Spraul, <em>Think Like a Programmer</em> (No Starch Press, 2012). Read a chapter, then work the matching section here. Spraul's strategies are general. This page turns them into the 8-step routine you already use in <a href="../lessons/0001-arrays-and-hashing.html">0001 Arrays &amp; hashing</a> and <a href="../lessons/0002-two-pointers.html">0002 Two pointers</a>, then runs the routine on a problem you haven't seen worked yet. Budget 45–60 minutes on top of the reading.</p>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> use eight fixed steps on a problem you have never seen.</p>
+<p><strong>Why it matters:</strong> a clear routine stops you staring at a blank editor.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. What the book is for</h3>
+<ul><li>Spraul teaches what to do before you know the solution.</li><li>Practise the habits until they are automatic.</li><li>The book uses C++. Read it for the thinking.</li></ul>
+<h3>2. Chapter 1: the strategies, mapped to DSA</h3>
+<ul><li>Have a plan. Say the problem again in new words.</li><li>Split it into parts. Start with what you know.</li><li>Reduce: drop one rule, solve, then add it back.</li><li>Find similar problems, try small inputs, stay calm.</li></ul>
+<h3>3. Chapter 2: pure puzzles</h3>
+<ul><li>Too hard? Remove constraints (rules) until it is easy.</li><li>Add them back one at a time.</li><li>Run each version; a new bug is in the last change.</li></ul>
+<h3>4. Your routine, on one card</h3>
+<ul><li>1 restate with examples. 2 write it as maths.</li><li>3 simpler version and analogy. 4 brute force (try all).</li><li>5 name the pattern. 6 code it, 25 minutes.</li><li>7 trace edge cases. 8 log it and re-solve later.</li></ul>
+</section>
+
+<p class="lede">This page sits beside chapters 1 and 2 of V. Anton Spraul, <em>Think Like a Programmer</em> (No Starch Press, 2012). Read a chapter, then work the matching section here. Spraul's strategies are general. This page turns them into the 8-step routine you already use in <a href="../lessons/0001-arrays-and-hashing.html">DSA, Lesson 1</a> and <a href="../lessons/0002-two-pointers.html">DSA, Lesson 2</a>, then runs the routine on a problem you haven't seen worked yet. Budget 45–60 minutes on top of the reading.</p>
 <div class="box win"><strong>Your win:</strong> you can name each of Spraul's chapter 1 strategies and point at the routine step that uses it, solve a small puzzle by adding one constraint at a time, and run all eight steps on Longest Consecutive Sequence.</div>
 
 <h2>1 · What the book is for</h2>
@@ -159,7 +175,7 @@ print(longest_counted(ids))</textarea></div>
 <details class="box"><summary>Model answer: 3Sum</summary>
 <p><strong>1 · Restate.</strong> Given a list of integers, return every distinct triplet of <em>values</em> that sums to 0, with three different positions used. The same triplet must not appear twice. Examples: <code>[-2, 0, 1, 1, 2] → [[-2, 0, 2], [-2, 1, 1]]</code>. Edge cases: fewer than three numbers gives <code>[]</code>, <code>[0, 0, 0, 0] → [[0, 0, 0]]</code> (reported once), all positive gives <code>[]</code>.</p>
 <p><strong>2 · Maths.</strong> Sort so a<sub>0</sub> ≤ … ≤ a<sub>n−1</sub>. Find all value triples (a<sub>i</sub>, a<sub>j</sub>, a<sub>k</sub>) with i &lt; j &lt; k and a<sub>i</sub> + a<sub>j</sub> + a<sub>k</sub> = 0, as a <em>set</em> of triples. Fix i and the relation becomes a<sub>j</sub> + a<sub>k</sub> = −a<sub>i</sub> on the sorted suffix after i. Invariant for each fixed i: every pair that sums to −a<sub>i</sub> and hasn't been reported lies inside [l, r]. The output is a set, so equal values in the same slot must be skipped.</p>
-<p><strong>3 · Simpler and analogy.</strong> Simpler: fix the first number by hand. With −2 fixed, find pairs in <code>[0, 1, 1, 2]</code> summing to 2. That's exactly Two Sum II (0002) with target −a<sub>i</sub>. The full problem is n calls of it: O(n²), plus O(n log n) for the sort. Then add the "no duplicates" constraint back last: after sorting, duplicates sit next to each other, so skip a value equal to its left neighbour.</p>
+<p><strong>3 · Simpler and analogy.</strong> Simpler: fix the first number by hand. With −2 fixed, find pairs in <code>[0, 1, 1, 2]</code> summing to 2. That's exactly Two Sum II (DSA, Lesson 2) with target −a<sub>i</sub>. The full problem is n calls of it: O(n²), plus O(n log n) for the sort. Then add the "no duplicates" constraint back last: after sorting, duplicates sit next to each other, so skip a value equal to its left neighbour.</p>
 </details>
 
 <p><strong>b. <a href="https://neetcode.io/problems/max-water-container">Container With Most Water</a>.</strong></p>
@@ -209,5 +225,5 @@ print(longest_counted(ids))</textarea></div>
 <p>From now on, every problem goes through the card in section 4. Finish your week-2 problems with it, starting with Longest Consecutive Sequence from memory in a plain editor (you've read the solution, so log it as a re-solve). Next week's reading is chapter 3, on arrays, beside sliding window.</p>
 <div class="box"><strong>Primary source:</strong> V. Anton Spraul, <em>Think Like a Programmer: An Introduction to Creative Problem Solving</em> (No Starch Press, 2012), chapters 1 and 2. If you only have time for one, read chapter 1 closely and skim chapter 2's puzzles and watch how each one gets reduced. Skim the C++.</div>
 <p class="side">Stuck on a model answer that doesn't match yours? Ask your teacher in the terminal whether your invariant is right. There's often more than one valid one.</p>
-<nav class="foot"><a href="../lessons/0002-two-pointers.html">← 0002 Two pointers</a><a href="../index.html">DSA index</a><span>Next: ch 3, Solving problems with arrays (week 3)</span></nav>
+<nav class="foot"><a href="../lessons/0002-two-pointers.html">← DSA, Lesson 2: Two pointers</a><a href="../index.html">DSA index</a><span>Next: ch 3, Solving problems with arrays (week 3)</span></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

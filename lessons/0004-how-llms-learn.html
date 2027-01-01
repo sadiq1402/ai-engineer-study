@@ -1,8 +1,23 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>How LLMs learn</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
-<div class="kicker">Lesson 0004 · Module 1.4</div>
+<title>LLM Foundations, Lesson 4: How LLMs learn</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">LLM Foundations, Lesson 4: How LLMs learn</div>
 <h1>A chat model is a document predictor that was taught manners</h1>
-<p class="lede"><a href="0001-what-an-llm-is.html">Lesson 0001</a> gave you the predict-choose-append loop, <a href="0002-tokenization.html">0002</a> the tokens it runs on, and <a href="0003-inside-the-model.html">0003</a> the network that makes each prediction. This lesson covers where that network's weights come from, and why the result behaves like an assistant instead of an autocomplete.</p>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> name the training stage behind an odd behaviour and pick the right fix.</p>
+<p><strong>Why it matters:</strong> The right fix may be a prompt, retrieval or a fine-tune.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Pretraining: predict the next token, trillions of times</h3>
+<ul><li>The text itself gives the answer, so no human labels.</li><li>This is called self-supervised learning.</li><li>The result is a base model: it only continues documents.</li></ul>
+<h3>2. Memorization vs generalization</h3>
+<ul><li>Memorization: storing text word for word, often repeated text.</li><li>Generalization: using patterns on new text. Most useful behaviour.</li><li>Answers about rare facts can be confident but wrong.</li><li>Keep exact facts in retrieval (find text, add to prompt).</li></ul>
+<h3>3. Post-training: turning the predictor into an assistant</h3>
+<ul><li>SFT: learn the assistant format from example conversations.</li><li>RLHF: learn from people picking the better of two answers.</li><li>DPO: uses the same pairs, with no separate reward model.</li><li>RLAIF: an AI judges. Safety tuning: teaches when to refuse.</li></ul>
+<h3>4. Why chat models behave the way they do</h3>
+<ul><li>Following instructions comes from SFT and preference tuning.</li><li>Refusing comes from safety tuning and preference data.</li><li>Sycophancy (agreeing too much) comes from pleasing human raters.</li><li>Facts, languages and coding come mostly from pretraining.</li></ul>
+</section>
+<p class="lede"><a href="0001-what-an-llm-is.html">Lesson 1</a> gave you the predict-choose-append loop, <a href="0002-tokenization.html">Lesson 2</a> the tokens it runs on, and <a href="0003-inside-the-model.html">Lesson 3</a> the network that makes each prediction. This lesson covers where that network's weights come from, and why the result behaves like an assistant instead of an autocomplete.</p>
 <div class="box win"><strong>Your win:</strong> when your tutor bot does something odd (refuses, hedges, flatters, invents a citation), name the training stage that most likely caused it, and know whether a prompt, retrieval or a fine-tune is the right fix.</div>
 
 <h2>1 · Pretraining: predict the next token, trillions of times</h2>
@@ -11,7 +26,7 @@
 
 <h2>2 · Memorization vs generalization</h2>
 <p>A model can lower its loss in two ways: by storing exact strings, or by learning patterns that transfer to text it has never seen. It does both. Rare text that appears many times (licences, famous quotes, boilerplate) can be <a href="../reference/glossary.html#memorization">memorized</a> word for word, and researchers have extracted verbatim training data from deployed models. <a href="https://arxiv.org/abs/2012.07805">[Carlini 2021]</a> Most useful behaviour is <a href="../reference/glossary.html#generalization">generalization</a>: explaining a concept in a new way, or solving a problem that never appeared in the data.</p>
-<p>For you, the practical points are these. A confident, specific answer about a niche fact (a page number in an NCERT book, a paper's DOI) may be a fuzzy blend of memorized fragments, which is one source of <a href="../reference/glossary.html#hallucination">hallucination</a>. Knowledge stops at the <a href="../reference/glossary.html#cutoff">training cutoff</a>. Exact facts that matter belong in retrieval (lesson 1.9 onwards), not in the weights.</p>
+<p>For you, the practical points are these. A confident, specific answer about a niche fact (a page number in an NCERT book, a paper's DOI) may be a fuzzy blend of memorized fragments, which is one source of <a href="../reference/glossary.html#hallucination">hallucination</a>. Knowledge stops at the <a href="../reference/glossary.html#cutoff">training cutoff</a>. Exact facts that matter belong in retrieval (Lesson 9 onwards), not in the weights.</p>
 
 <h2>3 · Post-training: turning the predictor into an assistant</h2>
 <p><a href="../reference/glossary.html#post-training">Post-training</a> is a much smaller amount of training that changes behaviour more than knowledge. The common recipe, popularised by InstructGPT, has these stages. <a href="https://arxiv.org/abs/2203.02155">[Ouyang 2022]</a></p>
@@ -82,22 +97,22 @@
 <label>Safety tuning that blocks disagreement with users</label>
 <div class="why">Sycophancy is a known side effect of optimising for approval. Counter it with an instruction to check the answer, and with evals.</div></div>
 
-<h2>Spaced review · from 0001 and 0002</h2>
+<h2>Spaced review · from Lessons 1 and 2</h2>
 <div class="q" data-answer="2"><p>Why can a model state a wrong fact so fluently?</p>
 <label>It looks facts up in a stale index</label>
 <label>Its tokenizer drops the words that matter</label>
 <label>It predicts likely text, not checked truth</label>
 <label>Temperature always adds deliberate factual errors</label>
-<div class="why">From 0001: the model predicts plausible next tokens. Fluency and truth are different things.</div></div>
+<div class="why">From Lesson 1: the model predicts plausible next tokens. Fluency and truth are different things.</div></div>
 <div class="q" data-answer="1"><p>Which input usually costs the most tokens per word?</p>
 <label>Plain English sentences about everyday topics</label>
 <label>Hindi written in the Devanagari script</label>
 <label>Common English words inside code comments</label>
 <label>Short English questions with simple punctuation</label>
-<div class="why">From 0002: tokenizers trained mostly on English split Devanagari into many small pieces.</div></div>
+<div class="why">From Lesson 2: tokenizers trained mostly on English split Devanagari into many small pieces.</div></div>
 
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> Ouyang et al., <a href="https://arxiv.org/abs/2203.02155"><em>Training language models to follow instructions with human feedback</em></a> (InstructGPT). Read the abstract and Figure 2, which shows the SFT → reward model → RL pipeline. For the big picture in video form, watch Karpathy's <a href="https://www.youtube.com/watch?v=zjkBMFhNj_g"><em>Intro to Large Language Models</em></a>.</div>
 <p class="side">Questions, such as "should we fine-tune our own model for Hinglish?" or "how is Claude's constitution used in training?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0003-inside-the-model.html">← 0003 Inside the model</a><a href="../reference/glossary.html">Glossary</a><a href="0005-inference.html">Next: 0005 Inference →</a></nav>
+<nav class="foot"><a href="0003-inside-the-model.html">← LLM Foundations, Lesson 3: Inside the model</a><a href="../reference/glossary.html">Glossary</a><a href="0005-inference.html">Next: LLM Foundations, Lesson 5: Inference →</a></nav>
 </main><script src="../assets/stage-sorter.js"></script><script src="../assets/quiz.js"></script></body></html>

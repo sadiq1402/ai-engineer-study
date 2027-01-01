@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Python Core Types</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
-<div class="kicker">Python · Lesson 0006 · P3</div>
+<title>Python, Lesson 6: Core types</title><link rel="stylesheet" href="../../assets/course.css"></head><body><main>
+<div class="kicker">Python, Lesson 6: Core types</div>
 <h1>Python's basic types follow exact rules for counting, dividing and testing truth</h1>
-<p class="lede"><a href="0001-names-and-objects.html">Lesson 0001</a> said every value is an object with a type, and <a href="0002-mutability-and-aliasing.html">0002</a> said some of those objects can change while others can't. You have also seen <code>str</code>, <code>list</code> and <code>dict</code> priced in <a href="0004-python-cost-model.html">0004</a>, and <code>''.join</code> in <a href="0005-python-toolkit.html">0005</a>. This lesson goes through the scalar types themselves (numbers, booleans, <code>None</code>, strings, bytes) and the tuple. It covers five places where a guess will often give the wrong answer.</p>
+<p class="lede"><a href="0001-names-and-objects.html">Lesson 1</a> said every value is an object with a type, and <a href="0002-mutability-and-aliasing.html">Lesson 2</a> said some of those objects can change while others can't. You have also seen <code>str</code>, <code>list</code> and <code>dict</code> priced in <a href="0004-python-cost-model.html">Lesson 4</a>, and <code>''.join</code> in <a href="0005-python-toolkit.html">Lesson 5</a>. This lesson goes through the scalar types themselves (numbers, booleans, <code>None</code>, strings, bytes) and the tuple. It covers five places where a guess will often give the wrong answer.</p>
 <div class="box win"><strong>Your win:</strong> you can predict what Python prints for division, truth tests, string length and byte length, and you can unpack a tuple, without guessing.</div>
 
 <p class="side"><strong>Syntax note: indentation is syntax.</strong> Python groups lines by how far they are indented. A line ending in <code>:</code> (<code>if</code>, <code>for</code>, <code>def</code>) opens a block, and the block is every following line indented more deeply. <em>"Leading whitespace … is used to compute the indentation level of the line, which in turn is used to determine the grouping of statements."</em> <a href="https://docs.python.org/3/reference/lexical_analysis.html#indentation">[lexical analysis]</a> Use 4 spaces. Mixing tabs and spaces can raise <code>TabError</code>. Comments start with <code>#</code>.</p>
@@ -19,7 +19,7 @@ print(tokens / size, tokens % size)</textarea></div>
 
 <h2>2 · <code>bool</code> is an <code>int</code>, <code>None</code> is the only null, and empty means false</h2>
 <p><code>True</code> and <code>False</code> are capitalised, and <em>"Booleans are a subtype of integers"</em>: <code>True</code> is <code>1</code> and <code>False</code> is <code>0</code> in arithmetic. <a href="https://docs.python.org/3/library/stdtypes.html#numeric-types-int-float-complex">[stdtypes]</a> That makes <code>sum(passed)</code> a quick way to count passing eval results.</p>
-<p>Python has one value that means "nothing here": <a href="https://docs.python.org/3/library/stdtypes.html#bltin-null-object"><code>None</code></a>. There is exactly one <code>None</code> object, so test it with <code>is None</code> (<a href="../reference/glossary.html#identity">identity</a>, from <a href="0001-names-and-objects.html">0001</a>). A name you never assigned does not hold <code>None</code>: using it raises <code>NameError</code>. Reading a missing dict key raises <code>KeyError</code>.</p>
+<p>Python has one value that means "nothing here": <a href="https://docs.python.org/3/library/stdtypes.html#bltin-null-object"><code>None</code></a>. There is exactly one <code>None</code> object, so test it with <code>is None</code> (<a href="../reference/glossary.html#identity">identity</a>, from <a href="0001-names-and-objects.html">Lesson 1</a>). A name you never assigned does not hold <code>None</code>: using it raises <code>NameError</code>. Reading a missing dict key raises <code>KeyError</code>.</p>
 <p>Truthiness decides which values count as true in an <code>if</code>. The values <em>"considered false"</em> are <code>None</code>, <code>False</code>, zero of any numeric type, and <em>"empty sequences and collections: '', (), [], {}, set(), range(0)"</em>. <a href="https://docs.python.org/3/library/stdtypes.html#truth">[stdtypes: truth value testing]</a> Everything else is true. An empty list is false and a list with items is true, so <code>if hits:</code> means "if retrieval returned anything". You don't need to check the length. The strings <code>"0"</code> and <code>"False"</code> are not empty, so they are true.</p>
 <div class="py box" data-py data-predict><textarea>passed = [True, False, True, True]
 print(True + True, sum(passed), isinstance(True, int))
@@ -50,7 +50,7 @@ print(len(msg))</textarea></div>
 
 <h2>5 · Tuples: immutable records, packed and unpacked</h2>
 <p>A tuple is an immutable sequence, written with commas. The parentheses are optional, except for the empty tuple <code>()</code>. A one-element tuple needs a trailing comma: <code>(x,)</code>. Writing <code>t = 3, 4</code> is <em>tuple packing</em>, and <code>x, y = t</code> is <em>sequence unpacking</em>, which <em>"works for any sequence on the right-hand side."</em> <a href="https://docs.python.org/3/tutorial/datastructures.html#tuples-and-sequences">[tutorial: tuples]</a> The number of names on the left must match the number of items on the right, or you get a <code>ValueError</code>. A starred name collects the rest. Swapping needs no temp variable, because the right side is packed into a tuple before anything is assigned.</p>
-<p>Use tuples for small fixed records: a <code>(chunk_id, score)</code> hit, or a <code>(role, content)</code> chat turn. They are immutable, so (if their items are hashable) they can be dict keys and safe cached return values, the fix from <a href="0005-python-toolkit.html">0005 §7</a>. A function that "returns two values" is really returning one tuple.</p>
+<p>Use tuples for small fixed records: a <code>(chunk_id, score)</code> hit, or a <code>(role, content)</code> chat turn. They are immutable, so (if their items are hashable) they can be dict keys and safe cached return values, the fix from <a href="0005-python-toolkit.html">Lesson 5, section 7</a>. A function that "returns two values" is really returning one tuple.</p>
 <div class="py box" data-py data-predict><textarea>hit = "c7", 0.91
 cid, score = hit
 a, b = 1, 2
@@ -96,7 +96,7 @@ print(type(hit).__name__, cid, a, b, first, rest)</textarea></div>
 <label>y becomes 3 instead</label>
 <div class="why">Unpacking needs matching counts. Use <code>x, *y = …</code> to collect the extras.</div></div>
 
-<h2>Spaced review · from 0001 and 0005</h2>
+<h2>Spaced review · from Lessons 1 and 5</h2>
 <div class="q" data-answer="0"><p>Why test <code>x is None</code> rather than <code>x == None</code>?</p>
 <label>None is a single object, so identity fits</label>
 <label>== None always raises a TypeError in Python</label>
@@ -113,5 +113,5 @@ print(type(hit).__name__, cid, a, b, first, rest)</textarea></div>
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> the <a href="https://docs.python.org/3/library/stdtypes.html">Built-in Types</a> page of the standard library docs. Read "Truth Value Testing", "Numeric Types" (including the footnotes on <code>//</code> and <code>%</code>), "Text Sequence Type" and "Bytes Objects". For why <code>0.1 + 0.2</code> misbehaves in both languages, read the tutorial's <a href="https://docs.python.org/3/tutorial/floatingpoint.html">Floating-Point Arithmetic</a> chapter.</div>
 <p class="side">Questions, such as "why does Python floor instead of truncate?" or "how do I count graphemes rather than code points?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0005-python-toolkit.html">← 0005 Python toolkit</a><a href="../reference/glossary.html">Glossary</a><a href="0007-control-flow-and-comprehensions.html">Next: 0007 Control flow and comprehensions →</a></nav>
+<nav class="foot"><a href="0005-python-toolkit.html">← Python, Lesson 5: Toolkit</a><a href="../reference/glossary.html">Glossary</a><a href="0007-control-flow-and-comprehensions.html">Next: Python, Lesson 7: Control flow and comprehensions →</a></nav>
 </main><script src="../../assets/pyrunner.js"></script><script src="../../assets/quiz.js"></script></body></html>

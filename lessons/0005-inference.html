@@ -1,13 +1,28 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Inference latency</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
-<div class="kicker">Lesson 0005 · Module 1.5</div>
+<title>LLM Foundations, Lesson 5: Inference</title><link rel="stylesheet" href="../assets/course.css"></head><body><main>
+<div class="kicker">LLM Foundations, Lesson 5: Inference</div>
 <h1>Reading is fast, writing is slow</h1>
-<p class="lede">The loop from <a href="0001-what-an-llm-is.html">0001</a> runs over the tokens from <a href="0002-tokenization.html">0002</a>, using the weights trained in <a href="0004-how-llms-learn.html">0004</a>. This lesson covers what that loop costs in time, and why the length of the answer usually matters far more than the length of the prompt.</p>
+<div class="box goal"><strong>Goal of this lesson</strong>
+<p><strong>After it you can:</strong> estimate when the first word appears and when the answer ends.</p>
+<p><strong>Why it matters:</strong> You will know what to change when your app feels slow.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. Two phases: prefill and decode</h3>
+<ul><li>Prefill: read the whole prompt at once. Fast.</li><li>Decode: write one token at a time. Slow.</li><li>Decode is limited by memory speed, not by calculation.</li></ul>
+<h3>2. The four numbers that matter</h3>
+<ul><li>Input tokens: all you send. Output tokens: all it writes.</li><li>TTFT: time until the first token appears.</li><li>Tokens per second: writing speed after the start.</li><li>Total time ≈ TTFT + output tokens ÷ speed.</li></ul>
+<h3>3. KV cache intuition</h3>
+<ul><li>It stores the keys and values of earlier tokens.</li><li>So each step processes only the newest token.</li><li>The price is memory, which grows with every token.</li></ul>
+<h3>4. Why 2,000 output tokens take far longer than 50</h3>
+<ul><li>Output length usually matters far more than prompt length.</li><li>At 60 tokens per second, 2,000 tokens take over 30 seconds.</li><li>Best fix: shorter answers.</li><li>Next: streaming, a smaller model, then a shorter prompt.</li></ul>
+</section>
+<p class="lede">The loop from <a href="0001-what-an-llm-is.html">Lesson 1</a> runs over the tokens from <a href="0002-tokenization.html">Lesson 2</a>, using the weights trained in <a href="0004-how-llms-learn.html">Lesson 4</a>. This lesson covers what that loop costs in time, and why the length of the answer usually matters far more than the length of the prompt.</p>
 <div class="box win"><strong>Your win:</strong> given a prompt size and an answer size, estimate when the student sees the first word and when the answer finishes. You'll also know which lever to pull when the tutor feels slow.</div>
 
 <h2>1 · Two phases: prefill and decode</h2>
 <p>A request runs in two phases. In <a href="../reference/glossary.html#prefill">prefill</a>, the model reads the whole prompt (system prompt, chat history, the student's question) <strong>in one parallel pass</strong>. The GPU handles thousands of input tokens at once, so prefill is fast per token.</p>
-<p>Then comes <a href="../reference/glossary.html#decode">decode</a>: the 0001 loop. Each new token needs its own forward pass, and token <em>n+1</em> can't start until token <em>n</em> exists. Each step does little arithmetic but has to stream the model's weights through memory, so decode speed is limited by memory bandwidth rather than compute. <a href="https://huggingface.co/docs/transformers/main/en/llm_optims">[Hugging Face: Optimizing inference]</a></p>
+<p>Then comes <a href="../reference/glossary.html#decode">decode</a>: the Lesson 1 loop. Each new token needs its own forward pass, and token <em>n+1</em> can't start until token <em>n</em> exists. Each step does little arithmetic but has to stream the model's weights through memory, so decode speed is limited by memory bandwidth rather than compute. <a href="https://huggingface.co/docs/transformers/main/en/llm_optims">[Hugging Face: Optimizing inference]</a></p>
 
 <h2>2 · The four numbers that matter</h2>
 <table>
@@ -20,14 +35,14 @@
 <p>A useful first approximation is <code>total ≈ TTFT + output_tokens ÷ decode_speed</code>. Anthropic's latency guide uses the same framing. It tells you to measure TTFT, trim both input and output tokens, and stream responses so users see progress early. <a href="https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency">[Anthropic: Reducing latency]</a></p>
 
 <h2>3 · KV cache intuition</h2>
-<p>Attention (from <a href="0003-inside-the-model.html">0003</a>) lets every new token look back at all earlier tokens. Each earlier token contributes a "key" and a "value" vector at every layer. Recomputing them at every step would mean reprocessing the whole conversation for each new word. Instead, the server computes them once and keeps them in a <a href="../reference/glossary.html#kv-cache">KV cache</a>, so each decode step only processes the newest token. <a href="https://huggingface.co/docs/transformers/main/en/llm_optims">[Hugging Face]</a></p>
+<p>Attention (from <a href="0003-inside-the-model.html">Lesson 3</a>) lets every new token look back at all earlier tokens. Each earlier token contributes a "key" and a "value" vector at every layer. Recomputing them at every step would mean reprocessing the whole conversation for each new word. Instead, the server computes them once and keeps them in a <a href="../reference/glossary.html#kv-cache">KV cache</a>, so each decode step only processes the newest token. <a href="https://huggingface.co/docs/transformers/main/en/llm_optims">[Hugging Face]</a></p>
 <p>The trade-off is memory. The cache grows with every token in every conversation being served, and managing that memory well is a large part of how serving systems fit more users onto one GPU. <a href="https://arxiv.org/abs/2309.06180">[Kwon 2023, vLLM/PagedAttention]</a> Prefill is effectively the step that fills this cache for your prompt.</p>
-<p class="side">Prompt caching on provider APIs extends the same idea across requests: if your long system prompt is identical each time, its prefill work can be reused. More on this in a later module.</p>
+<p class="side">Prompt caching on provider APIs extends the same idea across requests: if your long system prompt is identical each time, its prefill work can be reused. More on this in a later lesson.</p>
 
 <h2>4 · Why 2,000 output tokens take far longer than 50</h2>
 <p>Prefill cost is roughly shared across the whole prompt, but decode is strictly one token after another. At an illustrative 60 tokens/second, 50 tokens take under a second, while 2,000 tokens take more than half a minute, whatever GPU sits behind it. Adding 2,000 <em>input</em> tokens, by contrast, usually adds a fraction of a second. Try it below. The speeds are illustrative defaults, not measurements of any particular model, so measure your own provider.</p>
 <div class="lat box" data-lat data-presets='{"Quick hint (50 out)":[2000,50],"Full explanation (2,000 out)":[2000,2000],"Huge prompt, short answer":[15000,50],"Hindi answer (~3× tokens)":[2000,900]}'></div>
-<p>Notice two things. In almost every preset the accent-coloured decode bar dominates. And the Hindi preset is slow for the reason given in 0002: the same answer takes more tokens, and every token is another decode step. For the tutor, the levers ranked by impact are usually: shorter answers (ask for "3 steps", not an essay), streaming so TTFT is what students feel, a smaller model for simple turns, and trimming the prompt last.</p>
+<p>Notice two things. In almost every preset the accent-coloured decode bar dominates. And the Hindi preset is slow for the reason given in Lesson 2: the same answer takes more tokens, and every token is another decode step. For the tutor, the levers ranked by impact are usually: shorter answers (ask for "3 steps", not an essay), streaming so TTFT is what students feel, a smaller model for simple turns, and trimming the prompt last.</p>
 
 <h2>5 · Retrieval practice</h2>
 <div class="q" data-answer="2"><p>1. Why is prefill faster per token than decode?</p>
@@ -63,25 +78,25 @@
 <label>Prefill is skipped for non-English prompts</label>
 <label>Hindi needs more tokens, so more decode steps</label>
 <label>The model must translate every Hindi word</label>
-<div class="why">From 0002: Devanagari splits into more tokens, and each output token is one more serial decode step.</div></div>
+<div class="why">From Lesson 2: Devanagari splits into more tokens, and each output token is one more serial decode step.</div></div>
 
-<h2>Spaced review · from 0002 and 0004</h2>
+<h2>Spaced review · from Lessons 2 and 4</h2>
 <div class="q" data-answer="1"><p>What sets the limit of a model's context window?</p>
 <label>The number of words in the prompt</label>
 <label>The number of tokens in the sequence</label>
 <label>The number of characters per message</label>
 <label>The number of sentences per message</label>
-<div class="why">Windows, bills and latency are all counted in tokens (0002).</div></div>
+<div class="why">Windows, bills and latency are all counted in tokens (Lesson 2).</div></div>
 <div class="q" data-answer="3"><p>During inference, what happens to the model's weights?</p>
 <label>They update after every student message</label>
 <label>They are retrained once per conversation</label>
 <label>They adapt slightly to each new prompt</label>
 <label>They stay fixed while the model generates</label>
-<div class="why">Learning happens in training (0004). Inference only reads the weights.</div></div>
+<div class="why">Learning happens in training (Lesson 4). Inference only reads the weights.</div></div>
 
 <h2>Go deeper</h2>
 <div class="box"><strong>Primary source:</strong> Hugging Face, <a href="https://huggingface.co/docs/transformers/main/en/llm_optims"><em>Optimizing inference</em></a>. It covers the KV cache, speculative decoding and attention kernels in practical terms. For how serving systems manage the cache at scale, read the abstract and figures of <a href="https://arxiv.org/abs/2309.06180">Kwon et al. 2023 (vLLM)</a>.</div>
 <div class="box"><strong>Real-world task (10 min):</strong> in your tutor's streaming client, log the time from request to first SSE chunk (TTFT), the time to the last chunk, and the output token count from the response's usage field. Compute tokens/second for 20 real answers, then plug your numbers into the calculator above.</div>
 <p class="side">Questions, such as "why is decode memory-bound?" or "how does speculative decoding help?" Ask your teacher in the terminal.</p>
-<nav class="foot"><a href="0004-how-llms-learn.html">← 0004 How LLMs learn</a><a href="../reference/glossary.html">Glossary</a><a href="0006-sampling.html">Next: 0006 Sampling →</a></nav>
+<nav class="foot"><a href="0004-how-llms-learn.html">← LLM Foundations, Lesson 4: How LLMs learn</a><a href="../reference/glossary.html">Glossary</a><a href="0006-sampling.html">Next: LLM Foundations, Lesson 6: Sampling →</a></nav>
 </main><script src="../assets/latency-calc.js"></script><script src="../assets/quiz.js"></script></body></html>

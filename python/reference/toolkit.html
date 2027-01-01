@@ -6,7 +6,7 @@
 </style></head><body><main>
 <div class="kicker">Python · Reference</div>
 <h1>Toolkit cheat sheet</h1>
-<p class="lede">Eight standard-library tools (plus a function-signature sheet at the bottom), their imports, key methods, costs and one AI-engineering use for each. Taught in <a href="../lessons/0005-python-toolkit.html">0005</a>. Costs are CPython averages. <a href="https://wiki.python.org/moin/TimeComplexity">[TimeComplexity]</a></p>
+<p class="lede">Eight standard-library tools (plus a function-signature sheet at the bottom), their imports, key methods, costs and one AI-engineering use for each. Taught in <a href="../lessons/0005-python-toolkit.html">Lesson 5</a>. Costs are CPython averages. <a href="https://wiki.python.org/moin/TimeComplexity">[TimeComplexity]</a></p>
 <p class="side noprint">Print it (Ctrl/Cmd+P). The print styles drop the page chrome.</p>
 
 <div style="overflow-x:auto"><table class="tk">
@@ -30,7 +30,7 @@
 <li>A list's <code>pop(0)</code> and <code>insert(0, x)</code> are O(n). Use a <code>deque</code> for queues.</li>
 </ul>
 <h2>Function signatures</h2>
-<p class="side">Taught in <a href="../lessons/0008-functions.html">0008</a> and <a href="../lessons/0009-scope-and-closures.html">0009</a>. Order inside a <code>def</code>: positional-only, <code>/</code>, normal, <code>*args</code> or bare <code>*</code>, keyword-only, <code>**kwargs</code>. <a href="https://docs.python.org/3/tutorial/controlflow.html#special-parameters">[tutorial: special parameters]</a></p>
+<p class="side">Taught in <a href="../lessons/0008-functions.html">Lesson 8</a> and <a href="../lessons/0009-scope-and-closures.html">Lesson 9</a>. Order inside a <code>def</code>: positional-only, <code>/</code>, normal, <code>*args</code> or bare <code>*</code>, keyword-only, <code>**kwargs</code>. <a href="https://docs.python.org/3/tutorial/controlflow.html#special-parameters">[tutorial: special parameters]</a></p>
 <div style="overflow-x:auto"><table class="tk">
 <tr><th>Form</th><th>Meaning</th><th>Example</th></tr>
 <tr><td>Normal parameter</td><td>By position or by name</td><td><code>def f(prompt)</code> then <code>f("hi")</code> or <code>f(prompt="hi")</code></td></tr>
@@ -51,7 +51,7 @@
 </ul>
 
 <h2>Classes, dataclasses, try and with</h2>
-<p class="side">Taught in <a href="../lessons/0010-classes-and-dataclasses.html">0010</a> and <a href="../lessons/0011-exceptions-and-context-managers.html">0011</a>. <a href="https://docs.python.org/3/library/dataclasses.html">[dataclasses]</a> <a href="https://docs.python.org/3/tutorial/errors.html">[tutorial: errors]</a> <a href="https://docs.python.org/3/library/contextlib.html">[contextlib]</a></p>
+<p class="side">Taught in <a href="../lessons/0010-classes-and-dataclasses.html">Lesson 10</a> and <a href="../lessons/0011-exceptions-and-context-managers.html">Lesson 11</a>. <a href="https://docs.python.org/3/library/dataclasses.html">[dataclasses]</a> <a href="https://docs.python.org/3/tutorial/errors.html">[tutorial: errors]</a> <a href="https://docs.python.org/3/library/contextlib.html">[contextlib]</a></p>
 <div style="overflow-x:auto"><table class="tk">
 <tr><th>Form</th><th>Meaning</th><th>Example</th></tr>
 <tr><td>Class</td><td>State in <code>__init__</code> on <code>self</code>; shared constants in the class body</td><td><code>class RateLimiter:</code> with <code>def __init__(self, limit)</code></td></tr>
@@ -68,5 +68,5 @@
 </ul>
 
 <p class="side">Sources: <a href="https://docs.python.org/3/library/collections.html">collections</a> · <a href="https://docs.python.org/3/library/heapq.html">heapq</a> · <a href="https://docs.python.org/3/library/bisect.html">bisect</a> · <a href="https://docs.python.org/3/howto/sorting.html">Sorting HOWTO</a> · <a href="https://docs.python.org/3/library/functools.html">functools</a> · <a href="https://docs.python.org/3/library/stdtypes.html#common-sequence-operations">stdtypes</a> · <a href="https://docs.python.org/3/tutorial/controlflow.html#more-on-defining-functions">More on Defining Functions</a> · <a href="https://docs.python.org/3/tutorial/classes.html#python-scopes-and-namespaces">Scopes and Namespaces</a></p>
-<nav class="foot"><a href="../lessons/0005-python-toolkit.html">← 0005 Python toolkit</a><a href="glossary.html">Glossary</a></nav>
+<nav class="foot"><a href="../lessons/0005-python-toolkit.html">← Python, Lesson 5: Toolkit</a><a href="glossary.html">Glossary</a></nav>
 </main></body></html>

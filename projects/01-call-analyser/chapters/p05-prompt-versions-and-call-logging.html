@@ -1,8 +1,30 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter P5: prompt versions and call logging</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 1 · Chapter 5 · Before step 7</div>
+<title>Project 1, Lesson 5: Prompt versions and logging</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 1, Lesson 5: Prompt versions and logging · Before step 7</div>
 <h1>Prompt versions and call logging</h1>
-<p class="lede">You will change your prompt many times. Without a method, you cannot tell whether a change helped, how many tokens it used, or which prompt produced last Tuesday's answer. This chapter teaches how to keep prompts as versions, compare two of them on the same labelled cases, and write one line of record for every call. The example is still the support-ticket analyser, built on <a href="p04-retries-timeouts-and-repair.html">chapter 4</a>. Then do <a href="../guide.html#q7">step 7</a>.</p>
+<div class="box goal"><strong>Project 1 goal: Call analyser</strong>
+<p><strong>Goes in:</strong> a conversation between a caller and an assistant.</p>
+<p><strong>Comes out:</strong> checked data: what the caller wanted, what the assistant did, how it ended, what went wrong.</p>
+<p><strong>This lesson gives you:</strong> a fair way to compare prompts and a record of every call.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. A prompt is code: keep it in files</h3>
+<ul><li>Put each prompt version in its own file: <code>v1.txt</code>, <code>v2.txt</code>.</li><li>Commit every version with git.</li><li>Never edit a version you have run; make a new file.</li><li>Keep <code>logs/</code> out of git.</li></ul>
+<h3>2. Change one thing at a time</h3>
+<ul><li>Change one thing, compare, then keep it or drop it.</li><li>Change many things, and you cannot know which one helped.</li><li><code>git diff --no-index</code> shows the difference between two files.</li></ul>
+<h3>3. The same labelled cases for every version</h3>
+<ul><li>Case: one input with the answer you decided before.</li><li>Every version runs on exactly the same cases.</li><li>Held-out cases: run them once, at the end.</li></ul>
+<h3>4. One log line per call</h3>
+<ul><li>Log time, prompt version, model, tokens and cost.</li><li>Also log request ID, seconds, attempts and outcome.</li><li>Add the tokens of every attempt that got a reply.</li><li>Never log API keys, the ticket, the reply or summary.</li></ul>
+<h3>6. Compare two versions</h3>
+<ul><li><code>compare.py</code> runs every case with each prompt version.</li><li>It counts matches with your labels, field by field.</li><li>It shows failures, cost, median (middle) time and disagreements.</li></ul>
+<h3>7. How much can 8 cases tell you?</h3>
+<ul><li>With 8 cases, one case is worth 12.5 points.</li><li>Equal prompts differ by 2 cases or more by luck.</li><li>For 80% accurate prompts, this happens about 34% of runs.</li><li>Read the cases that changed, and label more cases.</li></ul>
+<h3>8. Summarise the log and test it</h3>
+<ul><li>Group the log lines by prompt version.</li><li>Count calls, attempts, outcomes and cost for each version.</li><li>Test that no private ticket text reaches the log.</li><li>Tests write to a temporary log, not the real one.</li></ul>
+</section>
+<p class="lede">You will change your prompt many times. Without a method, you cannot tell whether a change helped, how many tokens it used, or which prompt produced last Tuesday's answer. This lesson teaches how to keep prompts as versions, compare two of them on the same labelled cases, and write one line of record for every call. The example is still the support-ticket analyser, built on <a href="p04-retries-timeouts-and-repair.html">Lesson 4</a>. Then do <a href="../guide.html#q7">step 7</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> two prompt versions in git, a table that compares them field by field with tokens, cost and time, and a log you can summarise. About 55 minutes of reading, then your build.</div>
 
@@ -16,7 +38,7 @@
     data/cases.jsonl      labelled cases for comparing
     data/heldout.jsonl    labelled cases you do not look at
     logs/calls.jsonl      written by the program, not committed</pre>
-<p><strong>Once you have run a version, never edit it.</strong> Make a new file. Then <code>v1</code> in a log line always means the same words. <code>prompts/v1.txt</code> is the prompt from chapter 3:</p>
+<p><strong>Once you have run a version, never edit it.</strong> Make a new file. Then <code>v1</code> in a log line always means the same words. <code>prompts/v1.txt</code> is the prompt from Lesson 3:</p>
 <pre class="cmd">You triage customer support emails.
 category is one of: billing, bug, account_access, feature_request, other.
 urgency runs from 1 (can wait) to 5 (the customer cannot use the product at all).</pre>
@@ -39,7 +61,7 @@ git log --oneline -- prompts
 # +4 one person is locked out. 5 nobody can use the product.</span></pre>
 
 <h2>3 · The same labelled cases for every version</h2>
-<p>A <strong>case</strong> is one input with the answer you decided on beforehand, its <strong>label</strong> (<a href="p02-synthetic-data-and-labels.html">chapter 2</a>). Every version runs on exactly the same cases. <code>data/cases.jsonl</code> has one JSON object per line:</p>
+<p>A <strong>case</strong> is one input with the answer you decided on beforehand, its <strong>label</strong> (<a href="p02-synthetic-data-and-labels.html">Lesson 2</a>). Every version runs on exactly the same cases. <code>data/cases.jsonl</code> has one JSON object per line:</p>
 <pre class="cmd">{"id": "c01", "ticket": "Subject: Charged twice\nI was charged twice this month. Please refund one payment.", "category": "billing", "urgency": 3}
 {"id": "c02", "ticket": "Subject: Locked out\nThe password reset email never arrives and I cannot log in.", "category": "account_access", "urgency": 4}
 {"id": "c03", "ticket": "Subject: Idea\nCould you add a dark mode to the mobile app?", "category": "feature_request", "urgency": 1}
@@ -63,7 +85,7 @@ git log --oneline -- prompts
 <p><strong>Never log</strong> API keys, the ticket, the reply or the summary.</p>
 
 <h2>5 · Worked example: adding the log</h2>
-<p><code>analyser.py</code> from chapter 4 does not change. A <code>Recorder</code> stands between it and the client: <code>analyse</code> calls <code>chat.completions.create</code>, the recorder passes the call on and writes down what came back. Save as <code>logged.py</code>:</p>
+<p><code>analyser.py</code> from Lesson 4 does not change. A <code>Recorder</code> stands between it and the client: <code>analyse</code> calls <code>chat.completions.create</code>, the recorder passes the call on and writes down what came back. Save as <code>logged.py</code>:</p>
 <pre class="cmd">import json
 import time
 from datetime import datetime, timezone
@@ -310,7 +332,7 @@ print(f"tokens per good answer: {total_tokens / ____:.1f}")                # gap
 <label>To make runs faster</label>
 <div class="why">A prompt tuned against some cases looks better on them than on new ones. Held-out cases reveal the real score.</div></div>
 
-<div class="q" data-answer="0"><p>5. (Chapter 4) A reply was invalid, then the repair passed. What does the log line record?</p>
+<div class="q" data-answer="0"><p>5. (Lesson 4) A reply was invalid, then the repair passed. What does the log line record?</p>
 <label>Two attempts, tokens summed</label>
 <label>One attempt, tokens counted</label>
 <label>Two attempts, one counted</label>
@@ -318,7 +340,7 @@ print(f"tokens per good answer: {total_tokens / ____:.1f}")                # gap
 <div class="why">Both calls got a reply, so both used tokens. The line sums <code>prompt_tokens</code> and <code>completion_tokens</code> and logs <code>ok</code> with 2 attempts.</div></div>
 
 <h2>Go deeper (optional, not needed for the step)</h2>
-<p>Project 2 builds a proper harness around these ideas. For more on labelled cases, reread <a href="p02-synthetic-data-and-labels.html">chapter 2</a>.</p>
-<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which chapters get a second look.</p>
-<nav class="foot"><a href="p04-retries-timeouts-and-repair.html">← Chapter P4: retries, timeouts and repair</a><a href="../guide.html#q7">Project 1 guide, step 7 →</a></nav>
+<p>Project 2 builds a proper harness around these ideas. For more on labelled cases, reread <a href="p02-synthetic-data-and-labels.html">Lesson 2</a>.</p>
+<p class="side">Anything unclear? Ask your teacher in the terminal. What confuses you decides which lessons get a second look.</p>
+<nav class="foot"><a href="p04-retries-timeouts-and-repair.html">← Project 1, Lesson 4: Retries, timeouts and repair</a><a href="../guide.html#q7">Project 1 guide, step 7 →</a></nav>
 </main><script src="../../../assets/pyrunner.js"></script><script src="../../../assets/quiz.js"></script></body></html>

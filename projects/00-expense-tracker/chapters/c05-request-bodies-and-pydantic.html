@@ -1,12 +1,32 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chapter 5: request bodies and Pydantic</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
-<div class="kicker">Project 0 · Chapter 5 · Before step 4</div>
+<title>Project 0, Lesson 5: Request bodies and Pydantic</title><link rel="stylesheet" href="../../../assets/course.css"><link rel="stylesheet" href="../../../assets/guide.css"></head><body><main>
+<div class="kicker">Project 0, Lesson 5: Request bodies and Pydantic · Before step 4</div>
 <h1>Request bodies and Pydantic: accepting data and rejecting bad data</h1>
-<p class="lede">So far clients only read from your server. To create something they must <em>send</em> data. That data arrives in the request's body, and you cannot trust it: it may be missing fields, have the wrong types or not even be valid JSON. Pydantic is the library FastAPI uses to describe what good data looks like and to refuse the rest with a clear error. This chapter teaches the body, models, constraints, the 422 error, creating with status 201, and a small in-memory store. The example is a notes API. Then do <a href="../guide.html#s4">step 4</a>.</p>
+<div class="box goal"><strong>Project 0 goal: Expense tracker</strong>
+<p><strong>Goes in:</strong> a bank alert text message.</p>
+<p><strong>Comes out:</strong> a clean transaction with a category, duplicates spotted, and spending summaries.</p>
+<p><strong>This lesson gives you:</strong> a create route that accepts good data and refuses bad data.</p></div>
+
+<section class="notes">
+<h2>Write this in your notebook</h2>
+<h3>1. The request body</h3>
+<ul><li>The body is the data a client sends you.</li><li>Here it is always JSON, mostly with POST and PUT.</li><li><code>Content-Type: application/json</code> says the body is JSON.</li></ul>
+<h3>2. Why validate at all?</h3>
+<ul><li>Validation means checking data's shape before you use it.</li><li>Check once at the border; trust the data inside.</li><li>Pydantic does the checking; FastAPI calls it for you.</li></ul>
+<h3>3. A Pydantic model is a schema</h3>
+<ul><li>A model is a class that inherits <code>BaseModel</code>.</li><li>No default means required; a default means optional.</li><li><code>Field(min_length=1)</code> adds a limit to a field.</li><li>Unknown extra keys are silently ignored by default.</li></ul>
+<h3>4. The route: declare the body as a parameter type</h3>
+<ul><li>A parameter typed as your model reads the body.</li><li>Bad data gets 422; your function never runs.</li><li><code>status_code=201</code> means something new was stored.</li></ul>
+<h3>5. An in-memory store</h3>
+<ul><li>A dict outside functions holds notes while the server runs.</li><li>A restart erases the notes and the id counter.</li><li>Use <code>global next_id</code> to change the counter inside a function.</li><li>All requests share this data, and it changes.</li></ul>
+<h3>7. Reading a 422 response</h3>
+<ul><li><code>detail</code> is a list, one entry for each problem.</li><li><code>type</code> is the error code; <code>msg</code> explains it.</li><li><code>loc</code> shows where: body, then the field name.</li><li><code>input</code> is the value that was checked.</li></ul>
+</section>
+<p class="lede">So far clients only read from your server. To create something they must <em>send</em> data. That data arrives in the request's body, and you cannot trust it: it may be missing fields, have the wrong types or not even be valid JSON. Pydantic is the library FastAPI uses to describe what good data looks like and to refuse the rest with a clear error. This lesson teaches the body, models, constraints, the 422 error, creating with status 201, and a small in-memory store. The example is a notes API. Then do <a href="../guide.html#s4">step 4</a>.</p>
 
 <div class="box win"><strong>Your win:</strong> you can define a Pydantic model, accept it as a route's body, store the result in memory, return it with status 201, read every part of a 422 error, and explain why the stored data vanishes on restart. About 75 minutes, typing included.</div>
 
-<div class="box"><strong>Checked 19 Dec 2026.</strong> Everything below was run on Linux with uv 0.13.10, Python 3.14.8, FastAPI 0.168.3, Pydantic 2.14.4, curl 8.23.0, in a <code>notes-api</code> project built as <a href="c01-environment-and-git.html">chapter 1</a> teaches, with the dev server from <a href="c04-fastapi-first-endpoint.html">chapter 4</a>. Every JSON error and status line shown is copied from real output (I removed only the <code>date</code> and <code>server</code> headers). Source pages for the rules: FastAPI's <a href="https://fastapi.tiangolo.com/tutorial/body/">Request Body</a> and Pydantic's <a href="https://pydantic.dev/docs/validation/latest/concepts/models/">Models</a>. The FastAPI body page does not state what happens to extra fields; the claim in section 5 comes from the Pydantic page and from my own run. Error wording such as the exact <code>msg</code> text can change between Pydantic versions.</div>
+<div class="box"><strong>Checked 19 Dec 2026.</strong> Everything below was run on Linux with uv 0.13.10, Python 3.14.8, FastAPI 0.168.3, Pydantic 2.14.4, curl 8.23.0, in a <code>notes-api</code> project built as <a href="c01-environment-and-git.html">Lesson 1</a> teaches, with the dev server from <a href="c04-fastapi-first-endpoint.html">Lesson 4</a>. Every JSON error and status line shown is copied from real output (I removed only the <code>date</code> and <code>server</code> headers). Source pages for the rules: FastAPI's <a href="https://fastapi.tiangolo.com/tutorial/body/">Request Body</a> and Pydantic's <a href="https://pydantic.dev/docs/validation/latest/concepts/models/">Models</a>. The FastAPI body page does not state what happens to extra fields; the claim in section 6 comes from the Pydantic page and from my own run. Error wording such as the exact <code>msg</code> text can change between Pydantic versions.</div>
 
 <h2>1 · The request body</h2>
 <p>A request can carry data in several places. The path (<code>/notes/7</code>) names a thing. The body is a block of data placed after the headers, mainly used with <code>POST</code> (create) and <code>PUT</code> (replace). In this project the body is always <strong>JSON</strong>: for a note, <code>{"title": "Buy milk", "body": "Two litres"}</code>. JSON looks like a Python dict but has a few rules: keys in double quotes, no trailing comma, <code>true</code>/<code>false</code> in lower case. The client must also send a header, <code>Content-Type: application/json</code>, which says "the body is JSON". A header is a name and value sent before the body.</p>
@@ -26,7 +46,7 @@ class NoteIn(BaseModel):
     pinned: bool = False</pre>
 <ul>
 <li><code>class NoteIn(BaseModel):</code> makes a class that <em>inherits</em> from <code>BaseModel</code>: it gets all of <code>BaseModel</code>'s abilities and adds your fields. Pydantic's page: "Models are simply classes which inherit from BaseModel and define fields as annotated attributes" ([<a href="https://pydantic.dev/docs/validation/latest/concepts/models/">source</a>]).</li>
-<li><code>title: str</code> is an <strong>annotation</strong> (a type written after a colon; <a href="c02-python-modules-types-decorators.html">chapter 2</a> covers type hints). Here it is not decoration: Pydantic reads it and enforces it. <code>title</code> must be a string.</li>
+<li><code>title: str</code> is an <strong>annotation</strong> (a type written after a colon; <a href="c02-python-modules-types-decorators.html">Lesson 2</a> covers type hints). Here it is not decoration: Pydantic reads it and enforces it. <code>title</code> must be a string.</li>
 <li>No default value means <strong>required</strong>. <code>pinned: bool = False</code> has a default, so it is <strong>optional</strong>: if the client leaves it out, it becomes <code>False</code> ([<a href="https://fastapi.tiangolo.com/tutorial/body/">source</a>]). The name <code>NoteIn</code> says "a note coming in". Naming the incoming shape separately will pay off when stored notes gain extra fields like <code>id</code>.</li>
 </ul>
 <p>You can use a model without any web server. Pydantic turns it into a plain dict with <code>model_dump()</code> ("returns a dictionary of the model's fields and values"):</p>
@@ -57,17 +77,17 @@ class NoteIn(BaseModel):
 <pre class="cmd">@app.post("/notes", status_code=201)
 def create_note(note: NoteIn):
     ...</pre>
-<p><code>status_code=201</code> (decorator argument, chapter 4) means "Created": the right answer when a call stored something new ([<a href="https://fastapi.tiangolo.com/tutorial/response-status-code/">source</a>]). Inside the function, read fields as <code>note.title</code>.</p>
+<p><code>status_code=201</code> (decorator argument, Lesson 4) means "Created": the right answer when a call stored something new ([<a href="https://fastapi.tiangolo.com/tutorial/response-status-code/">source</a>]). Inside the function, read fields as <code>note.title</code>.</p>
 
 <h2>5 · An in-memory store</h2>
-<p>You do not have a database yet (that starts in chapter 8). For now keep notes in memory, in two variables at the top of the file, outside any function. Variables there are <strong>module-level</strong>: created once when the file is loaded, shared by every request.</p>
+<p>You do not have a database yet (that starts in Lesson 8). For now keep notes in memory, in two variables at the top of the file, outside any function. Variables there are <strong>module-level</strong>: created once when the file is loaded, shared by every request.</p>
 <pre class="cmd">notes: dict[int, dict] = {}
 next_id = 1</pre>
 <p>The dict maps an id (an integer) to a note (a dict). The integer <code>next_id</code> is a counter: the id the next created note will get. To assign to a module-level number from inside a function, Python needs the statement <code>global next_id</code>; without it Python treats <code>next_id = ...</code> as a new local variable and the counter never moves. (Changing the dict's contents, like <code>notes[1] = ...</code>, needs no <code>global</code>, because it does not rebind the name.)</p>
 <p>What this implies:</p>
 <ul>
 <li><strong>It resets when the server restarts.</strong> The data lives only in the running process's memory. Proven below: I created two notes, saved the file (auto-reload), and the list came back empty.</li>
-<li><strong>It is shared mutable state.</strong> <em>Shared</em>: every request, including ones that run at the same time in different threads (<code>def</code> routes run in a thread pool, chapter 4), sees the same variables. <em>Mutable</em>: they change. Code that reads and then changes shared state can interleave badly; <a href="c07-testing-with-pytest.html">chapter 7</a> shows why this also makes tests leak into each other. For now, know the words.</li>
+<li><strong>It is shared mutable state.</strong> <em>Shared</em>: every request, including ones that run at the same time in different threads (<code>def</code> routes run in a thread pool, Lesson 4), sees the same variables. <em>Mutable</em>: they change. Code that reads and then changes shared state can interleave badly; <a href="c07-testing-with-pytest.html">Lesson 7</a> shows why this also makes tests leak into each other. For now, know the words.</li>
 </ul>
 
 <h2>6 · A complete worked example</h2>
@@ -139,7 +159,7 @@ curl -s -X POST http://localhost:8000/notes -H "Content-Type: application/json" 
 <table>
 <tr><th>Key</th><th>Meaning</th></tr>
 <tr><td><code>type</code></td><td>A short machine-readable code for the kind of failure: <code>missing</code>, <code>string_type</code>, <code>string_too_short</code>, <code>string_too_long</code>, <code>bool_parsing</code>, <code>json_invalid</code>. Programs match on this.</td></tr>
-<tr><td><code>loc</code></td><td>"Location": a path to the bad value. First item <code>"body"</code> means it is in the request body (other possible first items are <code>"query"</code> and <code>"path"</code>, in later chapters). Second item is the field name. Here <code>["body","body"]</code> reads: the <code>body</code> field of the request body. (A coincidence of my example's names.)</td></tr>
+<tr><td><code>loc</code></td><td>"Location": a path to the bad value. First item <code>"body"</code> means it is in the request body (other possible first items are <code>"query"</code> and <code>"path"</code>, in later lessons). Second item is the field name. Here <code>["body","body"]</code> reads: the <code>body</code> field of the request body. (A coincidence of my example's names.)</td></tr>
 <tr><td><code>msg</code></td><td>A sentence for humans.</td></tr>
 <tr><td><code>input</code></td><td>The value that was checked.</td></tr>
 <tr><td><code>ctx</code></td><td>Appears for some errors: the limit that was broken, for instance <code>{"min_length":1}</code>.</td></tr>
@@ -181,7 +201,7 @@ Save, then send a note with <code>"body":""</code> and one with a 101-character 
 <table>
 <tr><th>You send / see</th><th>Meaning and fix</th></tr>
 <tr><td>No <code>Content-Type</code> header (curl <code>-d</code> alone, which sends <code>application/x-www-form-urlencoded</code>). Status 422, <code>"type":"model_attributes_type","loc":["body"],"msg":"Input should be a valid dictionary or object to extract fields from"</code>, with your text as <code>input</code></td><td>FastAPI only parses the body as JSON when the header says it is JSON, otherwise it hands the raw text to the model, which cannot make fields from it. Add <code>-H "Content-Type: application/json"</code>. (Older FastAPI versions behaved differently; this is 0.168.3.)</td></tr>
-<tr><td>Invalid JSON, for example a trailing comma <code>{"title":"Oops","body":"x",}</code>. Status 422, <code>"type":"json_invalid","loc":["body",27],"msg":"JSON decode error"</code>, <code>"ctx":{"error":"Expecting property name enclosed in double quotes"}</code></td><td>The text is not JSON. The number in <code>loc</code> is the character position where parsing failed (here 27, just after the comma). The <code>ctx.error</code> is Python's own message. Check commas, quotes and brackets.</td></tr>
+<tr><td>Invalid JSON, for example a trailing comma <code>{"title":"Oops","body":"x",}</code>. Status 422, <code>"type":"json_invalid","loc":["body",26],"msg":"JSON decode error"</code>, <code>"ctx":{"error":"Illegal trailing comma before end of object"}</code></td><td>The text is not JSON. The number in <code>loc</code> is the character position where parsing failed (here 26, the comma itself). The <code>ctx.error</code> is Python's own message. Check commas, quotes and brackets.</td></tr>
 <tr><td>A wrong type: <code>"title":42</code>. <code>"type":"string_type"</code></td><td>A number was sent where a string is required. Pydantic does not turn a number into a string. Send <code>"42"</code>.</td></tr>
 <tr><td>A missing field: <code>"type":"missing","msg":"Field required"</code></td><td>The key is absent. <code>loc</code> names which. Add it to the request, or give the model field a default if it should be optional.</td></tr>
 <tr><td>Empty body or a JSON list: no <code>-d</code> gives <code>"type":"missing","loc":["body"],"input":null</code>; sending <code>[1,2]</code> gives <code>model_attributes_type</code></td><td>The route needs a JSON object (<code>{...}</code>) with fields. Nothing or a list does not qualify.</td></tr>
@@ -219,14 +239,14 @@ Save, then send a note with <code>"body":""</code> and one with a 101-character 
 <label>The server then crashes and restarts</label>
 <div class="why">Pydantic's default <code>extra</code> setting is <code>ignore</code>. The request succeeds and the unknown key is dropped; it never reaches your function.</div></div>
 
-<div class="q" data-answer="1"><p>5. (From chapter 4.) Why is a route that calls a blocking library written with plain <code>def</code>?</p>
+<div class="q" data-answer="1"><p>5. (From Lesson 4.) Why is a route that calls a blocking library written with plain <code>def</code>?</p>
 <label>Because async def is not allowed</label>
 <label>So FastAPI runs it in threads</label>
 <label>So the decorator can be omitted</label>
 <label>Because def returns JSON much faster</label>
-<div class="why">A <code>def</code> route runs in a thread pool, so blocking holds up only that thread. A blocking call inside <code>async def</code> froze the whole server in chapter 4's experiment.</div></div>
+<div class="why">A <code>def</code> route runs in a thread pool, so blocking holds up only that thread. A blocking call inside <code>async def</code> froze the whole server in Lesson 4's experiment.</div></div>
 
 <h2>Go deeper (optional, not needed for the step)</h2>
 <p>FastAPI's <a href="https://fastapi.tiangolo.com/tutorial/body/">Request Body</a> page and Pydantic's <a href="https://pydantic.dev/docs/validation/latest/concepts/models/">Models</a> page cover the same ground plus nested models and more field options. Nothing in them is required for step 4.</p>
-<nav class="foot"><a href="c04-fastapi-first-endpoint.html">← Chapter 4: first endpoint</a><a href="../guide.html#s4">Step 4 in the guide</a><a href="c06-path-parameters-and-errors.html">Chapter 6: path parameters and errors →</a></nav>
+<nav class="foot"><a href="c04-fastapi-first-endpoint.html">← Project 0, Lesson 4: First FastAPI endpoint</a><a href="../guide.html#s4">Step 4 in the guide</a><a href="c06-path-parameters-and-errors.html">Project 0, Lesson 6: Path and query parameters, errors →</a></nav>
 </main><script src="../../../assets/quiz.js"></script></body></html>
